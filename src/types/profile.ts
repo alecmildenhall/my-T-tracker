@@ -101,4 +101,20 @@ export interface Profile {
    *  card still also disappears once any shot exists, so an import clears it
    *  for free and the flag is a second route, not the only one. */
   firstRunDone?: boolean;
+  /** Whether the opt-in bleeding and cramping questions are switched on. Off
+   *  (absent) by default — see BLEEDING_AMOUNTS in types/shot.ts. Turning one
+   *  off hides it everywhere and keeps every answer already logged. */
+  bleedingOn?: boolean;
+  crampingOn?: boolean;
+  /** What the user calls each one, e.g. "Period". Absent means the default
+   *  name. Shown on the log sheet, in History, in filters and in the CSV. */
+  bleedingName?: string;
+  crampingName?: string;
+  /** Whether the one-time note on Home pointing at these questions has been
+   *  dismissed. A decision the user made, so it is stored, like firstRunDone. */
+  optionalFieldsNoteDone?: boolean;
 }
+
+/** Longest custom name for an opt-in field. Long enough for "Cycle stuff",
+ *  short enough to sit in a History row and a filter label. */
+export const MAX_FIELD_NAME_LENGTH = 24;

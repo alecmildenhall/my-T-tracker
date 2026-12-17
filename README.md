@@ -594,7 +594,7 @@ Worth knowing what this rule is suspending, since it stops being free the day so
     **Short labels moved the meaning into a picture, so it had to be put back in words for anyone who cannot see it.** The strip is `aria-hidden`, so each row's accessible name carries the full phrasing — "Early on — the days right after your last shot" — starting with the visible text, which is what WCAG 2.5.3 asks and what keeps voice control matching. Without that the position would exist only where assistive tech cannot reach it (1.3.1).
 
     **Deferred out of the B½ spine, deliberately** — see the slice B½ item below for why.
-  - **Bleeding & cramps — optional, opt-in, neutrally named** (see the safety model below).
+  - **Bleeding & cramps — optional, opt-in, neutrally named** (see the safety model below). _Built as two separate switches; see step 6b._
   - **Pain — demoted to a secondary filter/facet.** Still logged (useful per-shot and for a *site-rotation* view: "does my left glute always hurt more?"), but not a headline trend. With the planned None/Mild/Moderate/Severe chips, **pain filtering is by ordinal category, not a 0–10 numeric range.**
   - **How the site settled — soreness duration + an unabsorbed lump.** A different thing from the pain of the injection: an oil depot that hasn't absorbed leaves a palpable lump, and the site can stay tender to touch for days. This is the half of the experience the current model has no room for, and the half worth showing a provider — "sore to touch for most of a week, mostly on the left" is a sentence you cannot currently produce from the data.
 
@@ -781,7 +781,14 @@ Worth knowing what this rule is suspending, since it stops being free the day so
     6. **Soreness and bleeding** — the two remaining product surfaces, each with its own safety model, each large enough to deserve its own review.
 
        - ~~**6a. Soreness and lump**~~ — **done** (PR #40). The log form asks how the previous shot settled; see *How the site settled* above for the shipped rules.
-       - **6b. Bleeding** — not started; prototyped, awaiting decisions.
+       - ~~**6b. Bleeding, and Cramping beside it**~~ — **done.** Built from a click-through prototype, with two opt-in fields rather than one: **Cramping is its own switch**, because on T cramping often comes with no period, so folding it into "Bleeding" would mislabel the people most likely to use it. The two are deliberately one shape, described once in `src/utils/optionalFields.ts` so no screen can let them drift:
+         - **Settings → "Optional logging fields"**, after Your journey. Opens with what the fields are for, then that each stays off until turned on and that off hides without deleting. A `role="switch"` per field, with a one-line hint ("Track spotting or menstrual bleeding with your shots"; "Track cramping with your shots, with or without a period", which avoids "menstrual" for the reason above).
+         - **The user names each one**: presets (Bleeding/Period, Cramping/Cramps) or their own word, up to 24 characters. "Spotting" is not a preset because it is also an answer. The chosen name is used on the log sheet, History and the CSV.
+         - **Answers:** None/Spotting/Light/Heavy and None/Mild/Moderate/Severe, as neutral chips (no pain ramp, selected uses the accent), each with its own Clear. Unanswered stays `undefined`, never "none".
+         - **On the log sheet** right after "Any days you felt off?", since they ask about the same days. One field reads like that question; both are grouped under "Since your previous shot" with the dates said once. Time-dependent like off days: hidden after a same-day previous shot, and a pick clears when the date moves.
+         - **Off hides everywhere and deletes nothing.** The question, History row text, History filter (including one set before switching off) and the CSV column all go. The JSON backup keeps every answer. Editing a shot while a field is off writes its stored answer back. **Erasing is a separate, confirmed button** that removes only that field's answers.
+         - **Home shows one neutral pointer** after 3 shots, while both are off, that never names the subject ("You can add optional fields to the log sheet"). "See what's there" or "Not for me" retire it for good.
+         - **Still to come:** a Trends chart for these, once the first charts land, and then a sentence in the Settings section pointing to it.
 
     Decided before implementation:
 

@@ -8,7 +8,15 @@
 // Keeping one allowlist for each shape means export and the strict import schema
 // can never drift apart (which would let an export produce a file its own
 // importer rejects).
-import { isOffDaysPattern, isPainLevel, isSorenessDuration, type ShotEntry } from "../types/shot";
+import {
+  isBleedingAmount,
+  isCrampingLevel,
+  isOffDaysPattern,
+  isPainLevel,
+  isSorenessDuration,
+  type ShotEntry,
+} from "../types/shot";
+import { normalizeFieldName } from "./optionalFields";
 import type { Profile } from "../types/profile";
 import { isValidIntervalDays } from "../types/profile";
 import { isShotDateInRange } from "./civilDate";
@@ -57,6 +65,10 @@ export function pickShotFields(s: ShotEntry): ShotEntry {
   // `typeof === "boolean"`, never truthiness: `false` is the answer "no lump",
   // which is a real answer and not an absent one.
   if (typeof s.afterLump === "boolean") shot.afterLump = s.afterLump;
+  // Kept whether or not the question is switched on: turning it off hides an
+  // answer, it never deletes one, and a backup must restore everything.
+  if (isBleedingAmount(s.bleeding)) shot.bleeding = s.bleeding;
+  if (isCrampingLevel(s.cramping)) shot.cramping = s.cramping;
   const notes = nonBlankString(s.notes);
   if (notes !== undefined) shot.notes = notes;
   // The allowlist is on BOTH the export and the import path, so a field missing
@@ -119,6 +131,14 @@ export function pickProfileFields(p: Partial<Profile>): Profile {
   // the fail-safe direction: the alternative is skipping a backup someone
   // turned out to need.
   if (typeof p.firstRunDone === "boolean") out.firstRunDone = p.firstRunDone;
+  if (typeof p.bleedingOn === "boolean") out.bleedingOn = p.bleedingOn;
+  if (typeof p.crampingOn === "boolean") out.crampingOn = p.crampingOn;
+  const bleedingName = normalizeFieldName(p.bleedingName);
+  if (bleedingName !== undefined) out.bleedingName = bleedingName;
+  const crampingName = normalizeFieldName(p.crampingName);
+  if (crampingName !== undefined) out.crampingName = crampingName;
+  if (typeof p.optionalFieldsNoteDone === "boolean")
+    out.optionalFieldsNoteDone = p.optionalFieldsNoteDone;
   if (
     typeof p.scheduleAnchor === "string" &&
     isShotDateInRange(p.scheduleAnchor.trim())
@@ -169,5 +189,7 @@ export function hasProfileData(p: Profile): boolean {
 export function profileDataFields(p: Partial<Profile>): Profile {
   const fields = pickProfileFields(p);
   delete fields.firstRunDone;
+  // A dismissed Home note is a UI flag like firstRunDone, not profile data.
+  delete fields.optionalFieldsNoteDone;
   return fields;
 }

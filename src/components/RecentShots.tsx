@@ -16,6 +16,7 @@ import React, { useEffect, useRef } from "react";
 import type { ShotEntry } from "../types/shot";
 import { takeRecent } from "../utils/shotQuery";
 import { ShotListItem } from "./ShotListItem";
+import type { Profile } from "../types/profile";
 import { useDeleteShotConfirm } from "../hooks/useDeleteShotConfirm";
 import { useRowFocusAfterRemoval } from "../hooks/useRowFocusAfterRemoval";
 
@@ -40,6 +41,8 @@ interface RecentShotsProps {
   justLoggedId?: string | null;
   /** Fired when that wash finishes. */
   onWashEnd?: () => void;
+  /** Passed to each row, for the opt-in fields it may show. */
+  profile?: Partial<Profile>;
 }
 
 export const RecentShots: React.FC<RecentShotsProps> = ({
@@ -49,6 +52,7 @@ export const RecentShots: React.FC<RecentShotsProps> = ({
   onDeleteShot,
   justLoggedId = null,
   onWashEnd,
+  profile,
 }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -113,6 +117,7 @@ export const RecentShots: React.FC<RecentShotsProps> = ({
               onDelete={() => requestDelete(shot)}
               justLogged={shot.id === justLoggedId}
               onWashEnd={onWashEnd}
+              profile={profile}
             />
           ))}
         </ul>

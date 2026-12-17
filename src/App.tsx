@@ -6,6 +6,8 @@ import { Settings, type SettingsLanding } from "./components/Settings";
 import { Greeting, ACKNOWLEDGEMENT } from "./components/Greeting";
 import { TabBar } from "./components/TabBar";
 import { RecentShots } from "./components/RecentShots";
+import { OptionalFieldsNote } from "./components/OptionalFieldsNote";
+import { NOTE_AFTER_SHOTS, fieldsOn } from "./utils/optionalFields";
 import { FirstShotCard } from "./components/FirstShotCard";
 import { HistoryView } from "./components/HistoryView";
 import { emptyHistoryQuery, type HistoryQuery } from "./utils/historyQuery";
@@ -735,7 +737,25 @@ const App: React.FC = () => {
               onDeleteShot={deleteShot}
               justLoggedId={washId}
               onWashEnd={() => setWashId(null)}
+              profile={profile}
             />
+            {shots.length >= NOTE_AFTER_SHOTS &&
+              !profile.optionalFieldsNoteDone &&
+              fieldsOn(profile).length === 0 && (
+                <OptionalFieldsNote
+                  onShow={() => {
+                    updateProfile({ optionalFieldsNoteDone: true });
+                    navigate("settings");
+                    setSettingsLanding("optional");
+                  }}
+                  onDismiss={() => {
+                    updateProfile({ optionalFieldsNoteDone: true });
+                    // The note removes itself, and the button that did it
+                    // with it, so focus is handed on first, never to <body>.
+                    handOffFocus(logCtaRef, titleRef);
+                  }}
+                />
+              )}
           </main>
         )}
 
@@ -749,6 +769,7 @@ const App: React.FC = () => {
               onDeleteShot={deleteShot}
               justChangedId={washId}
               onWashEnd={() => setWashId(null)}
+              profile={profile}
             />
           </main>
         )}

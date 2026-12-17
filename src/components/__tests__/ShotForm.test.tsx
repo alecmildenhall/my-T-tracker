@@ -400,6 +400,8 @@ describe("ShotForm field mapping", () => {
           afterLump: "",
           afterSorenessBaseline: "",
           afterLumpBaseline: "",
+          bleeding: "",
+          cramping: "",
           settledSubjectId: undefined,
           notes: "",
           plannedFor: "",
@@ -931,6 +933,8 @@ describe("ShotForm draft publishing", () => {
     afterLump: "",
     afterSorenessBaseline: "",
     afterLumpBaseline: "",
+    bleeding: "",
+    cramping: "",
     settledSubjectId: undefined,
     notes,
   });
@@ -1721,6 +1725,8 @@ const planned = () =>
       afterLump: "",
       afterSorenessBaseline: "",
       afterLumpBaseline: "",
+      bleeding: "",
+      cramping: "",
       settledSubjectId: undefined,
       notes: "",
     };
@@ -1845,6 +1851,8 @@ const planned = () =>
           afterLump: "",
           afterSorenessBaseline: "",
           afterLumpBaseline: "",
+          bleeding: "",
+          cramping: "",
           settledSubjectId: undefined,
           notes: "",
         }}
@@ -1928,6 +1936,8 @@ const planned = () =>
       afterLump: "",
       afterSorenessBaseline: "",
       afterLumpBaseline: "",
+      bleeding: "",
+      cramping: "",
       settledSubjectId: undefined,
       notes: "",
     };
@@ -3377,6 +3387,8 @@ describe("how the previous shot settled", () => {
       // shot had no answer when it was parked.
       afterSorenessBaseline: "week-plus",
       afterLumpBaseline: "yes",
+      bleeding: "",
+      cramping: "",
       // Parked from a sheet that was showing THIS shot's answers, so the draft
       // knows what it was about. Left undefined, the sync treats the subject as
       // newly arrived and re-seeds from the record, discarding the very clear
@@ -3477,6 +3489,8 @@ describe("how the previous shot settled", () => {
       afterLump: "",
       afterSorenessBaseline: "",
       afterLumpBaseline: "",
+      bleeding: "",
+      cramping: "",
       // The shot it was parked about, which still exists — it was answered in
       // History meanwhile, not deleted.
       settledSubjectId: "prev",
@@ -3527,6 +3541,8 @@ describe("how the previous shot settled", () => {
       afterLump: "",
       afterSorenessBaseline: "",
       afterLumpBaseline: "",
+      bleeding: "",
+      cramping: "",
       settledSubjectId: "P", // the shot that has since been deleted
       notes: "wip",
     };

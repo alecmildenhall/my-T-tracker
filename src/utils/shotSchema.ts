@@ -6,8 +6,14 @@ import { z } from "zod";
 import { APP_NAME, FORMAT_VERSION } from "../appMeta";
 import { isRealDate, isShotDateInRange } from "./civilDate";
 import { WEEKDAYS } from "./weekday";
-import { MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS } from "../types/profile";
 import {
+  MAX_FIELD_NAME_LENGTH,
+  MIN_INTERVAL_DAYS,
+  MAX_INTERVAL_DAYS,
+} from "../types/profile";
+import {
+  BLEEDING_AMOUNTS,
+  CRAMPING_LEVELS,
   OFF_DAYS_PATTERNS,
   PAIN_LEVELS,
   SORENESS_DURATIONS,
@@ -56,6 +62,8 @@ export const shotEntrySchema = z.strictObject({
   // app would then render as a blank label.
   afterSoreness: z.enum(SORENESS_DURATIONS).optional(),
   afterLump: z.boolean().optional(),
+  bleeding: z.enum(BLEEDING_AMOUNTS).optional(),
+  cramping: z.enum(CRAMPING_LEVELS).optional(),
   notes: z.string().min(1).optional(),
   // Same range rule as `date`: a planned date is a date the app could have
   // produced, so it is bounded identically. Import is the other way into
@@ -95,6 +103,13 @@ export const profileSchema = z.strictObject({
   // resolve.
   scheduleMode: z.enum(["grid", "rolling", "none"]).optional(),
   firstRunDone: z.boolean().optional(),
+  bleedingOn: z.boolean().optional(),
+  crampingOn: z.boolean().optional(),
+  // Bounded like the Settings field, so the app never exports a name its own
+  // importer refuses.
+  bleedingName: z.string().min(1).max(MAX_FIELD_NAME_LENGTH).optional(),
+  crampingName: z.string().min(1).max(MAX_FIELD_NAME_LENGTH).optional(),
+  optionalFieldsNoteDone: z.boolean().optional(),
   // Bounds imported rather than restated, so this and the DTO allowlist cannot
   // drift into the app exporting a file its own importer refuses.
   intervalDays: z

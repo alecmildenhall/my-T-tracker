@@ -29,7 +29,11 @@ import {
   withOffDaysBand,
   withPainBand,
   withSorenessBand,
+  withOptionalBand,
+  withoutHiddenFacets,
 } from "../utils/historyQuery";
+import type { Profile } from "../types/profile";
+import { fieldName, fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
 import { toShotDate, shotDateRange } from "../utils/civilDate";
 import { suggestionsFor, normalizeValue } from "../utils/suggestions";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
@@ -54,6 +58,9 @@ interface HistoryViewProps {
   justChangedId?: string | null;
   /** Fired when that wash finishes, so the parent can retire the state. */
   onWashEnd?: () => void;
+  /** For the opt-in fields: which are on (their filters and row text show),
+   *  and what the user calls them. */
+  profile?: Partial<Profile>;
 }
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
@@ -64,7 +71,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onDeleteShot,
   justChangedId = null,
   onWashEnd,
+  profile,
 }) => {
+  // What is actually narrowing the list. A facet for a field switched off since
+  // it was set has no control left on screen, so it must stop filtering and
+  // stop counting — see withoutHiddenFacets. Read everywhere below in place of
+  // `query`, except where the query is written back.
+  const visibleQuery = withoutHiddenFacets(query, profile);
+  const optionalOn = fieldsOn(profile);
   // Same bounds the log sheet's date field carries, so a filter cannot ask for a
   // range no shot could ever have been saved in. Per render — it reads the clock.
   const dateRange = shotDateRange();
@@ -143,12 +157,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const page = useMemo(
     () =>
       queryShots(shots, {
-        filter: query.filter,
+        filter: visibleQuery.filter,
         text: debouncedText,
         sort: "newest",
         page: { offset: 0, limit },
       }),
-    [shots, query.filter, limit, debouncedText],
+    [shots, visibleQuery.filter, limit, debouncedText],
   );
 
   // Shared with the Home teaser — see useDeleteShotConfirm. Focus goes to the
@@ -189,7 +203,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     setLimit(PAGE_SIZE);
   }
 
-  const activeFacets = countActiveFacets(query);
+  const activeFacets = countActiveFacets(visibleQuery);
   const patch = (next: Partial<HistoryQuery>) => {
     // A facet change applies immediately, so its page window resets immediately
     // too — keeping a grown window would reveal several pages of the new result
@@ -222,6 +236,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const setLumpBand = (id: string) => {
     setLimit(PAGE_SIZE);
     onQueryChange(withLumpBand(query, id));
+  };
+
+  const setOptionalBand = (def: OptionalFieldDef, id: string) => {
+    setLimit(PAGE_SIZE);
+    onQueryChange(withOptionalBand(query, def, id));
   };
 
   const clearAll = () => {
@@ -478,6 +497,31 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </select>
             </label>
           </div>
+
+          {/* The opt-in fields, only while switched on, labelled with the
+              user's own name for each. Their own pair-row, like the soreness
+              pair above, so they never squeeze an existing row. No "Not
+              answered" option, for the reason the ordinals above give. */}
+          {optionalOn.length > 0 && (
+            <div className="form-row">
+              {optionalOn.map((def) => (
+                <label key={def.id}>
+                  {fieldName(def, profile)}
+                  <select
+                    value={(visibleQuery.filter[def.shotKey] as string | undefined) ?? ""}
+                    onChange={(e) => setOptionalBand(def, e.target.value)}
+                  >
+                    <option value="">Any</option>
+                    {def.answers.map((a) => (
+                      <option key={a.value} value={a.value}>
+                        {a.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -516,6 +560,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               onWashEnd={onWashEnd}
               onEdit={onEditShot}
               onDelete={() => requestDelete(shot)}
+              profile={profile}
             />
           ))}
         </ul>
