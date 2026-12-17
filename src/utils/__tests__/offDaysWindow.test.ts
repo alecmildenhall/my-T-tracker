@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { offDaysWindowDays, offDaysWindowLabel } from "../offDaysWindow";
+import { formatDateForDisplay } from "../datetime";
 
 const shot = (id: string, date: string) => ({ id, date });
 
@@ -58,66 +59,18 @@ describe("offDaysWindowDays", () => {
 });
 
 describe("offDaysWindowLabel", () => {
-  it("names a zero-length window in words, never as '0 days'", () => {
-    // Both are true; only one is readable at a sharps bin. Same instinct as
-    // "first shot" rather than "0 days late". It says "the same day" rather
-    // than "today" for accuracy — see the relative-to-the-shot block below.
-    expect(offDaysWindowLabel(0)).toBe("Since your previous shot, taken the same day as this one");
+  it("names the previous shot by its date, relative to THIS one", () => {
+    // Relative to the shot being logged, never to now: a backdated entry must
+    // still read true, which "ago" or "today" would not.
+    expect(offDaysWindowLabel("2026-08-12")).toBe(
+      `From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`,
+    );
+    expect(offDaysWindowLabel("2026-08-12")).not.toMatch(/ago|today|last shot|·/);
   });
 
-  it("names the window relative to THIS shot, not to your latest one", () => {
-    // "Since your last shot" was the first wording and is false where it
-    // matters: editing an entry from months ago measures the gap before IT,
-    // correctly, while "your last shot" means the recent one — so the words and
-    // the number described different things.
-    expect(offDaysWindowLabel(13)).toBe("Since your previous shot, taken 13 days before this one");
-    expect(offDaysWindowLabel(13)).not.toContain("last shot");
-  });
-
-  it("says 'day' for one", () => {
-    expect(offDaysWindowLabel(1)).toBe("Since your previous shot, taken the day before this one");
-  });
-
-  it("still names the window when it cannot measure it", () => {
-    // The whole point of the change. A first entry has no predecessor, so the
-    // length is unknown — but "since your previous shot" is still true, because
-    // the person logging it has one even when the app does not. Dropping the
-    // line entirely left the one shot with least context saying nothing.
+  it("still names the window when there is no previous shot", () => {
+    // A first entry: "since your previous shot" is still true, because the
+    // person may have been injecting for years before using the app.
     expect(offDaysWindowLabel(null)).toBe("Since your previous shot");
   });
-
-  it("never returns null, so the anchor cannot go missing", () => {
-    for (const d of [null, 1, 3, 13, 90]) {
-      expect(offDaysWindowLabel(d)).toContain("Since your previous shot");
-    }
-  });
 });
-
-describe("offDaysWindowLabel — relative to the SHOT, never to now", () => {
-  it("says 'the same day as this one', not 'today', for a zero-length window", () => {
-    // The accuracy rule behind the wording. "today" and "ago" are relative to
-    // NOW; this window is relative to the shot being logged. Measured before
-    // the change: a shot dated 1 June with a previous shot that same day
-    // reported "today" — months after the fact. Every backdated entry would
-    // have inherited the error the moment "N days ago" replaced "N days".
-    const backdated = offDaysWindowDays([shot("a", "2026-06-01")], "2026-06-01");
-    expect(offDaysWindowLabel(backdated)).toBe(
-      "Since your previous shot, taken the same day as this one",
-    );
-  });
-
-  it("names the reference shot, not a time before now", () => {
-    const backdated = offDaysWindowDays([shot("a", "2026-05-28")], "2026-06-01");
-    expect(offDaysWindowLabel(backdated)).toBe(
-      "Since your previous shot, taken 4 days before this one",
-    );
-  });
-
-  it("carries no separator, so it reads as a sentence", () => {
-    // "·" reads as metadata beside a label; this is the sentence's own content,
-    // which is also where the relative-time guidance puts it.
-    expect(offDaysWindowLabel(13)).not.toContain("·");
-    expect(offDaysWindowLabel(0)).not.toContain("·");
-  });
-});
-

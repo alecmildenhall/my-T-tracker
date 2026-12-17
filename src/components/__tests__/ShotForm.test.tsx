@@ -2517,6 +2517,37 @@ describe("ShotForm — off days", () => {
       ).toBeInTheDocument();
     });
 
+    it("keeps a pick in memory but does not save it while hidden", () => {
+      const onAddShot = vi.fn();
+      render(
+        <ShotForm
+          onAddShot={onAddShot}
+          shots={[{ id: "prev", date: "2026-08-12" }]}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText("Date"), {
+        target: { value: "2026-08-19" },
+      });
+      fireEvent.click(chip("Not really"));
+      fireEvent.change(screen.getByLabelText("Date"), {
+        target: { value: "2026-08-12" },
+      });
+      expect(
+        screen.queryByRole("group", { name: /Any days you felt off/ }),
+      ).toBeNull();
+      // Moving back brings the pick back.
+      fireEvent.change(screen.getByLabelText("Date"), {
+        target: { value: "2026-08-19" },
+      });
+      expect(chip("Not really")).toBeChecked();
+      // Moving onto the same day again and saving does not store it.
+      fireEvent.change(screen.getByLabelText("Date"), {
+        target: { value: "2026-08-12" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /save shot/i }));
+      expect(onAddShot.mock.calls[0][0].offDays).toBeUndefined();
+    });
+
     it("keeps an answer on record editable on a same-day shot", () => {
       render(
         <ShotForm

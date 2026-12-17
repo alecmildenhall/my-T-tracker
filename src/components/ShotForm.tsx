@@ -528,12 +528,10 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   // from the date it was opened with.
   const liveOffDaysSpan = useMemo(
     () => {
-      const prev = offDaysWindowDays(shots, date, editingShot?.id) === null
-        ? undefined
-        : previousShotDateBefore(date, shots, editingShot?.id);
-      return prev
-        ? `From your previous shot, on ${formatDateForDisplay(prev)}, until this one`
-        : offDaysWindowLabel(null);
+      const known = offDaysWindowDays(shots, date, editingShot?.id) !== null;
+      return offDaysWindowLabel(
+        known ? (previousShotDateBefore(date, shots, editingShot?.id) ?? null) : null,
+      );
     },
     [shots, date, editingShot?.id],
   );
@@ -1033,6 +1031,13 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   const firstPainChipRef = useRef<HTMLInputElement>(null);
   const firstOffDaysChipRef = useRef<HTMLInputElement>(null);
   const [offDays, setOffDays] = useState<OffDaysPattern | "">(start.offDays);
+  // Hidden after a same-day previous shot, where the window is zero days. The
+  // answer depends on that window, so a pick made before the date moved is
+  // kept in memory (it comes back if the date moves back) but is not saved
+  // while hidden. An answer already on record keeps the field on screen, so it
+  // stays editable.
+  const offDaysShown =
+    !sameDayWindow || isOffDaysPattern(editingShot?.offDays);
   const firstSorenessChipRef = useRef<HTMLInputElement>(null);
   // The lump group needs its own, or Clear has nowhere to hand focus when that
   // is the only group rendered — below the three-day floor the duration group
@@ -1434,7 +1439,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       testosteroneEster: testosteroneEster || undefined,
       carrierOil: carrierOil || undefined,
       pain: pain === "" ? undefined : pain,
-      offDays: offDays || undefined,
+      offDays: offDaysShown ? offDays || undefined : undefined,
       // ONLY in edit mode do these describe the shot in front of you. On a new
       // shot they are about the previous one and travel separately, below.
       // Written back unconditionally while editing — including when the block is
@@ -2066,7 +2071,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             fieldset, so arrow keys roam the group for free and it is one tab
             stop, which `useFocusTrap` already handles for an unchecked
             group. */}
-        {(!sameDayWindow || offDays !== "") && (
+        {offDaysShown && (
           <div className="field-cell">
             <fieldset className="off-days-field">
               {/* The window lives INSIDE the legend, so it is part of the
