@@ -153,6 +153,25 @@ describe("TrendsView — timing", () => {
     expect(screen.queryByText("Not answered")).not.toBeInTheDocument();
   });
 
+  it("keeps the axis readable when one shot was far from its planned day", () => {
+    // Found in the browser pass: one shot 20 days out drew 41 gridlines and
+    // stacked every label on the planned-day line. (Each label is two tspans,
+    // so textContent runs the lines together.)
+    const { container } = render(
+      <Harness
+        shots={[
+          ...yearOfShots,
+          { id: "far", date: "2026-11-20", plannedFor: "2026-10-31" },
+        ]}
+      />,
+    );
+    const labels = [...container.querySelectorAll(".trends__axis--label")].map(
+      (t) => t.textContent,
+    );
+    expect(labels).toEqual(["Plannedday", "10 dayslater", "10 daysearlier"]);
+    expect(container.querySelectorAll(".trends__grid").length).toBeLessThanOrEqual(5);
+  });
+
   it("is a slider a keyboard can scrub, starting from the newest shot", () => {
     render(<Harness shots={yearOfShots} />);
     const s = slider();
@@ -230,6 +249,9 @@ describe("TrendsView — see this shot", () => {
     expect(onEditShot).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: "b" }),
       "pain",
+      // Named, so the editor can hand focus back here: in a browser the
+      // editor mounts while #root is inert, and "whatever had focus" is <body>.
+      screen.getByRole("button", { name: "See this shot" }),
     );
     // The details sheet steps aside for the editor rather than stacking under it.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -241,6 +263,7 @@ describe("TrendsView — see this shot", () => {
     expect(onEditShot).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: "b" }),
       undefined,
+      screen.getByRole("button", { name: "See this shot" }),
     );
   });
 

@@ -86,6 +86,19 @@ const App: React.FC = () => {
     undefined,
   );
   const focusFieldRef = useRef<HTMLElement | null>(null);
+  /**
+   * Where the log sheet returns focus, when its opener says so.
+   *
+   * Opening the editor from a chart's shot sheet REPLACES that sheet: it
+   * unmounts and the editor mounts in the same commit. The editor registers as
+   * a dialog first (a layout effect), so by the time the outgoing sheet hands
+   * focus back to "See this shot", `#root` is already inert, the hand-off
+   * fails, and the editor then records <body> as its opener — closing it
+   * landed on the page title. Measured in a browser; jsdom implements no
+   * `inert`, so the unit tests could not see it. Naming the target removes the
+   * dependence on what happened to be focused at the moment of opening.
+   */
+  const sheetReturnRef = useRef<HTMLElement | null>(null);
 
   // The post-log acknowledgement, in two pieces because they have two lifetimes.
   //
@@ -358,8 +371,13 @@ const App: React.FC = () => {
   // stale timer tears the ghost down a moment later. Retiring the exit state at
   // the point of opening keeps it in an event handler, where clearing a timer and
   // setting state both belong.
-  const openSheet = (shot?: ShotEntry, field?: ShotField) => {
+  const openSheet = (
+    shot?: ShotEntry,
+    field?: ShotField,
+    returnTo?: HTMLElement | null,
+  ) => {
     setFocusField(field);
+    sheetReturnRef.current = returnTo ?? null;
     if (closeTimer.current) {
       clearTimeout(closeTimer.current);
       closeTimer.current = null;
@@ -820,6 +838,7 @@ const App: React.FC = () => {
             variant="sheet"
             closing={closing}
             initialFocusRef={focusField ? focusFieldRef : sheetHeadingRef}
+            restoreFocusRef={sheetReturnRef}
             fallbackFocusRef={titleRef}
           >
             <ShotForm

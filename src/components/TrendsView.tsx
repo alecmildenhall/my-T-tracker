@@ -40,7 +40,12 @@ interface TrendsViewProps {
   range: TrendsRange;
   onRangeChange: (range: TrendsRange) => void;
   /** Open the real log sheet on this shot, landing on `field` if given. */
-  onEditShot: (shot: ShotEntry, field?: ShotField) => void;
+  onEditShot: (
+    shot: ShotEntry,
+    field?: ShotField,
+    /** Where the editor should hand focus back: "See this shot". */
+    returnTo?: HTMLElement | null,
+  ) => void;
   /** Pinned in tests; the real app asks the clock. */
   today?: string;
 }
@@ -129,7 +134,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
             // closing the editor lands back on the chart — which is where the
             // person was looking, and what Alec asked for.
             setOpenId(null);
-            onEditShot(openShot, field);
+            onEditShot(openShot, field, seeRef.current);
           }}
         />
       )}
@@ -301,13 +306,25 @@ const TimingCard: React.FC<{
     }
   }
 
+  // One far-off shot sets the scale for all of them, so the labels and
+  // gridlines follow the scale rather than drawing one per day: a shot 20 days
+  // out used to draw 41 lines and stack every label on the planned-day line.
+  const step = ext <= 4 ? 2 : Math.ceil(ext / 2);
+  const gridDays =
+    ext <= 6
+      ? Array.from({ length: 2 * ext + 1 }, (_, i) => i - ext)
+      : [-2 * step, -step, 0, step, 2 * step].filter((d) => Math.abs(d) <= ext);
+  const dayWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
   const axisLabel = (d: number, a: string, b: string, strong: boolean) => (
     <text
       key={d}
       x={GUTTER - 6}
       y={Y(d) - 2}
       textAnchor="end"
-      className={strong ? "trends__axis trends__axis--strong" : "trends__axis"}
+      className={`trends__axis trends__axis--label${
+        strong ? " trends__axis--strong" : ""
+      }`}
     >
       <tspan x={GUTTER - 6}>{a}</tspan>
       <tspan x={GUTTER - 6} dy={12}>
@@ -385,7 +402,7 @@ const TimingCard: React.FC<{
             dragging.current = false;
           }}
         >
-          {Array.from({ length: 2 * ext + 1 }, (_, i) => i - ext).map((d) => (
+          {gridDays.map((d) => (
             <line
               key={d}
               x1={GUTTER}
@@ -396,8 +413,8 @@ const TimingCard: React.FC<{
             />
           ))}
           {axisLabel(0, "Planned", "day", true)}
-          {axisLabel(2, "2 days", "later", false)}
-          {axisLabel(-2, "2 days", "earlier", false)}
+          {axisLabel(step, dayWord(step), "later", false)}
+          {axisLabel(-step, dayWord(step), "earlier", false)}
           {ticks.map((t) => (
             <text
               key={t.x}
