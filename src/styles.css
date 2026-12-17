@@ -1206,12 +1206,6 @@ select {
   font-size: 0.95rem;
 }
 
-.prev-shot__sub {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
 /* The window the question covers, inside the <legend> — the same shape as
    `.off-days-field__span` one field above, and for the same reason: it belongs
    to the QUESTION, not to the line that identifies the shot. Hanging it off the
@@ -3024,7 +3018,7 @@ select {
      as another control. Un-boxing is what separates them: it now stands out by
      being the only prose in a stack of widgets, which is how every calendar app
      presents a recurrence summary and how this file already styles
-     `.prev-shot__sub` and `.off-days-field__span`.
+     `.off-days-field__span`.
 
      Not the success wash the base rule carries, either. Green is this app's
      "that worked" and belongs to logging a shot; spending it on a settings echo

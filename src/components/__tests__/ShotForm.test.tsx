@@ -2682,6 +2682,23 @@ describe("how the previous shot settled", () => {
     }
   });
 
+  it("does not save an answer the person can no longer see", () => {
+    // Answer about the previous shot, then move this shot onto that shot's own
+    // day: the block disappears (a split dose), so Save must not write what is
+    // no longer on screen.
+    const onAddShot = vi.fn();
+    const prev: ShotEntry = { id: "p", date: daysAgo(8), injectionSite: "glute" };
+    render(<ShotForm onAddShot={onAddShot} shots={[prev]} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Several days" }));
+    fireEvent.change(screen.getByLabelText(/^Date$/), {
+      target: { value: daysAgo(8) },
+    });
+    expect(sorenessGroup()).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /save shot/i }));
+    expect(onAddShot.mock.calls[0]).toHaveLength(1);
+  });
+
   it("asks nothing when there is no previous shot to ask about", () => {
     render(<ShotForm onAddShot={vi.fn()} shots={[]} />);
 
