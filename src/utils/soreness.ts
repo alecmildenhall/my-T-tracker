@@ -179,9 +179,9 @@ const SHORT: Record<SorenessDuration, string> = {
  */
 const STANDALONE: Record<SorenessDuration, string> = {
   none: "Not sore",
-  "day-or-two": "Sore a day or two",
-  "several-days": "Sore several days",
-  "week-plus": "Sore a week or more",
+  "day-or-two": "Sore for a day or two",
+  "several-days": "Sore for several days",
+  "week-plus": "Sore for a week or more",
 };
 
 export const sorenessShortLabel = (v: SorenessDuration): string => SHORT[v];
@@ -194,8 +194,11 @@ export function settledSummary(
 ): string | null {
   const parts: string[] = [];
   if (soreness !== undefined) parts.push(STANDALONE[soreness]);
-  if (typeof lump === "boolean") parts.push(lump ? "lump" : "no lump");
-  return parts.length > 0 ? parts.join(" · ") : null;
+  if (typeof lump === "boolean") {
+    if (parts.length > 0) parts.push(lump ? "with a lump" : "no lump");
+    else parts.push(lump ? "A lump that hadn't absorbed" : "No lump");
+  }
+  return parts.length > 0 ? parts.join(", ") : null;
 }
 
 /**

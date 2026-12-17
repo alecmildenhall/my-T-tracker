@@ -528,7 +528,14 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   // date changes, so backdating an entry re-measures rather than keeping a span
   // from the date it was opened with.
   const liveOffDaysSpan = useMemo(
-    () => offDaysWindowLabel(offDaysWindowDays(shots, date, editingShot?.id)),
+    () => {
+      const prev = offDaysWindowDays(shots, date, editingShot?.id) === null
+        ? undefined
+        : previousShotDateBefore(date, shots, editingShot?.id);
+      return prev
+        ? `From your previous shot, on ${prev}, until this one`
+        : offDaysWindowLabel(null);
+    },
     [shots, date, editingShot?.id],
   );
 
@@ -720,24 +727,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       shotId: subject.shot.id,
       subject: subject.shot,
       heading: editingShot ? "How this shot settled" : "Your previous shot",
-      sub: [
-        // `atDate`, not the stored date: re-dating mid-edit must move the line
-        // that identifies the shot, or it names a date the form no longer holds.
-        subject.atDate,
-        site || null,
-        // The shared phrase, not a second copy of the rule: this line and the
-        // off-days line above describe the SAME gap, and the local template
-        // read "1 days before this one" the day after a shot.
-        // `interval`, never `elapsed`: this line says how far the previous
-        // shot sat BEFORE THIS ONE, which is a fact about the two shots. Fed
-        // `elapsed` it would read "40 days before this one" for a backdated
-        // entry logged weeks later, when the gap was two.
-        editingShot || interval === null
-          ? null
-          : gapBeforeThisOne(interval),
-      ]
-        .filter(Boolean)
-        .join(" \u00b7 "),
+      sub: site
+        ? `Taken on ${subject.atDate}, in your ${site}`
+        : `Taken on ${subject.atDate}`,
       /**
        * What the question covers, shown WITH THE QUESTION rather than on the
        * line above it. The sub-line says which shot this is; this says what the
@@ -747,8 +739,12 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       // The range itself, as two values rather than one string: the rendering
       // puts a glyph between them for sighted readers and a word for everyone
       // else, and a pre-joined string could not carry both.
-      windowFrom: nextShot ? subject.atDate : "",
-      windowTo: nextShot ? nextShot.date : "",
+      windowFrom: subject.atDate,
+      windowTo: editingShot
+        ? nextShot
+          ? `until your next shot, on ${nextShot.date}`
+          : "until today. No shot logged since."
+        : `until this shot, on ${date}`,
     };
   }, [editingShot, date, shots]);
 
@@ -2230,10 +2226,10 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                           this, which is why only an exact-name assertion could
                           see the defect at all. */}
                       <span aria-hidden="true">
-                        {`${settledAsk.windowFrom} → ${settledAsk.windowTo}`}
+                        {`From ${settledAsk.windowFrom} ${settledAsk.windowTo}`}
                       </span>
                       <span className="visually-hidden">
-                        {`${settledAsk.windowFrom} to ${settledAsk.windowTo}`}
+                        {`From ${settledAsk.windowFrom} ${settledAsk.windowTo}`}
                       </span>
                     </span>
                   )}

@@ -63,9 +63,9 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
     const delta = daysFromPlanned(shot);
     const on = `Planned for ${shot.plannedFor}`;
     if (delta === null) return on;
-    if (delta === 0) return `${on} · taken that day`;
+    if (delta === 0) return `${on}, taken that day`;
     const days = Math.abs(delta) === 1 ? "1 day" : `${Math.abs(delta)} days`;
-    return `${on} · ${days} ${delta > 0 ? "later" : "earlier"}`;
+    return `${on}, taken ${days} ${delta > 0 ? "later" : "earlier"}`;
   })();
   // Shown the way this device writes times; stored as 24-hour HH:MM either way.
   const timeLabel = shot.time ? formatTimeForDisplay(shot.time) : "—";
@@ -91,25 +91,18 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
    * "Off days: " with nothing after it, exactly as pain once did.
    */
   const details: string[] = [];
-  if (shot.doseMg !== undefined) details.push(`Dose: ${shot.doseMg} mg`);
-  if (shot.injectionSite) details.push(`Site: ${shot.injectionSite}`);
-  if (shot.injectionSitePosition) {
-    details.push(`Position: ${shot.injectionSitePosition}`);
-  }
-  if (shot.testosteroneEster) details.push(`Type: ${shot.testosteroneEster}`);
-  if (shot.carrierOil) details.push(`Oil: ${shot.carrierOil}`);
+  const where = [shot.injectionSitePosition, shot.injectionSite].filter(Boolean).join(" ");
+  if (where) details.push(`In your ${where}`);
+  const what = [
+    shot.doseMg !== undefined ? `${shot.doseMg} mg` : "",
+    shot.testosteroneEster ?? "",
+    shot.carrierOil ? `in ${shot.carrierOil} oil` : "",
+  ].filter(Boolean).join(" ");
+  if (what) details.push(what.charAt(0).toUpperCase() + what.slice(1));
   if (isOffDaysPattern(shot.offDays)) {
-    details.push(`Off days: ${offDaysLabel(shot.offDays)}`);
+    details.push(`Off days: ${offDaysLabel(shot.offDays).toLowerCase()}`);
   }
 
-  /**
-   * How the site settled gets its OWN line, not a `details` entry.
-   *
-   * Everything in `details` is a fact recorded when the shot was logged; this
-   * one was answered days later, about how the shot turned out. Reading it in
-   * the same bullet run as "Dose: 100 mg" flattens that difference, and it is
-   * the line someone scanning for a bad site is actually looking for.
-   */
   const settled = settledSummary(
     isSorenessDuration(shot.afterSoreness) ? shot.afterSoreness : undefined,
     typeof shot.afterLump === "boolean" ? shot.afterLump : undefined,
@@ -144,7 +137,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
       </header>
 
       {details.length > 0 && (
-        <div className="shot-list-item__meta">{details.join(" • ")}</div>
+        <div className="shot-list-item__meta">{details.join(". ") + "."}</div>
       )}
 
       {settled && <p className="shot-list-item__settled">{settled}</p>}
