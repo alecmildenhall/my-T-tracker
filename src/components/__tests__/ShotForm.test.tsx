@@ -2654,6 +2654,34 @@ describe("how the previous shot settled", () => {
   const lumpGroup = () =>
     screen.queryByRole("group", { name: /Any lump/i });
 
+  it("asks nothing when logging a second shot on the same day", () => {
+    // Found by Alec in the prototype: a shot dated the same day as an
+    // existing one asked how that sibling settled, over a zero-day window.
+    const onAddShot = vi.fn();
+    const sibling: ShotEntry = {
+      id: "sib",
+      date: daysAgo(8),
+      time: "19:30",
+      injectionSite: "glute",
+      afterSoreness: "several-days",
+    };
+    render(<ShotForm onAddShot={onAddShot} shots={[sibling]} />);
+    fireEvent.change(screen.getByLabelText(/^Date$/), {
+      target: { value: daysAgo(8) },
+    });
+
+    expect(sorenessGroup()).toBeNull();
+    expect(lumpGroup()).toBeNull();
+    expect(document.querySelector(".prev-shot")).toBeNull();
+
+    // And saving does not touch the sibling's answer.
+    fireEvent.click(screen.getByRole("button", { name: /save shot/i }));
+    const previous = onAddShot.mock.calls[0][1];
+    if (previous !== undefined) {
+      expect(previous.afterSoreness).toBe("several-days");
+    }
+  });
+
   it("asks nothing when there is no previous shot to ask about", () => {
     render(<ShotForm onAddShot={vi.fn()} shots={[]} />);
 

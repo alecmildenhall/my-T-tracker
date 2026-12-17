@@ -699,11 +699,19 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     // One computation, both modes. `settledQuestions` owns the floor and the
     // stored-answer expansion together, because the two rules only make sense
     // read as a pair — see the note on it.
-    const asks = settledQuestions(
-      gap,
-      storedSoreness(subject.shot),
-      storedLump(subject.shot),
-    );
+    // A SPLIT DOSE asks nothing while logging: the "previous shot" is the
+    // other injection from the same day, so its window to this one is zero
+    // days and how it settled cannot be told apart from this shot. Its own
+    // answers stay where they are, and editing that shot still asks. The
+    // subject is still resolved, because the draft and baselines hang off it.
+    const sameDayPrevious = !editingShot && subject.atDate === date;
+    const asks = sameDayPrevious
+      ? { durations: [] as SorenessDuration[], lump: false }
+      : settledQuestions(
+          gap,
+          storedSoreness(subject.shot),
+          storedLump(subject.shot),
+        );
     /**
      * Where the window the question covers stops, when EDITING. Logging
      * always ends it at this shot.
