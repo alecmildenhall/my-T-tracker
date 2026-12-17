@@ -1,3 +1,4 @@
+import { formatDateForDisplay } from "../../utils/datetime";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   render,
@@ -268,14 +269,18 @@ describe("DataManagement", () => {
       const status = screen.getByRole("status");
       expect(status).toHaveTextContent("Restored 2 of 3 entries from backup.");
       // Named by the date the user typed — the thing they recognise.
-      expect(status).toHaveTextContent(/An entry dated 9999-01-01/);
+      expect(status).toHaveTextContent(
+        `An entry dated ${formatDateForDisplay("9999-01-01")}`,
+      );
       expect(status).toHaveTextContent(/backup file is unchanged/i);
       // The closing note is not one of the skipped entries, so it must not be
       // rendered into their list — as a bullet it read as a fourth thing that
       // had gone wrong.
       const bullets = within(status).getAllByRole("listitem");
       expect(bullets).toHaveLength(1);
-      expect(bullets[0]).toHaveTextContent(/An entry dated 9999-01-01/);
+      expect(bullets[0]).toHaveTextContent(
+        `An entry dated ${formatDateForDisplay("9999-01-01")}`,
+      );
       // ...and it agrees with the count: one skipped shot, not "those shots".
       expect(status).toHaveTextContent(/add that shot again/i);
     });

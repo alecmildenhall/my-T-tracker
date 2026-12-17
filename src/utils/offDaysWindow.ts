@@ -2,6 +2,7 @@
 import { daysBetweenCivil } from "./milestones";
 import { isShotDateInRange } from "./civilDate";
 import { previousShotDateBefore } from "./schedule";
+import { formatDateForDisplay } from "./datetime";
 
 /**
  * How many days the "any days you felt off?" question is asking about — the gap
@@ -30,6 +31,23 @@ import { previousShotDateBefore } from "./schedule";
  * numbers here has always been that `0` is an answer, not an absence.
  *
  * `excludeId` keeps a shot being EDITED from being its own predecessor.
+ *
+ * WHY THIS NEVER HAD THE BUG ITS SIBLING DID — recorded here rather than beside
+ * that fix, because the hazard is someone aligning THIS function with the shape
+ * of the broken one.
+ *
+ * This measures the interval BEFORE the shot in the form: previous shot to this
+ * one. That is the same question whether you are logging or editing, so there
+ * has never been a mode here to get wrong. The settled block measures the
+ * interval AFTER its subject, and its subject changes with mode — the previous
+ * shot when logging, the shot itself when editing — which is precisely where it
+ * broke: editing measured to TODAY, so what the form could ask depended on when
+ * the form was opened, and a window fixed at ten days offered all four answers
+ * when recent and nothing at all when old.
+ *
+ * The rule that falls out, and the reason this comment exists: a span measured
+ * between two STORED dates cannot move, while one measured against today is
+ * stable only until tomorrow. Keep this function on stored dates.
  */
 export function offDaysWindowDays(
   shots: { id: string; date: string }[],
@@ -53,60 +71,23 @@ export function offDaysWindowDays(
 }
 
 /**
- * What window the question is asking about — ALWAYS a string, never null.
+ * What window the off-days question is asking about, as a sentence. ALWAYS a
+ * string: the anchor must never go missing.
  *
- * The anchor used to disappear when the length was unknown, which is the one
- * shot where it was needed most: on a first entry there is no predecessor to
- * measure from, so the only surface naming the window vanished for the person
- * with the least context. And "since when" was never in the question itself, so
- * nothing on screen said it.
+ * With a previous shot it names that shot by its date: "From your previous
+ * shot, on Dec 10, until this one". The date says which shot, and "until this
+ * one" makes the window relative to the shot being logged, never to now, so a
+ * backdated entry still reads true.
  *
- * "Since your previous shot" is true even when the app cannot compute it —
- * someone logging their first shot here may have been injecting for years and
- * knows their own previous one. So this says WHAT the window is always, and adds
- * HOW LONG only when it knows, which is the same split the planned date already
- * uses when the schedule cannot answer.
+ * With none (a first entry) it says "Since your previous shot". That is still
+ * true, because someone logging their first shot here may have been injecting
+ * for years, and dropping the line left the shot with least context saying
+ * nothing about what window was meant.
  *
- * "Previous", not "last", and not by preference: "your last shot" means the most
- * recent one, so on an entry from three months ago the words and the number
- * described different things. "Previous" is relative to the shot in front of
- * you, which is what is measured — and it matches `offDaysLabel`, which anchors
- * on "the previous shot" for the same reason.
- *
- * The length is folded INTO the sentence rather than hung off a separator. A
- * "·" reads as metadata — a chip beside a label — where this is the sentence's
- * own content, and the guidance on relative time says the same: it belongs
- * "within a sentence, following the action that it's relative to".
- *
- * "BEFORE THIS ONE", never "ago", and never "today". That is an accuracy rule
- * rather than a style one, and the obvious wording is wrong: "ago" and "today"
- * are relative to NOW, while this window is relative to THE SHOT BEING LOGGED.
- * Measured before the change — logging a shot dated 1 June with a previous shot
- * that same day reported "today", months after the fact. Every backdated entry
- * would have inherited the error the moment "N days ago" replaced "N days".
- *
- * Naming the reference out loud is what makes that safe rather than merely
- * true. "4 days earlier" was accurate and left the question open — earlier than
- * what? — so the reader supplies "than now", which is the very error being
- * avoided. "taken 4 days before this one" cannot be read that way.
- *
- * "taken" earns its five characters by making the clause grammatical rather
- * than elliptical: it is a participle modifying the shot ("your previous shot,
- * TAKEN 4 days before this one"), where the bare "4 days before this one" hung
- * off the comma as a fragment the reader had to attach for themselves.
- *
- * "the day before this one" for a one-day gap, on the same reasoning that rules
- * out "yesterday": the relative-time guidance prefers a named day at that
- * distance, and every name it offers is anchored to now.
- *
- * The dates themselves stay out of it. Every date this app displays is the
- * stored ISO string, and ShotListItem's comment warns against inventing a
- * second format on the same surface.
+ * "Previous", never "last": on an entry from months ago "your last shot" names
+ * the most recent one, not the one measured.
  */
-export function offDaysWindowLabel(days: number | null): string {
-  const anchor = "Since your previous shot";
-  if (days === null) return anchor;
-  if (days === 0) return `${anchor}, taken the same day as this one`;
-  if (days === 1) return `${anchor}, taken the day before this one`;
-  return `${anchor}, taken ${days} days before this one`;
+export function offDaysWindowLabel(previousDate: string | null): string {
+  if (previousDate === null) return "Since your previous shot";
+  return `From your previous shot, on ${formatDateForDisplay(previousDate)}, until this one`;
 }

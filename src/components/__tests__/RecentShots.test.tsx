@@ -1,3 +1,4 @@
+import { formatDateForDisplay } from "../../utils/datetime";
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
@@ -32,7 +33,7 @@ describe("RecentShots", () => {
     renderTeaser({ shots: makeShots(10) });
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(TEASER_COUNT);
-    expect(items[0]).toHaveTextContent("2026-06-10");
+    expect(items[0]).toHaveTextContent(formatDateForDisplay("2026-06-10"));
   });
 
   it("offers the same two actions History does", () => {
@@ -163,7 +164,7 @@ describe("the planned date line", () => {
       />,
     );
     expect(
-      screen.getByText(/Planned for 2026-08-05 · 2 days later/),
+      screen.getByText(`Planned for ${formatDateForDisplay("2026-08-05")}, taken 2 days later`),
     ).toBeInTheDocument();
   });
 

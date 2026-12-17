@@ -2,11 +2,12 @@
 import React from "react";
 import type { ShotEntry } from "../types/shot";
 import { WASH_ANIMATION } from "../utils/wash";
-import { formatTimeForDisplay } from "../utils/datetime";
+import { formatDateForDisplay, formatTimeForDisplay } from "../utils/datetime";
 import { daysFromPlanned } from "../utils/schedule";
 import { painLabel } from "../utils/painLabel";
 import { offDaysLabel } from "../utils/offDaysLabel";
-import { isOffDaysPattern, isPainLevel } from "../types/shot";
+import { settledSummary } from "../utils/soreness";
+import { isOffDaysPattern, isPainLevel, isSorenessDuration } from "../types/shot";
 
 /** Name of the wash keyframes, shared with styles.css. */
 
@@ -29,12 +30,11 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
   justLogged = false,
   onWashEnd,
 }) => {
-  const dateLabel = shot.date;
+  const dateLabel = formatDateForDisplay(shot.date);
 
   /**
-   * "Planned for 2026-08-26 · 2 days later", or nothing. The date is the stored
-   * ISO string, matching `dateLabel` above rather than inventing a second
-   * format on the same row.
+   * "Planned for Aug 26, taken 2 days later", or nothing. The date uses the
+   * same display format as `dateLabel` above, so one row never shows two.
    *
    * A measurement, never a verdict — and the grammar is doing that work, not a
    * euphemism. English separates the adjective from the comparative: "2 days
@@ -60,11 +60,11 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
   const plannedLabel = (() => {
     if (!shot.plannedFor) return null;
     const delta = daysFromPlanned(shot);
-    const on = `Planned for ${shot.plannedFor}`;
+    const on = `Planned for ${formatDateForDisplay(shot.plannedFor)}`;
     if (delta === null) return on;
-    if (delta === 0) return `${on} · taken that day`;
+    if (delta === 0) return `${on}, taken that day`;
     const days = Math.abs(delta) === 1 ? "1 day" : `${Math.abs(delta)} days`;
-    return `${on} · ${days} ${delta > 0 ? "later" : "earlier"}`;
+    return `${on}, taken ${days} ${delta > 0 ? "later" : "earlier"}`;
   })();
   // Shown the way this device writes times; stored as 24-hour HH:MM either way.
   const timeLabel = shot.time ? formatTimeForDisplay(shot.time) : "—";
@@ -90,16 +90,22 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
    * "Off days: " with nothing after it, exactly as pain once did.
    */
   const details: string[] = [];
-  if (shot.doseMg !== undefined) details.push(`Dose: ${shot.doseMg} mg`);
-  if (shot.injectionSite) details.push(`Site: ${shot.injectionSite}`);
-  if (shot.injectionSitePosition) {
-    details.push(`Position: ${shot.injectionSitePosition}`);
-  }
-  if (shot.testosteroneEster) details.push(`Type: ${shot.testosteroneEster}`);
-  if (shot.carrierOil) details.push(`Oil: ${shot.carrierOil}`);
+  const where = [shot.injectionSitePosition, shot.injectionSite].filter(Boolean).join(" ");
+  if (where) details.push(`In your ${where}`);
+  const what = [
+    shot.doseMg !== undefined ? `${shot.doseMg} mg` : "",
+    shot.testosteroneEster ?? "",
+    shot.carrierOil ? `in ${shot.carrierOil} oil` : "",
+  ].filter(Boolean).join(" ");
+  if (what) details.push(what.charAt(0).toUpperCase() + what.slice(1));
   if (isOffDaysPattern(shot.offDays)) {
-    details.push(`Off days: ${offDaysLabel(shot.offDays)}`);
+    details.push(`Off days: ${offDaysLabel(shot.offDays).toLowerCase()}`);
   }
+
+  const settled = settledSummary(
+    isSorenessDuration(shot.afterSoreness) ? shot.afterSoreness : undefined,
+    typeof shot.afterLump === "boolean" ? shot.afterLump : undefined,
+  );
 
   // The row is NOT itself a control, deliberately. Making the whole card
   // activate put a card-sized tap target a thumb's width from the button you
@@ -130,8 +136,10 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
       </header>
 
       {details.length > 0 && (
-        <div className="shot-list-item__meta">{details.join(" • ")}</div>
+        <div className="shot-list-item__meta">{details.join(". ") + "."}</div>
       )}
+
+      {settled && <p className="shot-list-item__settled">{settled}</p>}
 
       {plannedLabel && (
         <p className="shot-list-item__planned">{plannedLabel}</p>

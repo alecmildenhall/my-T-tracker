@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { localISODate, todayLocalISO, nowHHMM, formatTimeForDisplay } from "../datetime";
+import {
+  localISODate,
+  todayLocalISO,
+  nowHHMM,
+  formatTimeForDisplay,
+  formatDateForDisplay,
+} from "../datetime";
 
 afterEach(() => vi.useRealTimers());
 
@@ -83,5 +89,32 @@ describe("formatTimeForDisplay", () => {
     );
     // ...and the hour is genuinely the one asked for, in any locale.
     expect(midnight.getHours()).toBe(0);
+  });
+});
+
+describe("formatDateForDisplay", () => {
+  // The suite runs in en-US (see the Node default); these pin the US order.
+  it("spells out the month and drops the current year", () => {
+    expect(formatDateForDisplay("2026-12-09", "2026-12-17")).toBe("Dec 9");
+  });
+
+  it("keeps the year for any other year", () => {
+    expect(formatDateForDisplay("2025-12-09", "2026-12-17")).toBe(
+      "Dec 9, 2025",
+    );
+    expect(formatDateForDisplay("2027-01-03", "2026-12-17")).toBe(
+      "Jan 3, 2027",
+    );
+  });
+
+  it("never shows an all-number date", () => {
+    expect(formatDateForDisplay("2026-03-04", "2026-12-17")).not.toMatch(
+      /\d+\/\d+/,
+    );
+  });
+
+  it("shows anything it cannot read as stored", () => {
+    expect(formatDateForDisplay("not a date", "2026-12-17")).toBe("not a date");
+    expect(formatDateForDisplay("2026-02-30", "2026-12-17")).toBe("2026-02-30");
   });
 });

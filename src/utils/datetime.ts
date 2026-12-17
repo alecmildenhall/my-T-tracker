@@ -71,3 +71,41 @@ export function formatTimeForDisplay(time: string): string {
     minute: "2-digit",
   }).format(at);
 }
+
+/**
+ * A stored `YYYY-MM-DD` rendered for a reader: "Dec 9" this year, "Dec 9, 2025"
+ * otherwise, in the device's own order ("9 Dec" in the UK).
+ *
+ * Decided by Alec (2026-12) after checking style guides (Google, Atlassian,
+ * GOV.UK): spell out the month and never show an all-number date, which reads
+ * as a different day on either side of the Atlantic. The year is dropped only
+ * for the current year, which keeps the log form short.
+ *
+ * Display only, like `formatTimeForDisplay`: storage, backups and the CSV keep
+ * the ISO string, which sorts and parses the same everywhere.
+ *
+ * `today` is a parameter so "this year" is the caller's frame and tests can pin
+ * it. The Date is built at LOCAL noon, so no timezone can move it a day.
+ */
+export function formatDateForDisplay(
+  date: string,
+  today: string = todayLocalISO(),
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return date; // not ours to interpret; show it as stored
+  const [, yy, mm, dd] = match;
+  const at = new Date(Number(yy), Number(mm) - 1, Number(dd), 12);
+  if (
+    at.getFullYear() !== Number(yy) ||
+    at.getMonth() !== Number(mm) - 1 ||
+    at.getDate() !== Number(dd)
+  ) {
+    return date;
+  }
+  const sameYear = today.slice(0, 4) === yy;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(at);
+}

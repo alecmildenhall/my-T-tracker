@@ -17,21 +17,21 @@ describe("ShotListItem — the detail line's separators", () => {
     // separate from: a shot logged with an off-days answer and no dose read
     // "• Off days: …", bullet first. Found by using the app, not reading it.
     row({ offDays: "right-after" });
-    expect(meta()!.textContent).toBe("Off days: Right after the previous shot");
-    expect(meta()!.textContent!.trimStart().startsWith("•")).toBe(false);
+    expect(meta()!.textContent).toBe("Off days: right after the previous shot.");
+    expect(meta()!.textContent!.trimStart().startsWith(".")).toBe(false);
   });
 
   it("puts no separator before a lone detail that is not the first field", () => {
     // Any of them can be the only one present, so the rule cannot depend on
     // which field it is.
     row({ carrierOil: "sesame" });
-    expect(meta()!.textContent).toBe("Oil: sesame");
+    expect(meta()!.textContent).toBe("In sesame oil.");
   });
 
   it("separates details from each other, once", () => {
     row({ doseMg: 50, injectionSite: "thigh", offDays: "none" });
     expect(meta()!.textContent).toBe(
-      "Dose: 50 mg • Site: thigh • Off days: Not really",
+      "In your thigh. 50 mg. Off days: not really.",
     );
   });
 
@@ -39,7 +39,7 @@ describe("ShotListItem — the detail line's separators", () => {
     // `doseMg` is checked with `!== undefined`, never truthiness — 0 is a dose
     // somebody recorded, and the rule this codebase states by name.
     row({ doseMg: 0 });
-    expect(meta()!.textContent).toBe("Dose: 0 mg");
+    expect(meta()!.textContent).toBe("0 mg.");
   });
 
   it("renders no detail line at all when there is nothing to say", () => {
