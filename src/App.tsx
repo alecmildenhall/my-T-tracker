@@ -402,7 +402,7 @@ const App: React.FC = () => {
     // id), but a new shot's key is the constant "new", so opening the sheet
     // while a save was still exiting reused the mounted form — showing the
     // entry that had just been saved, with `confirming` cleared and Save live,
-    // one press away from writing a duplicate with no undo until slice C. The
+    // one press away from writing a duplicate, with no undo. The
     // only thing making that unreachable is `#root` being `inert`, which is a
     // list of reasons it can't happen rather than a reason it can't.
     setOpenCount((n) => n + 1);
@@ -547,7 +547,7 @@ const App: React.FC = () => {
   // a double-tap inside that window wrote the shot twice — the second a blank
   // duplicate, since the post-save reset had already cleared the fields — and a
   // Save landing just after ✕/Escape saved a shot the user had just dismissed.
-  // The exit window is precisely a double-tap, and there is no undo until slice C.
+  // The exit window is precisely a double-tap, and there is no undo.
   // A failed save must not ALSO lose what was typed. The sheet closes on save
   // and the draft is cleared, so without this a write that throws left the user
   // with nothing on screen and nothing in storage — the worst of both.

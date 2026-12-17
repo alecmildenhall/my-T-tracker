@@ -545,7 +545,7 @@ describe("HistoryView", () => {
     const del = within(middle).getByRole("button", { name: "Delete" });
     del.focus();
     fireEvent.click(del);
-    // Deleting is confirmed first (interim, until slice C's undo).
+    // Deleting is confirmed first.
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })
     );
@@ -645,7 +645,7 @@ describe("HistoryView", () => {
     };
     render(<Deletable />);
 
-    // There is no undo until slice C and no copy anywhere else, so a mis-tap on a
+    // There is no undo and no copy anywhere else, so a mis-tap on a
     // dense list must not be able to destroy an entry outright.
     fireEvent.click(within(screen.getAllByRole("listitem")[0]).getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog");

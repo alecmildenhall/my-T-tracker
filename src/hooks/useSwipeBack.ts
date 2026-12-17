@@ -77,7 +77,7 @@ const selectionSnapshot = () => String(window.getSelection() ?? "");
  * It is deliberately NOT where dialogs are handled, though this doc used to
  * tell callers to pass false "whenever a dialog is open". That is a list a
  * caller has to keep complete — the log sheet, the delete confirm, the rename
- * dialog, whatever slice C adds — and the moment it falls behind, a swipe over
+ * dialog, whatever is added next — and the moment it falls behind, a swipe over
  * an open dialog navigates the screen out from under it. The hook asks the DOM
  * itself (`anyDialogOpen`), which cannot fall behind, so a caller enumerating
  * dialogs here is a caller reintroducing the bug that design closed.

@@ -1544,7 +1544,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     // The sheet is already leaving and this submit was dropped. Say nothing: the
     // shot the user is actually thinking about was saved by the press before
     // this one, and an assertive alert claiming otherwise sends them to log it
-    // again — a duplicate, with no undo until slice C.
+    // again — a duplicate, with no undo.
     if (outcome === "ignored") return;
 
     // A save that did not reach storage must leave the form exactly as it is.
