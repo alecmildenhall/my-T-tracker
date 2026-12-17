@@ -726,7 +726,11 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       ...asks,
       shotId: subject.shot.id,
       subject: subject.shot,
-      heading: editingShot ? "How this shot settled" : "Your previous shot",
+      heading: editingShot
+        ? "How this shot settled"
+        : site
+          ? `Your previous shot, in your ${site}`
+          : "Your previous shot",
       sub: site
         ? `Taken on ${subject.atDate}, in your ${site}`
         : `Taken on ${subject.atDate}`,
@@ -2029,9 +2033,8 @@ export const ShotForm: React.FC<ShotFormProps> = ({
               </span>
             )}
             <p className="field-hint" id="planned-hint">
-              Worked out from how often you inject, and kept as it was when you
-              logged it. Change it here if this shot was always meant to be a
-              different day.
+              Based on how often you inject. Change it if this shot was planned
+              for a different day.
             </p>
           </div>
         )}
@@ -2173,7 +2176,6 @@ export const ShotForm: React.FC<ShotFormProps> = ({
         {settledShown && (
           <section className="prev-shot">
             <h3 className="prev-shot__title">{settledAsk.heading}</h3>
-            <p className="prev-shot__sub">{settledAsk.sub}</p>
             {settledAsk.durations.length > 0 && (
               <fieldset className="prev-shot__field">
                 {/* Inside the <legend>, so the window joins the group's
