@@ -343,7 +343,7 @@ export const DataManagement: React.FC<DataManagementProps> = ({
 
       <p className="data-warning">
         Backups are <b>not encrypted</b> — anyone who opens the file can read
-        your entries and your profile (including your name, if you set one).
+        your entries and your profile.
         Save them somewhere private, and only import files you exported
         yourself.
       </p>
