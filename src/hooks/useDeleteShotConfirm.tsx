@@ -2,19 +2,19 @@
 // The "Delete this shot?" confirm, owned once and used by every list that
 // offers deleting — History, and the Home teaser.
 //
-// INTERIM — slice C replaces it with an undo snackbar, which is the end state
-// the roadmap chose (undo over confirm). Until then Delete sits beside Edit on
-// every row of a dense phone list, there is no undo, and there is no server
-// copy, so one mis-tap permanently loses a logged entry. A confirm is throwaway
-// work and worth it against that. This note moved here from HistoryView with
-// the state it describes.
+// The end state, not an interim. It was first built as a stand-in for an undo
+// snackbar (roadmap slice C), and slice C was then dropped (see the README):
+// deleting a shot is rare, the confirm names the date so it stays a real check,
+// and an undo that commits seconds later would land a refused write after the
+// user has looked away. Delete sits beside Edit on every row of a dense phone
+// list and there is no server copy, so one mis-tap would otherwise permanently
+// lose a logged entry.
 //
 // Extracted rather than copied when the teaser gained a Delete button. The
 // dialog carries decisions that took several rounds to get right — holding open
 // on a refused write, saying so rather than dismissing as though it worked,
 // handing focus somewhere real afterwards — and a second copy is a second place
-// for those to drift. Slice C replaces the confirm with an undo snackbar; when
-// it does, there is one call site to change.
+// for those to drift.
 import React, { useRef, useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import { Modal } from "../components/Modal";

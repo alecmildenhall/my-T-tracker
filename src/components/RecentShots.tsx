@@ -62,8 +62,7 @@ export const RecentShots: React.FC<RecentShotsProps> = ({
   const { aimAt } = useRowFocusAfterRemoval(listRef, sectionRef);
   // The same dialog History shows, not a second copy of it: it carries
   // decisions that took rounds to settle — holding open on a refused write,
-  // saying so rather than dismissing as though it worked — and slice C has one
-  // place to replace when the confirm becomes an undo snackbar.
+  // saying so rather than dismissing as though it worked.
   const { requestDelete, deleteDialog } = useDeleteShotConfirm({
     onDeleteShot,
     // Only reached when the teaser has no row left at all — deleting the last
