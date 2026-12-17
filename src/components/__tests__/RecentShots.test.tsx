@@ -163,7 +163,7 @@ describe("the planned date line", () => {
       />,
     );
     expect(
-      screen.getByText(/Planned for 2026-08-05 · 2 days later/),
+      screen.getByText(/Planned for 2026-08-05, taken 2 days later/),
     ).toBeInTheDocument();
   });
 

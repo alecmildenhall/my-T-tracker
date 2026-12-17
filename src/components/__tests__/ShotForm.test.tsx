@@ -2464,7 +2464,7 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-25" },
       });
       expect(
-        screen.getByText("Since your previous shot, taken 13 days before this one"),
+        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
       ).toBeInTheDocument();
     });
 
@@ -2472,20 +2472,65 @@ describe("ShotForm — off days", () => {
       render(
         <ShotForm
           onAddShot={vi.fn()}
-          shots={[{ id: "prev", date: "2026-08-12" }]}
+          shots={[
+            { id: "older", date: "2026-08-05" },
+            { id: "prev", date: "2026-08-12" },
+          ]}
         />,
       );
       fireEvent.change(screen.getByLabelText("Date"), {
         target: { value: "2026-08-19" },
       });
       expect(
-        screen.getByText("Since your previous shot, taken 7 days before this one"),
+        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
       ).toBeInTheDocument();
+      // Backdated past the latest shot: the window now starts at the one before.
+      fireEvent.change(screen.getByLabelText("Date"), {
+        target: { value: "2026-08-10" },
+      });
+      expect(
+        screen.getByText("From your previous shot, on 2026-08-05, until this one"),
+      ).toBeInTheDocument();
+    });
+
+    it("is not asked when the previous shot was the same day", () => {
+      // A split dose leaves no days between the two shots, so there is nothing
+      // for "any days you felt off?" to be about.
+      render(
+        <ShotForm
+          onAddShot={vi.fn()}
+          shots={[{ id: "prev", date: "2026-08-12" }]}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText("Date"), {
+        target: { value: "2026-08-12" },
+      });
+      expect(
+        screen.queryByRole("group", { name: /Any days you felt off/ }),
+      ).toBeNull();
+      // One day on, it is asked again.
       fireEvent.change(screen.getByLabelText("Date"), {
         target: { value: "2026-08-13" },
       });
       expect(
-        screen.getByText("Since your previous shot, taken the day before this one"),
+        screen.getByRole("group", { name: /Any days you felt off/ }),
+      ).toBeInTheDocument();
+    });
+
+    it("keeps an answer on record editable on a same-day shot", () => {
+      render(
+        <ShotForm
+          onAddShot={vi.fn()}
+          onUpdateShot={vi.fn()}
+          editingShot={{ id: "b", date: "2026-08-12", offDays: "none" }}
+          shots={[
+            { id: "a", date: "2026-08-12" },
+            { id: "b", date: "2026-08-12", offDays: "none" },
+          ]}
+        />,
+      );
+      expect(
+        screen.getByRole("group", { name: /Any days you felt off/ }),
       ).toBeInTheDocument();
     });
 
@@ -2507,7 +2552,7 @@ describe("ShotForm — off days", () => {
         />,
       );
       expect(
-        screen.getByText("Since your previous shot, taken 7 days before this one"),
+        screen.getByText("From your previous shot, on 2026-05-13, until this one"),
       ).toBeInTheDocument();
     });
 
@@ -2532,7 +2577,7 @@ describe("ShotForm — off days", () => {
       // Verified against the browser's own accname computation, which is what
       // this string is a stand-in for.
       const group = screen.getByRole("group", {
-        name: "Any days you felt off? Since your previous shot, taken 13 days before this one",
+        name: "Any days you felt off? From your previous shot, on 2026-08-12, until this one",
       });
       expect(group).toBeInTheDocument();
       // And nothing hangs off a description that may never be read.
@@ -2558,7 +2603,7 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-25" },
       });
       expect(
-        screen.getByText("Since your previous shot, taken 13 days before this one"),
+        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
       ).toBeInTheDocument();
 
       // What App does at save: the new shot lands in `shots` and the ✓ starts.
@@ -2570,7 +2615,7 @@ describe("ShotForm — off days", () => {
         />,
       );
       expect(
-        screen.getByText("Since your previous shot, taken 13 days before this one"),
+        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
       ).toBeInTheDocument();
     });
 
@@ -2632,12 +2677,19 @@ describe("how the previous shot settled", () => {
     expect(screen.queryByRole("radio", { name: "A week or more" })).toBeNull();
   });
 
-  it("asks only about the lump below the three-day floor", () => {
-    // "Is there a lump now?" is present tense and answerable on any day, so a
-    // short cadence still gets asked that one.
-    render(<ShotForm onAddShot={vi.fn()} shots={withPrevious(2)} />);
-
-    expect(sorenessGroup()).toBeNull();
+  it("asks nothing below the three-day floor, lump included", () => {
+    // A depot a day or two old is expected to still be there, so a "yes" would
+    // chart as a finding rather than the normal state it is.
+    for (const n of [1, 2]) {
+      const { unmount } = render(
+        <ShotForm onAddShot={vi.fn()} shots={withPrevious(n)} />,
+      );
+      expect(sorenessGroup()).toBeNull();
+      expect(lumpGroup()).toBeNull();
+      expect(document.querySelector(".prev-shot")).toBeNull();
+      unmount();
+    }
+    render(<ShotForm onAddShot={vi.fn()} shots={withPrevious(3)} />);
     expect(lumpGroup()).not.toBeNull();
   });
 
@@ -2779,16 +2831,12 @@ describe("how the previous shot settled", () => {
     expect(onAddShot.mock.calls[0]).toHaveLength(1);
   });
 
-  it("names the INTERVAL on the sub-line, not the time since the shot", () => {
-    // ADDED BECAUSE A MUTATION SURVIVED. Feeding `elapsed` to this line instead
-    // of `interval` passed all 1098 tests: the fix was right and nothing would
-    // have noticed it being undone, which is the vacuous-guard problem wearing
-    // the opposite hat.
-    //
-    // The two numbers only diverge on a BACKDATED entry, which is why no
-    // existing fixture caught it. A shot that happened two days after the
-    // previous one, recorded 38 days later: the interval is 2, the elapsed
-    // time is 40, and this line is about the distance between the two SHOTS.
+  it("names the INTERVAL on the question, not the time since the shot", () => {
+    // ADDED BECAUSE A MUTATION SURVIVED. The window and the gate measure
+    // different things, and they only diverge on a BACKDATED entry: a shot
+    // that happened two days after the previous one, recorded 38 days later.
+    // The window is between the two SHOTS; the chips follow the 40 days that
+    // have actually passed.
     const shots: ShotEntry[] = [
       { id: "prev", date: daysAgo(40), injectionSite: "glute" },
     ];
@@ -2798,15 +2846,12 @@ describe("how the previous shot settled", () => {
       target: { value: daysAgo(38) },
     });
 
-    // The WHOLE line, not a substring: "2 days" would also match "42 days",
-    // and a containment check is how the CSV guard on this branch went vacuous.
-    expect(document.querySelector(".prev-shot__sub")?.textContent).toBe(
-      `${daysAgo(40)} · glute · 2 days before this one`,
-    );
-
-    // Meanwhile the chips are gated on the 40 days that have actually passed,
-    // so the longest answer IS offered despite the two-day interval. Both
-    // numbers are on screen at once, doing different jobs.
+    // The WHOLE name, not a substring.
+    expect(
+      screen.getByRole("group", {
+        name: `How long was it sore? From ${daysAgo(40)} until this shot, on ${daysAgo(38)}`,
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "A week or more" })).toBeTruthy();
   });
 
@@ -3124,16 +3169,16 @@ describe("how the previous shot settled", () => {
     expect(
       screen.queryByRole("group", { name: /How long was it sore/i }),
     ).toBeNull();
-    // The lump question has no floor, so it is still asked.
-    expect(screen.getByRole("group", { name: /Any lump/i })).toBeTruthy();
+    // The lump question shares the floor, so it is withheld too.
+    expect(screen.queryByRole("group", { name: /Any lump/i })).toBeNull();
   });
 
   it("withholds on a shot logged yesterday", () => {
     // The floor doing its original job, and the case the mode collapse was
     // built for: tapping Edit on a shot you have just logged must not ask how
     // long an injection given hours ago stayed sore, because the write-back
-    // stores whatever is tapped. One day settles no duration; the lump question
-    // is present tense, so it is still asked.
+    // stores whatever is tapped. One day settles no duration, and a lump a day
+    // in is expected, so nothing is asked.
     const only: ShotEntry = { id: "only", date: daysAgo(1) };
     render(
       <ShotForm
@@ -3147,7 +3192,7 @@ describe("how the previous shot settled", () => {
     expect(
       screen.queryByRole("group", { name: /How long was it sore/i }),
     ).toBeNull();
-    expect(screen.getByRole("group", { name: /Any lump/i })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /Any lump/i })).toBeNull();
   });
 
   // The four below are one mistake seen from four sides. Seeding these fields
@@ -3376,18 +3421,6 @@ describe("how the previous shot settled", () => {
     expect(onAddShot.mock.calls[0]).toHaveLength(1);
   });
 
-  it("phrases a one-day gap as 'the day before this one'", () => {
-    // Reachable: the lump question has no floor, so the block renders the day
-    // after a shot. The sub-line rolled its own `${elapsed} days before this
-    // one` and read "1 days". It now comes from the same helper the off-days
-    // line uses, so one sheet cannot describe one gap two ways.
-    render(<ShotForm onAddShot={vi.fn()} shots={[{ id: "p", date: daysAgo(1) }]} />);
-
-    const sub = document.querySelector(".prev-shot__sub")?.textContent ?? "";
-    expect(sub).toContain("the day before this one");
-    expect(sub).not.toMatch(/\b1 days\b/);
-  });
-
   it("does not write a parked answer onto a DIFFERENT shot", () => {
     // Answered about P, then P is deleted — supported from both Home and
     // History — so Q becomes "the previous shot". Without the subject id in the
@@ -3433,30 +3466,21 @@ describe("how the previous shot settled", () => {
   });
 
   it("does not offer Clear for a question it never rendered", () => {
-    // Two days on, only the lump question is offered. Clear used to be offered
-    // on an untouched sheet with nothing visibly set, and blanking it deleted a
-    // stored answer the user had never been shown.
-    //
-    // THE FIXTURE MOVED, and the rule did not. It used to give `prev` a stored
-    // `afterSoreness: "week-plus"`, which no longer exercises anything: a
-    // stored answer now keeps its own group on screen at any gap, so the
-    // seeded-but-withheld state this was built around cannot occur for soreness
-    // any more. Pinned here with nothing on record, where the floor genuinely
-    // withholds the group — and by the invariant below, which is what the old
-    // fixture was really reaching for.
+    // Two days on, with nothing on record, the floor withholds the whole
+    // block. Clear used to be offered on an untouched sheet with nothing
+    // visibly set, and blanking it deleted a stored answer the user had never
+    // been shown.
     const onAddShot = vi.fn();
     const prev: ShotEntry[] = [
       { id: "prev", date: daysAgo(2), injectionSite: "glute" },
     ];
     render(<ShotForm onAddShot={onAddShot} shots={prev} />);
 
-    // The group really is withheld at this gap — otherwise this proves nothing.
+    // The groups really are withheld at this gap, or this proves nothing.
     expect(
       screen.queryByRole("group", { name: /How long was it sore/i }),
     ).toBeNull();
-    // The lump question has no floor, so it IS offered — which is what makes
-    // this the mixed case rather than the whole section being absent.
-    expect(screen.getByRole("group", { name: /Any lump/i })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: /Any lump/i })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /clear how it settled/i }),
     ).toBeNull();
@@ -3513,9 +3537,9 @@ describe("how the previous shot settled", () => {
   });
 
   it("names the window ON THE QUESTION when a later shot bounds it", () => {
-    // The sub-line says WHICH shot this is; the window says what the answer
-    // covers. Two jobs, so the window lives in the <legend> — part of the
-    // group's accessible name, the same placement as the off-days span.
+    // The window names the shot by its date and says what the answer covers,
+    // so it lives in the <legend> — part of the group's accessible name, the
+    // same placement as the off-days span.
     // Asserted on the composed name, which is how the off-days tests pin theirs.
     const older: ShotEntry = { id: "older", date: "2026-09-08", injectionSite: "glute" };
     const newer: ShotEntry = { id: "newer", date: "2026-09-15", injectionSite: "thigh" };
@@ -3530,21 +3554,14 @@ describe("how the previous shot settled", () => {
 
     expect(
       screen.getByRole("group", {
-        // The accessible name carries the WORD, never the glyph: the arrow is
-        // aria-hidden, so a reader that drops it is not left with two dates and
-        // no relationship between them.
-        name: "How long was it sore? 2026-09-08 to 2026-09-15",
+        name: "How long was it sore? From 2026-09-08 until your next shot, on 2026-09-15",
       }),
     ).toBeTruthy();
-    // And it stays OFF the identity line, which still names the shot alone.
-    expect(document.querySelector(".prev-shot__sub")?.textContent).toBe(
-      "2026-09-08 · glute",
-    );
   });
 
-  it("shows no window on the most recent shot", () => {
-    // Nothing follows it, so the window has no end. Naming one would invent a
-    // boundary — so the question is asked bare rather than bounded.
+  it("ends the window at today on the most recent shot", () => {
+    // Nothing follows it, so the window runs to today, and says so rather than
+    // inventing a later shot.
     const only: ShotEntry = { id: "only", date: "2026-09-08", injectionSite: "glute" };
     render(
       <ShotForm
@@ -3556,14 +3573,13 @@ describe("how the previous shot settled", () => {
     );
 
     expect(
-      screen.getByRole("group", { name: "How long was it sore?" }),
+      screen.getByRole("group", {
+        name: "How long was it sore? From 2026-09-08 until today. No shot logged since.",
+      }),
     ).toBeTruthy();
-    expect(document.querySelector(".prev-shot__span")).toBeNull();
   });
 
-  it("does not repeat the window when LOGGING, where the sub-line carries it", () => {
-    // Logging already reads "… 9 days before this one" on the sub-line. A
-    // second window line would say the same thing twice.
+  it("ends the window at THIS shot when logging, not at a later one", () => {
     render(
       <ShotForm
         onAddShot={vi.fn()}
@@ -3575,17 +3591,14 @@ describe("how the previous shot settled", () => {
           //
           // Without it this fixture proved nothing. While logging, the subject
           // is by construction the latest shot before today, so `nextShotAfter`
-          // finds nothing and the `editingShot` guard is never exercised — a
-          // mutation deleting that guard survived this test until the list held
-          // a shot that actually followed the subject.
+          // finds nothing and the `editingShot` guard is never exercised.
           { id: "ahead", date: addDaysCivil(todayLocalISO(), 5) },
         ]}
       />,
     );
 
-    expect(document.querySelector(".prev-shot__span")).toBeNull();
-    expect(document.querySelector(".prev-shot__sub")?.textContent).toContain(
-      "9 days before this one",
+    expect(document.querySelector(".prev-shot__span")?.textContent).toBe(
+      `From ${daysAgo(9)} until this shot, on ${todayLocalISO()}`,
     );
   });
 
@@ -3778,7 +3791,11 @@ describe("how the previous shot settled", () => {
     // The union of the two groups could not see this: the lump question keeps
     // the section mounted, so the section-level check never fired while the
     // fieldset holding focus was removed underneath it. Reachable — another tab
-    // logging a shot two days ago shrinks the gap below the floor.
+    // logging (or importing) a shot two days ago shrinks the gap below the
+    // floor.
+    // The `recent` shot carries a stored lump answer, which keeps its own
+    // group on screen below the floor: that is the one way left for the lump
+    // group to stay while the duration group goes.
     const older: ShotEntry = { id: "older", date: daysAgo(9), injectionSite: "glute" };
     const { rerender } = render(
       <ShotForm onAddShot={vi.fn()} shots={[older]} />,
@@ -3791,7 +3808,7 @@ describe("how the previous shot settled", () => {
       rerender(
         <ShotForm
           onAddShot={vi.fn()}
-          shots={[older, { id: "recent", date: daysAgo(2) }]}
+          shots={[older, { id: "recent", date: daysAgo(2), afterLump: true }]}
         />,
       );
     });
@@ -3809,8 +3826,12 @@ describe("how the previous shot settled", () => {
     // soreness ref is null, and with no lump ref focus fell through to the
     // sheet's heading — scrolling to the top, away from the question just
     // answered, where every other Clear returns focus to its own group.
+    // Below the floor the lump group only renders for an answer on record.
     render(
-      <ShotForm onAddShot={vi.fn()} shots={[{ id: "p", date: daysAgo(2) }]} />,
+      <ShotForm
+        onAddShot={vi.fn()}
+        shots={[{ id: "p", date: daysAgo(2), afterLump: false }]}
+      />,
     );
     fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
 
@@ -3844,7 +3865,7 @@ describe("how the previous shot settled", () => {
     expect(document.querySelector(".prev-shot__span")).toBeNull();
   });
 
-  it("moves the identity line when the shot is re-dated mid-edit", () => {
+  it("moves the window when the shot is re-dated mid-edit", () => {
     // The subject carries the date to MEASURE AND DISPLAY it by, and that is
     // the live field rather than the stored value. Re-date a shot and the line
     // used to keep naming the date it had on open.
@@ -3857,16 +3878,16 @@ describe("how the previous shot settled", () => {
         shots={[shot]}
       />,
     );
-    expect(document.querySelector(".prev-shot__sub")?.textContent).toContain(
-      daysAgo(9),
+    expect(document.querySelector(".prev-shot__span")?.textContent).toBe(
+      `From ${daysAgo(9)} until today. No shot logged since.`,
     );
 
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: daysAgo(5) },
     });
 
-    expect(document.querySelector(".prev-shot__sub")?.textContent).toContain(
-      daysAgo(5),
+    expect(document.querySelector(".prev-shot__span")?.textContent).toBe(
+      `From ${daysAgo(5)} until today. No shot logged since.`,
     );
   });
 });

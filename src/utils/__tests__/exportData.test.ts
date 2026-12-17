@@ -186,7 +186,7 @@ describe("toCsv", () => {
     // HEADER, so deleting either `format` left the whole suite green while the
     // file a provider reads said "several-days" and "true".
     const csv = toCsv([shot({ afterSoreness: "several-days", afterLump: true })]);
-    expect(dataRow(csv)).toBe("2026-07-12,,,,,,,,,,Sore several days,yes,");
+    expect(dataRow(csv)).toBe("2026-07-12,,,,,,,,,,Sore for several days,yes,");
   });
 
   it("writes 'no' for a lump answered no, which is not the same as unanswered", () => {

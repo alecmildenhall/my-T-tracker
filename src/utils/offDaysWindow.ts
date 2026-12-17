@@ -131,8 +131,8 @@ export function offDaysWindowLabel(days: number | null): string {
  * one". Exported because two surfaces in the SAME sheet describe the same gap —
  * this module's recall-window line and the settled block's sub-line — and the
  * second used to roll its own `${days} days before this one`, which read
- * "1 days" at a one-day gap. That gap is reachable: the lump question has no
- * floor, so the block renders the day after a shot.
+ * "1 days" at a one-day gap. That gap is still reachable: an answer already on
+ * record keeps the block on screen at any age.
  *
  * One statement of the phrasing, so the two cannot disagree about it — the same
  * shape as the schedule sentence being asked of `describeWeeklySchedule` once

@@ -26,7 +26,6 @@ import {
 import {
   offDaysWindowDays,
   offDaysWindowLabel,
-  gapBeforeThisOne,
 } from "../utils/offDaysWindow";
 import {
   settledQuestions,
@@ -562,6 +561,22 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   }, [confirming, liveOffDaysSpan]);
   const offDaysSpan = confirming ? spanBeforeConfirm.current : liveOffDaysSpan;
 
+  // A previous shot on the SAME day leaves no days between the two, so "any
+  // days you felt off?" has nothing to be about and the question is not asked.
+  // A first entry (null) still asks: someone may have injected for years
+  // before using the app. Frozen through the ✓ beat for the reason above:
+  // saving puts this shot into `shots`, where it reads as its own same-day
+  // predecessor.
+  const liveSameDayWindow =
+    offDaysWindowDays(shots, date, editingShot?.id) === 0;
+  const sameDayBeforeConfirm = useRef(liveSameDayWindow);
+  useEffect(() => {
+    if (!confirming) sameDayBeforeConfirm.current = liveSameDayWindow;
+  }, [confirming, liveSameDayWindow]);
+  const sameDayWindow = confirming
+    ? sameDayBeforeConfirm.current
+    : liveSameDayWindow;
+
   /**
    * Which shot "how did it settle" is about, and which answers the time elapsed
    * can actually settle.
@@ -589,7 +604,6 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       shotId: undefined as string | undefined,
       subject: null as ShotEntry | null,
       heading: "",
-      sub: "",
       windowFrom: "",
       windowTo: "",
     };
@@ -634,10 +648,10 @@ export const ShotForm: React.FC<ShotFormProps> = ({
      * They were one value until it became clear they answer different
      * questions, and every defect this block has had came from conflating them.
      *
-     * `interval` — WHAT AN ANSWER IS ABOUT. From the subject's date to whatever
-     * closes its window: the next shot when editing, this shot's own date when
-     * logging. Between stored dates, so it cannot move. It names the window on
-     * screen and supplies the sub-line's "N days before this one".
+     * The INTERVAL — WHAT AN ANSWER IS ABOUT. From the subject's date to
+     * whatever closes its window: the next shot when editing, this shot's own
+     * date when logging. Between stored dates, so it cannot move. It is shown
+     * as those two dates ("From X until this shot, on Y"), not as a count.
      *
      * `elapsed` — WHETHER YOU COULD KNOW IT YET. Today minus the subject's
      * date, in BOTH modes. This is what gates the answers, and it is the same
@@ -664,11 +678,6 @@ export const ShotForm: React.FC<ShotFormProps> = ({
      * DISPLAYED a 10-day window while reasoning about 90 to answer the same
      * question. Here they answer two questions, and each uses the right number.
      */
-    const interval = editingShot
-      ? followingShot
-        ? daysBetweenCivil(subject.atDate, followingShot.date)
-        : null
-      : daysBetweenCivil(subject.atDate, date);
     const elapsed = daysBetweenCivil(subject.atDate, todayLocalISO());
     /**
      * An unusable gap asks NOTHING — it no longer hides the subject.
@@ -696,13 +705,11 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       storedLump(subject.shot),
     );
     /**
-     * Where the window the question covers stops.
+     * Where the window the question covers stops, when EDITING. Logging
+     * always ends it at this shot.
      *
-     * Editing only: when logging, the sub-line already names the gap
-     * ("9 days before this one"), and a second line would say it twice.
-     *
-     * `undefined` when nothing follows this shot — the most recent shot has no
-     * end to its window, so naming a boundary would invent one.
+     * `undefined` when nothing follows this shot, and the window then runs to
+     * today.
      *
      * A SPLIT DOSE gets no window either, and that is a judgement rather than a
      * gap in the code. Two injections on one civil date is a real protocol, and
@@ -731,23 +738,20 @@ export const ShotForm: React.FC<ShotFormProps> = ({
         : site
           ? `Your previous shot, in your ${site}`
           : "Your previous shot",
-      sub: site
-        ? `Taken on ${subject.atDate}, in your ${site}`
-        : `Taken on ${subject.atDate}`,
       /**
-       * What the question covers, shown WITH THE QUESTION rather than on the
-       * line above it. The sub-line says which shot this is; this says what the
-       * answer is about, and those are two different jobs \u2014 hanging the window
-       * off the identity line conflated them.
+       * What the question covers, shown WITH THE QUESTION. It names the shot by
+       * its date, so there is no separate "Taken on" line above it.
        */
-      // The range itself, as two values rather than one string: the rendering
-      // puts a glyph between them for sighted readers and a word for everyone
-      // else, and a pre-joined string could not carry both.
       windowFrom: subject.atDate,
+      // Empty for an edited split dose, which renders no window: "until
+      // today" would deny the later shot, and the next shot would span the
+      // sibling (see `sameDaySibling`).
       windowTo: editingShot
-        ? nextShot
-          ? `until your next shot, on ${nextShot.date}`
-          : "until today. No shot logged since."
+        ? sameDaySibling
+          ? ""
+          : nextShot
+            ? `until your next shot, on ${nextShot.date}`
+            : "until today. No shot logged since."
         : `until this shot, on ${date}`,
     };
   }, [editingShot, date, shots]);
@@ -2054,111 +2058,113 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             fieldset, so arrow keys roam the group for free and it is one tab
             stop, which `useFocusTrap` already handles for an unchecked
             group. */}
-        <div className="field-cell">
-          <fieldset className="off-days-field">
-            {/* The window lives INSIDE the legend, so it is part of the
-                group's accessible NAME rather than a description of it.
-                `aria-describedby` on a fieldset was the first attempt and it
-                was a prediction, not a measurement: group-level descriptions
-                are announced inconsistently, and iOS VoiceOver — this app's
-                primary platform — does not reliably surface fieldset
-                semantics at all. A name is announced on entering the group by
-                every AT there is, so this shape does not depend on support we
-                cannot check from here. It reads the same on screen. */}
-            <legend>
-              {/* The explicit space is load-bearing. JSX strips the newline
-                  between this text and the expression below, so the group's
-                  accessible name computed as "...felt off?The 13 days..." —
-                  measured. The span is `display: block`, so nothing shows the
-                  join on screen and only the NAME is wrong. */}
-              Any days you felt off?{" "}
-              {/* The recall window, named rather than assumed. Never "this week":
-              cadence here runs from 3 to 14 days, so a fixed word would be
-              wrong for most people. It says which shot you are answering
-              about, which is also what lets the four answers keep one meaning
-              each at any interval length — the chips do not change, the span
-              does. */}
-              {/* Unconditional. It used to render only when the length was
-                  known, which hid the anchor on a first entry — the one shot
-                  where nothing else on screen says what window is being asked
-                  about. `offDaysWindowLabel` now always names the window and
-                  adds the length only when it has one. */}
-              <span className="off-days-field__span">{offDaysSpan}</span>
-            </legend>
-            {/* Rows, not chips. Choice chips are specified for "one to two
-                short words", which the pain group fits and this one never
-                did — "Right before this one" measured 158.6px against
-                Moderate's 77, so four wrapped to two or three lines and a
-                wrapped grid has no reading order left to follow. A radio LIST
-                is the control for single-select with longer labels. */}
-            <div className="off-days-rows">
-              {OFF_DAYS_PATTERNS.map((pattern) => (
-                <label
-                  key={pattern}
-                  className={`off-days-row${
-                    offDays === pattern ? " off-days-row--on" : ""
-                  }`}
-                >
-                  <input
-                    ref={
-                      pattern === OFF_DAYS_PATTERNS[0]
-                        ? firstOffDaysChipRef
-                        : undefined
-                    }
-                    type="radio"
-                    name="offDays"
-                    value={pattern}
-                    checked={offDays === pattern}
-                    onChange={() => setOffDays(pattern)}
-                    // The visible text is short because the strip draws the
-                    // position; this is where that position stays available to
-                    // anyone who cannot see the strip. It always begins with
-                    // the visible label, which is what WCAG 2.5.3 asks for and
-                    // what keeps "tap Early on" working in voice control.
-                    aria-label={offDaysSpokenLabel(pattern)}
-                  />
-                  <span className="off-days-row__mark" aria-hidden="true" />
-                  <span className="off-days-row__label">
-                    {offDaysShortLabel(pattern)}
-                  </span>
-                  {/* Decorative, and safely so: `offDaysSpokenLabel` above
-                      carries the same fact in words. Three of the five light
-                      the same NUMBER of slots in different places, which is
-                      the whole reason to draw it — a count cannot tell them
-                      apart and the position can. */}
-                  <span className="off-days-row__strip" aria-hidden="true">
-                    {offDaysStrip(pattern).map((on, i) => (
-                      <i key={i} className={on ? "is-off" : undefined} />
-                    ))}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {/* Only once something is set, and the only way back to "not
-            recorded" — a different fact from "not really". Same control, same
-            reasoning and same focus hand-off as the pain group's. */}
-          {offDays !== "" && (
-            <button
-              type="button"
-              className="link-button field-clear"
-              // Named for what it clears: outside the fieldset, a screen reader
-              // browsing by button hears only "Clear", beside a separate "Clear
-              // form" in the same dialog.
-              aria-label="Clear off days"
-              onClick={() => {
-                setOffDays("");
-                // Removes ITSELF — the condition rendering it is the value it
-                // just cleared — so it hands focus on first, back to the group
-                // it belongs to. Without this, focus lands on <body> inside a
-                // dialog whose #root is inert, where the trap cannot re-engage.
-                handOffFocus(firstOffDaysChipRef, headingRef);
-              }}
-            >
-              Clear
-            </button>
+        {(!sameDayWindow || offDays !== "") && (
+          <div className="field-cell">
+            <fieldset className="off-days-field">
+              {/* The window lives INSIDE the legend, so it is part of the
+                  group's accessible NAME rather than a description of it.
+                  `aria-describedby` on a fieldset was the first attempt and it
+                  was a prediction, not a measurement: group-level descriptions
+                  are announced inconsistently, and iOS VoiceOver — this app's
+                  primary platform — does not reliably surface fieldset
+                  semantics at all. A name is announced on entering the group by
+                  every AT there is, so this shape does not depend on support we
+                  cannot check from here. It reads the same on screen. */}
+              <legend>
+                {/* The explicit space is load-bearing. JSX strips the newline
+                    between this text and the expression below, so the group's
+                    accessible name computed as "...felt off?The 13 days..." —
+                    measured. The span is `display: block`, so nothing shows the
+                    join on screen and only the NAME is wrong. */}
+                Any days you felt off?{" "}
+                {/* The recall window, named rather than assumed. Never "this week":
+                cadence here runs from 3 to 14 days, so a fixed word would be
+                wrong for most people. It says which shot you are answering
+                about, which is also what lets the four answers keep one meaning
+                each at any interval length — the chips do not change, the span
+                does. */}
+                {/* Unconditional. It used to render only when the length was
+                    known, which hid the anchor on a first entry — the one shot
+                    where nothing else on screen says what window is being asked
+                    about. `offDaysWindowLabel` now always names the window and
+                    adds the length only when it has one. */}
+                <span className="off-days-field__span">{offDaysSpan}</span>
+              </legend>
+              {/* Rows, not chips. Choice chips are specified for "one to two
+                  short words", which the pain group fits and this one never
+                  did — "Right before this one" measured 158.6px against
+                  Moderate's 77, so four wrapped to two or three lines and a
+                  wrapped grid has no reading order left to follow. A radio LIST
+                  is the control for single-select with longer labels. */}
+              <div className="off-days-rows">
+                {OFF_DAYS_PATTERNS.map((pattern) => (
+                  <label
+                    key={pattern}
+                    className={`off-days-row${
+                      offDays === pattern ? " off-days-row--on" : ""
+                    }`}
+                  >
+                    <input
+                      ref={
+                        pattern === OFF_DAYS_PATTERNS[0]
+                          ? firstOffDaysChipRef
+                          : undefined
+                      }
+                      type="radio"
+                      name="offDays"
+                      value={pattern}
+                      checked={offDays === pattern}
+                      onChange={() => setOffDays(pattern)}
+                      // The visible text is short because the strip draws the
+                      // position; this is where that position stays available to
+                      // anyone who cannot see the strip. It always begins with
+                      // the visible label, which is what WCAG 2.5.3 asks for and
+                      // what keeps "tap Early on" working in voice control.
+                      aria-label={offDaysSpokenLabel(pattern)}
+                    />
+                    <span className="off-days-row__mark" aria-hidden="true" />
+                    <span className="off-days-row__label">
+                      {offDaysShortLabel(pattern)}
+                    </span>
+                    {/* Decorative, and safely so: `offDaysSpokenLabel` above
+                        carries the same fact in words. Three of the five light
+                        the same NUMBER of slots in different places, which is
+                        the whole reason to draw it — a count cannot tell them
+                        apart and the position can. */}
+                    <span className="off-days-row__strip" aria-hidden="true">
+                      {offDaysStrip(pattern).map((on, i) => (
+                        <i key={i} className={on ? "is-off" : undefined} />
+                      ))}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {/* Only once something is set, and the only way back to "not
+              recorded" — a different fact from "not really". Same control, same
+              reasoning and same focus hand-off as the pain group's. */}
+            {offDays !== "" && (
+              <button
+                type="button"
+                className="link-button field-clear"
+                // Named for what it clears: outside the fieldset, a screen reader
+                // browsing by button hears only "Clear", beside a separate "Clear
+                // form" in the same dialog.
+                aria-label="Clear off days"
+                onClick={() => {
+                  setOffDays("");
+                  // Removes ITSELF — the condition rendering it is the value it
+                  // just cleared — so it hands focus on first, back to the group
+                  // it belongs to. Without this, focus lands on <body> inside a
+                  // dialog whose #root is inert, where the trap cannot re-engage.
+                  handOffFocus(firstOffDaysChipRef, headingRef);
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
           )}
-        </div>
 
         {/* Directly under "Any days you felt off?", because when logging they
             are two questions about the same stretch of time — the interval that
@@ -2181,10 +2187,8 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                 {/* Inside the <legend>, so the window joins the group's
                     accessible NAME rather than hanging off it as a loose
                     description — the same placement and reasoning as
-                    `.off-days-field__span` one field above. It belongs to the
-                    QUESTION: the sub-line says which shot this is, while this
-                    says what the answer covers. Renders only when a later shot
-                    bounds the window.
+                    `.off-days-field__span` one field above. It names the shot
+                    by its date and says what the answer covers, in every mode.
 
                     The explicit {" "} is load-bearing, not formatting. JSX
                     strips the newline and indentation between the text and the
@@ -2197,42 +2201,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                   How long was it sore?{" "}
                   {settledAsk.windowTo && (
                     <span className="prev-shot__span">
-                      {/* The arrow carries the RELATIONSHIP, so it must not be
-                          the only thing that does. This span sits inside the
-                          legend precisely so it joins the group's accessible
-                          name, and a screen reader either announces the glyph
-                          as "right arrow" or skips it — skipped, the name
-                          becomes two dates with nothing between them. So the
-                          glyph is hidden from assistive tech and the word is
-                          hidden from the screen; each reader gets one.
-
-                          Other arrows in this app ("See all →") are decorative
-                          and carry no meaning if dropped, which is why they
-                          need none of this. */}
-                      {/* The phrase is rendered TWICE, from the same two
-                          values: an arrow for the eye, a word for everything
-                          else. It has to be whole strings rather than a shared
-                          pair of dates with a separator between them, because
-                          the accessible name is composed by TRIMMING each text
-                          node and joining the results — so padding around the
-                          word is eaten, whether it is a space or a non-breaking
-                          space. Both were tried and both composed as
-                          "2026-09-08to2026-09-15", measured from
-                          `computeAccessibleName` rather than guessed. Inside a
-                          single node the spaces survive, since only the edges
-                          are trimmed.
-
-                          No drift between them: both read the same two fields,
-                          so there is one source for the fact and two renderings
-                          of it. The visible text was correct throughout all of
-                          this, which is why only an exact-name assertion could
-                          see the defect at all. */}
-                      <span aria-hidden="true">
-                        {`From ${settledAsk.windowFrom} ${settledAsk.windowTo}`}
-                      </span>
-                      <span className="visually-hidden">
-                        {`From ${settledAsk.windowFrom} ${settledAsk.windowTo}`}
-                      </span>
+                      {`From ${settledAsk.windowFrom} ${settledAsk.windowTo}`}
                     </span>
                   )}
                 </legend>
@@ -2318,9 +2287,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
 
                 The handler clears only rendered groups for the same reason.
 
-                Focus goes to whichever group is actually on screen: below the
-                three-day floor only the lump question renders, so the soreness
-                ref is null and `handOffFocus` walks its candidates until one
+                Focus goes to whichever group is actually on screen: when only a
+                lump answer is on record, only the lump question renders, so the
+                soreness ref is null and `handOffFocus` walks its candidates until one
                 takes focus. The heading is the last resort rather than the
                 usual outcome — landing there scrolls to the top of the sheet,
                 away from the question just answered. */}

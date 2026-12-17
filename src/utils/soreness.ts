@@ -20,8 +20,12 @@ const WEEK = 7;
 /**
  * What the log form may ask, given how many days have actually passed.
  *
- * The LUMP question has no floor: "is there a lump now?" is present tense and
- * answerable on any day, so a short cadence still gets asked that one alone.
+ * The LUMP question shares the floor. "Is there a lump now?" is present tense,
+ * but an oil depot is expected to still be there a day or two in, so asking
+ * before day 3 mostly records the normal case as a finding. Injection-site
+ * effects generally ease within a few days (CDC), and subcutaneous T nodules
+ * were reported to resolve in 1 to 2 days (Spratt et al., JCEM 2017). So
+ * nothing at all is asked about a shot younger than three days.
  *
  * THERE IS NO LONGER AN UPPER BOUND, and removing it was deliberate. A
  * `SORENESS_STALE_DAYS = 28` cutoff used to return nothing past four weeks, on
@@ -48,13 +52,11 @@ export function previousShotQuestions(gapDays: number | null): {
   if (gapDays === null) {
     return { durations: [], lump: false };
   }
-  // A SAME-DAY second shot is asked nothing at all. The lump question is
-  // present tense, which is why it has no three-day floor — but "has it
-  // absorbed?" about a depot injected hours ago answers itself, and "yes"
-  // would chart as a finding rather than as the non-event it is. A split dose
-  // is a real protocol, so this is reachable rather than theoretical.
-  if (gapDays < 1) return { durations: [], lump: false };
-  if (gapDays < SORENESS_FLOOR_DAYS) return { durations: [], lump: true };
+  // Below the floor nothing is asked, lump included: "has it absorbed?" about
+  // a depot injected a day or two ago mostly answers itself, and "yes" would
+  // chart as a finding rather than as the expected state it is. An answer
+  // already on record stays editable; settledQuestions handles that.
+  if (gapDays < SORENESS_FLOOR_DAYS) return { durations: [], lump: false };
   return {
     durations: SORENESS_DURATIONS.filter(
       (d) => d !== "week-plus" || gapDays >= WEEK,

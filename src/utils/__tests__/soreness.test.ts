@@ -34,23 +34,16 @@ describe("previousShotQuestions", () => {
     expect(previousShotQuestions(400).durations).toHaveLength(4);
   });
 
-  it("asks nothing at all about a same-day shot", () => {
-    // A split dose is a real protocol, so this is reachable. "Has it absorbed?"
-    // about a depot injected hours ago answers itself, and "yes" would chart as
-    // a finding rather than the non-event it is.
-    expect(previousShotQuestions(0)).toEqual({ durations: [], lump: false });
-    // One day on it is a fair question again.
-    expect(previousShotQuestions(1)).toEqual({ durations: [], lump: true });
-  });
-
-  it("asks only about the lump below the floor", () => {
+  it("asks nothing at all below the floor, lump included", () => {
     // Every duration needs three days before it can be judged — including
-    // "Not sore", because soreness can start on day 2. The lump question has no
-    // floor at all: "is there one now?" is answerable on any day, so a short
-    // cadence still gets asked that one.
-    for (let gap = 1; gap < SORENESS_FLOOR_DAYS; gap += 1) {
-      expect(previousShotQuestions(gap)).toEqual({ durations: [], lump: true });
+    // "Not sore", because soreness can start on day 2. The lump question shares
+    // the floor: a depot a day or two old is expected to still be there, so a
+    // "yes" would chart as a finding rather than the normal state it is.
+    for (let gap = 0; gap < SORENESS_FLOOR_DAYS; gap += 1) {
+      expect(previousShotQuestions(gap)).toEqual({ durations: [], lump: false });
     }
+    // And the lump is asked from the floor on, not later.
+    expect(previousShotQuestions(SORENESS_FLOOR_DAYS).lump).toBe(true);
   });
 
   it("withholds 'a week or more' until a week has passed", () => {
@@ -90,7 +83,7 @@ describe("settledQuestions", () => {
     // this list is gone with the bound — a long gap is now asked normally.
     expect(settledQuestions(0, "")).toEqual({ durations: [], lump: false });
     expect(settledQuestions(null, "")).toEqual({ durations: [], lump: false });
-    expect(settledQuestions(2, "")).toEqual({ durations: [], lump: true });
+    expect(settledQuestions(2, "")).toEqual({ durations: [], lump: false });
   });
 
   it("asks a long-past shot normally, answered or not", () => {
@@ -115,12 +108,11 @@ describe("settledQuestions", () => {
   });
 
   it("keeps a stored answer correctable below the three-day floor", () => {
-    // The case that is easiest to miss, because the section is NOT empty here —
-    // the lump group renders, and the stored soreness answer sat beside it with
-    // no way to reach it.
+    // A stored soreness answer below the floor brings back its own group, and
+    // only its own: the lump question nobody answered stays unasked.
     expect(settledQuestions(2, "several-days")).toEqual({
       durations: [...SORENESS_DURATIONS],
-      lump: true,
+      lump: false,
     });
   });
 
@@ -190,17 +182,20 @@ describe("settledSummary", () => {
     // `false` is the answer "no lump" and `undefined` is "nobody asked". A
     // truthiness check would collapse them, which is the bug class this
     // codebase has paid for more than once.
-    expect(settledSummary(undefined, false)).toBe("no lump");
-    expect(settledSummary(undefined, true)).toBe("lump");
+    expect(settledSummary(undefined, false)).toBe("No lump");
+    expect(settledSummary(undefined, true)).toBe("A lump that hadn't absorbed");
   });
 
   it("reports soreness alone when the lump was not answered", () => {
-    expect(settledSummary("several-days", undefined)).toBe("Sore several days");
+    expect(settledSummary("several-days", undefined)).toBe("Sore for several days");
   });
 
   it("joins both answers", () => {
-    expect(settledSummary("week-plus", true)).toBe("Sore a week or more · lump");
-    expect(settledSummary("none", false)).toBe("Not sore · no lump");
+    // Plain prose with a comma, never a "·" between fragments.
+    expect(settledSummary("week-plus", true)).toBe(
+      "Sore for a week or more, with a lump",
+    );
+    expect(settledSummary("none", false)).toBe("Not sore, no lump");
   });
 });
 
@@ -215,7 +210,7 @@ describe("labels", () => {
       expect(sorenessLabel(level).length).toBeGreaterThan(0);
     }
     expect(sorenessShortLabel("several-days")).toBe("Several days");
-    expect(sorenessLabel("several-days")).toBe("Sore several days");
+    expect(sorenessLabel("several-days")).toBe("Sore for several days");
     // "Not sore" needs no prefix — it already reads as a complete answer.
     expect(sorenessLabel("none")).toBe("Not sore");
   });
