@@ -653,14 +653,12 @@ select {
   margin-bottom: 0.35rem;
 }
 
-/* How the site settled. Full text colour and a heavier weight than `.meta`,
-   because it is the one line on the row that was answered days after the shot
-   and is what someone scanning for a bad site is looking for. */
+/* How the site settled. Styled exactly like `.meta`: the row's summary reads
+   as one voice, and no single answer is singled out. */
 .shot-list-item__settled {
   margin: 0 0 0.35rem;
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text);
+  color: var(--text-muted);
 }
 
 .first-shot-card {
