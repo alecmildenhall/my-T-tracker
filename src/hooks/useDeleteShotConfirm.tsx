@@ -18,6 +18,7 @@
 import React, { useRef, useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import { Modal } from "../components/Modal";
+import { formatDateForDisplay } from "../utils/datetime";
 
 interface Options {
   /** Returns whether the deletion reached storage. */
@@ -78,7 +79,7 @@ export function useDeleteShotConfirm({
           </p>
         )}
         <p className="dialog-text">
-          The entry from <b>{pending.date}</b> will be removed from this device.
+          The entry from <b>{formatDateForDisplay(pending.date)}</b> will be removed from this device.
           There is no undo, and no copy anywhere else.
         </p>
         <div className="dialog-actions">

@@ -6,7 +6,7 @@ import { ShotForm, type ShotDraft } from "../ShotForm";
 import { OFF_DAYS_PATTERNS, type ShotEntry } from "../../types/shot";
 import type { SaveOutcome } from "../ShotForm";
 import type { Profile } from "../../types/profile";
-import { todayLocalISO } from "../../utils/datetime";
+import { formatDateForDisplay, todayLocalISO } from "../../utils/datetime";
 import { expectFocusSomewhereUseful, withFocusGuard } from "../../test/focus";
 import { expectVisibleFocusRing } from "../../test/focusRing";
 import {
@@ -2464,7 +2464,7 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-25" },
       });
       expect(
-        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
+        screen.getByText(`From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`),
       ).toBeInTheDocument();
     });
 
@@ -2482,14 +2482,14 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-19" },
       });
       expect(
-        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
+        screen.getByText(`From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`),
       ).toBeInTheDocument();
       // Backdated past the latest shot: the window now starts at the one before.
       fireEvent.change(screen.getByLabelText("Date"), {
         target: { value: "2026-08-10" },
       });
       expect(
-        screen.getByText("From your previous shot, on 2026-08-05, until this one"),
+        screen.getByText(`From your previous shot, on ${formatDateForDisplay("2026-08-05")}, until this one`),
       ).toBeInTheDocument();
     });
 
@@ -2552,7 +2552,7 @@ describe("ShotForm — off days", () => {
         />,
       );
       expect(
-        screen.getByText("From your previous shot, on 2026-05-13, until this one"),
+        screen.getByText(`From your previous shot, on ${formatDateForDisplay("2026-05-13")}, until this one`),
       ).toBeInTheDocument();
     });
 
@@ -2577,7 +2577,7 @@ describe("ShotForm — off days", () => {
       // Verified against the browser's own accname computation, which is what
       // this string is a stand-in for.
       const group = screen.getByRole("group", {
-        name: "Any days you felt off? From your previous shot, on 2026-08-12, until this one",
+        name: `Any days you felt off? From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`,
       });
       expect(group).toBeInTheDocument();
       // And nothing hangs off a description that may never be read.
@@ -2603,7 +2603,7 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-25" },
       });
       expect(
-        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
+        screen.getByText(`From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`),
       ).toBeInTheDocument();
 
       // What App does at save: the new shot lands in `shots` and the ✓ starts.
@@ -2615,7 +2615,7 @@ describe("ShotForm — off days", () => {
         />,
       );
       expect(
-        screen.getByText("From your previous shot, on 2026-08-12, until this one"),
+        screen.getByText(`From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`),
       ).toBeInTheDocument();
     });
 
@@ -2877,7 +2877,7 @@ describe("how the previous shot settled", () => {
     // The WHOLE name, not a substring.
     expect(
       screen.getByRole("group", {
-        name: `How long was it sore? From ${daysAgo(40)} until this shot, on ${daysAgo(38)}`,
+        name: `How long was it sore? From ${formatDateForDisplay(daysAgo(40))} until this shot, on ${formatDateForDisplay(daysAgo(38))}`,
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "A week or more" })).toBeTruthy();
@@ -3582,7 +3582,7 @@ describe("how the previous shot settled", () => {
 
     expect(
       screen.getByRole("group", {
-        name: "How long was it sore? From 2026-09-08 until your next shot, on 2026-09-15",
+        name: `How long was it sore? From ${formatDateForDisplay("2026-09-08")} until your next shot, on ${formatDateForDisplay("2026-09-15")}`,
       }),
     ).toBeTruthy();
   });
@@ -3602,7 +3602,7 @@ describe("how the previous shot settled", () => {
 
     expect(
       screen.getByRole("group", {
-        name: "How long was it sore? From 2026-09-08 until today. No shot logged since.",
+        name: `How long was it sore? From ${formatDateForDisplay("2026-09-08")} until today. No shot logged since.`,
       }),
     ).toBeTruthy();
   });
@@ -3626,7 +3626,7 @@ describe("how the previous shot settled", () => {
     );
 
     expect(document.querySelector(".prev-shot__span")?.textContent).toBe(
-      `From ${daysAgo(9)} until this shot, on ${todayLocalISO()}`,
+      `From ${formatDateForDisplay(daysAgo(9))} until this shot, on ${formatDateForDisplay(todayLocalISO())}`,
     );
   });
 
@@ -3907,7 +3907,7 @@ describe("how the previous shot settled", () => {
       />,
     );
     expect(document.querySelector(".prev-shot__span")?.textContent).toBe(
-      `From ${daysAgo(9)} until today. No shot logged since.`,
+      `From ${formatDateForDisplay(daysAgo(9))} until today. No shot logged since.`,
     );
 
     fireEvent.change(screen.getByLabelText("Date"), {
@@ -3915,7 +3915,7 @@ describe("how the previous shot settled", () => {
     });
 
     expect(document.querySelector(".prev-shot__span")?.textContent).toBe(
-      `From ${daysAgo(5)} until today. No shot logged since.`,
+      `From ${formatDateForDisplay(daysAgo(5))} until today. No shot logged since.`,
     );
   });
 });

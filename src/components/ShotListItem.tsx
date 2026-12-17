@@ -2,7 +2,7 @@
 import React from "react";
 import type { ShotEntry } from "../types/shot";
 import { WASH_ANIMATION } from "../utils/wash";
-import { formatTimeForDisplay } from "../utils/datetime";
+import { formatDateForDisplay, formatTimeForDisplay } from "../utils/datetime";
 import { daysFromPlanned } from "../utils/schedule";
 import { painLabel } from "../utils/painLabel";
 import { offDaysLabel } from "../utils/offDaysLabel";
@@ -30,12 +30,11 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
   justLogged = false,
   onWashEnd,
 }) => {
-  const dateLabel = shot.date;
+  const dateLabel = formatDateForDisplay(shot.date);
 
   /**
-   * "Planned for 2026-08-26 · 2 days later", or nothing. The date is the stored
-   * ISO string, matching `dateLabel` above rather than inventing a second
-   * format on the same row.
+   * "Planned for Aug 26, taken 2 days later", or nothing. The date uses the
+   * same display format as `dateLabel` above, so one row never shows two.
    *
    * A measurement, never a verdict — and the grammar is doing that work, not a
    * euphemism. English separates the adjective from the comparative: "2 days
@@ -61,7 +60,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
   const plannedLabel = (() => {
     if (!shot.plannedFor) return null;
     const delta = daysFromPlanned(shot);
-    const on = `Planned for ${shot.plannedFor}`;
+    const on = `Planned for ${formatDateForDisplay(shot.plannedFor)}`;
     if (delta === null) return on;
     if (delta === 0) return `${on}, taken that day`;
     const days = Math.abs(delta) === 1 ? "1 day" : `${Math.abs(delta)} days`;

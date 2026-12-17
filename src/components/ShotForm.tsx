@@ -37,7 +37,7 @@ import { daysBetweenCivil } from "../utils/milestones";
 import type { PreviousShotAnswers } from "../hooks/useShots";
 import type { Profile } from "../types/profile";
 import { suggestionsFor } from "../utils/suggestions";
-import { todayLocalISO, nowHHMM } from "../utils/datetime";
+import { formatDateForDisplay, todayLocalISO, nowHHMM } from "../utils/datetime";
 import {
   toShotDate,
   toTakenDate,
@@ -532,7 +532,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
         ? undefined
         : previousShotDateBefore(date, shots, editingShot?.id);
       return prev
-        ? `From your previous shot, on ${prev}, until this one`
+        ? `From your previous shot, on ${formatDateForDisplay(prev)}, until this one`
         : offDaysWindowLabel(null);
     },
     [shots, date, editingShot?.id],
@@ -750,7 +750,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
        * What the question covers, shown WITH THE QUESTION. It names the shot by
        * its date, so there is no separate "Taken on" line above it.
        */
-      windowFrom: subject.atDate,
+      windowFrom: formatDateForDisplay(subject.atDate),
       // Empty for an edited split dose, which renders no window: "until
       // today" would deny the later shot, and the next shot would span the
       // sibling (see `sameDaySibling`).
@@ -758,9 +758,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
         ? sameDaySibling
           ? ""
           : nextShot
-            ? `until your next shot, on ${nextShot.date}`
+            ? `until your next shot, on ${formatDateForDisplay(nextShot.date)}`
             : "until today. No shot logged since."
-        : `until this shot, on ${date}`,
+        : `until this shot, on ${formatDateForDisplay(date)}`,
     };
   }, [editingShot, date, shots]);
 

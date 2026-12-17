@@ -1,3 +1,4 @@
+import { formatDateForDisplay } from "../../utils/datetime";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import { useState } from "react";
@@ -54,8 +55,14 @@ describe("HistoryView", () => {
   it("lists every shot newest-first by default", () => {
     render(<Harness />);
     expect(screen.getByText("Showing 3 of 3 shots")).toBeInTheDocument();
-    const dates = screen.getAllByText(/2026-0/).map((el) => el.textContent);
-    expect(dates).toEqual(["2026-07-01", "2026-06-15", "2026-06-01"]);
+    const dates = [
+      ...document.querySelectorAll(".shot-list-item__date"),
+    ].map((el) => el.textContent);
+    expect(dates).toEqual(
+      ["2026-07-01", "2026-06-15", "2026-06-01"].map((d) =>
+        formatDateForDisplay(d),
+      ),
+    );
   });
 
   it("searches free text after the debounce settles", async () => {
@@ -709,9 +716,9 @@ describe("HistoryView", () => {
     });
 
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
-    expect(screen.getByText("2026-06-01")).toBeInTheDocument();
+    expect(screen.getByText(formatDateForDisplay("2026-06-01"))).toBeInTheDocument();
     // The unanswered shot is the one this must exclude.
-    expect(screen.queryByText("2026-06-15")).toBeNull();
+    expect(screen.queryByText(formatDateForDisplay("2026-06-15"))).toBeNull();
   });
 
   it("filters to 'no lump' without sweeping in the shots nobody was asked", () => {
@@ -725,8 +732,8 @@ describe("HistoryView", () => {
     });
 
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
-    expect(screen.getByText("2026-06-08")).toBeInTheDocument();
-    expect(screen.queryByText("2026-06-15")).toBeNull();
+    expect(screen.getByText(formatDateForDisplay("2026-06-08"))).toBeInTheDocument();
+    expect(screen.queryByText(formatDateForDisplay("2026-06-15"))).toBeNull();
   });
 
   it("shows 'Any' when the lump facet is off, never 'No'", () => {

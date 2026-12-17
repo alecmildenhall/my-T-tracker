@@ -16,7 +16,11 @@ import { StorageHealthProvider } from "../context/StorageHealthContext";
 import type { ShotEntry } from "../types/shot";
 import { STORAGE_KEYS } from "../storageKeys";
 import { SHEET_EXIT_MS } from "../components/Modal";
-import { todayLocalISO, localISODate } from "../utils/datetime";
+import {
+  formatDateForDisplay,
+  todayLocalISO,
+  localISODate,
+} from "../utils/datetime";
 import * as dl from "../utils/download";
 import {
   withFocusGuard,
@@ -2800,7 +2804,7 @@ describe("the post-log wash", () => {
     renderApp();
     await logAShot();
 
-    expect(washed()).toEqual([todayLocalISO()]);
+    expect(washed()).toEqual([formatDateForDisplay(todayLocalISO())]);
   });
 
   it("does not carry the ✓ into the next sheet", async () => {

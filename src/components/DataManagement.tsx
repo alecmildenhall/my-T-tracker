@@ -13,6 +13,7 @@ import { pluralizeEntries } from "../utils/format";
 import type { SkippedEntry } from "../utils/importData";
 import { hasProfileData, profileDataFields } from "../utils/backupDto";
 import { Modal } from "./Modal";
+import { formatDateForDisplay } from "../utils/datetime";
 
 interface DataManagementProps {
   shots: ShotEntry[];
@@ -62,7 +63,7 @@ const MAX_LISTED_SKIPS = 5;
  */
 const describeSkipped = (entry: SkippedEntry): string =>
   entry.date
-    ? `An entry dated ${entry.date} — ${entry.reason}.`
+    ? `An entry dated ${formatDateForDisplay(entry.date)} — ${entry.reason}.`
     : `The ${ordinal(entry.position)} entry in the file — ${entry.reason}.`;
 
 /** 1st, 2nd, 3rd… for naming an entry with no readable date. */
