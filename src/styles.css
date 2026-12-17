@@ -3032,3 +3032,379 @@ select {
   font-weight: 600;
 }
 
+
+/* ------------------------------------------------------------------------
+   History tab: Trends / History segments, the charts, and "See this shot".
+   Settled in the charts prototype; colours validated there for colour-vision
+   deficiency (blue against the soft orange) and against the card surface.
+   ------------------------------------------------------------------------ */
+:root {
+  /* "Mood or energy felt off" — a soft orange, deliberately not alarm red: an
+     off day is information, not a warning. */
+  --felt-off: #e76624;
+  /* Not answered is its own colour, never folded into "fine". */
+  --not-answered: #64748b;
+}
+
+.segments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 3px;
+}
+
+.segments__tab {
+  border: 0;
+  background: none;
+  border-radius: 9px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.segments__tab[aria-selected="true"] {
+  background: var(--bg-card);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.segments__tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#segment-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.trends {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.trends:focus {
+  outline: none;
+}
+
+/* Pinned while the charts scroll, so the range in force is always in view.
+   The page background behind it keeps scrolled content from showing through. */
+.trends__ranges {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 -1.25rem;
+  padding: 0.6rem 1.25rem;
+  background: #020617;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.trends__range {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.trends__range[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.trends__range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trends__card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem;
+}
+
+.trends__count {
+  margin: 0.25rem 0;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.trends__headline {
+  margin: 0.15rem 0 0;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.trends__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.trends__key {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.trends__key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trends__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.trends__plot {
+  margin-top: 0.6rem;
+  width: 100%;
+}
+
+/* Scrubbing is a horizontal drag, so the page keeps vertical panning and the
+   chart takes the rest. No text selection or iOS callout mid-drag. */
+.trends__chart {
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.trends__chart:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.trends__grid {
+  stroke: var(--border-subtle);
+}
+
+.trends__grid--zero {
+  stroke: #64748b;
+  stroke-dasharray: 4 3;
+}
+
+.trends__axis {
+  font-size: 11px;
+  fill: var(--text-muted);
+}
+
+.trends__axis--strong {
+  fill: #cbd5e1;
+}
+
+.trends__cursor {
+  stroke: var(--text);
+  stroke-opacity: 0.5;
+  stroke-width: 1.5;
+}
+
+/* A card-coloured ring separates touching dots; the selected one swaps it for
+   a white ring and keeps its own fill, so its answer stays readable. */
+.trends__dot {
+  stroke: var(--bg-card);
+}
+
+.trends__dot--on {
+  stroke: var(--text);
+}
+
+.trends__readout {
+  min-height: 2.75rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  color: #e5e7eb;
+}
+
+.trends__hint {
+  color: var(--text-muted);
+}
+
+.trends__see {
+  font-size: 0.88rem;
+  padding: 0.35rem 0;
+}
+
+.trends__rows {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.trends__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.4em;
+  gap: 3px 8px;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+.trends__row-label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e5e7eb;
+}
+
+.trends__strip {
+  display: inline-grid;
+  grid-template-columns: repeat(8, 4px);
+  gap: 1px;
+  flex: none;
+}
+
+.trends__strip i {
+  height: 10px;
+  background: #334155;
+  border-radius: 1px;
+}
+
+.trends__strip i.is-on {
+  background: var(--felt-off);
+}
+
+.trends__bar-track {
+  display: block;
+  height: 12px;
+  background: var(--surface-subtle);
+  border-radius: 0 4px 4px 0;
+}
+
+.trends__bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+
+.trends__row-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+}
+
+.trends__basis {
+  margin: 0.75rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* Home's "N shots logged." — a quiet doorway to Trends. */
+.home-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-count__chevron {
+  color: var(--text-muted);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .home-count:hover {
+    border-color: var(--accent);
+  }
+}
+
+.home-count:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* "See this shot" */
+.shot-details {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--bg-card);
+}
+
+.shot-details__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem 1rem 1rem;
+}
+
+.shot-details__row {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.shot-details__row dt {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.shot-details__row dd {
+  margin: 0.1rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.shot-details__blank {
+  color: #64748b;
+  font-style: italic;
+}
+
+.shot-details__add {
+  padding: 0.35rem 0.4rem;
+  font-size: 0.88rem;
+}
+
+.shot-details__edit {
+  width: 100%;
+}

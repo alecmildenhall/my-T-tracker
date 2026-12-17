@@ -67,6 +67,16 @@ const goTo = (tab: "Home" | "History" | "Settings") =>
     within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
   );
 
+/**
+ * The History tab now opens on Trends, with the list one segment over. Tests
+ * that are ABOUT the list go there explicitly; the navigation changed, not what
+ * those tests check.
+ */
+const goToHistoryList = () => {
+  goTo("History");
+  fireEvent.click(screen.getByRole("tab", { name: "History" }));
+};
+
 /** The sheet's removal is asynchronous: a save waits CONFIRM_MS (200ms) on the ✓
  *  and then SHEET_EXIT_MS (240ms) for the slide, so 440ms of real time passes
  *  before the dialog unmounts.
@@ -134,7 +144,7 @@ describe("App — navigation", () => {
   it("moves between the three tabs", () => {
     renderApp();
 
-    goTo("History");
+    goToHistoryList();
     expect(
       screen.getByRole("heading", { name: "History" }),
     ).toBeInTheDocument();
@@ -400,7 +410,7 @@ describe("App — an interrupted entry is not lost", () => {
 
     // Abandon an edit. Only a new-shot sheet owns the draft, so this must leave
     // it alone — saving an edit already does.
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.keyDown(window, { key: "Escape" });
     await sheetGone();
@@ -423,7 +433,7 @@ describe("App — an interrupted entry is not lost", () => {
       seedShots([{ id: "a", date: "2026-07-13", notes: "before" }]);
       renderApp();
 
-      goTo("History");
+      goToHistoryList();
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));
       fireEvent.change(notesField(), { target: { value: "after" } });
       fireEvent.keyDown(window, { key: "Escape" });
@@ -469,7 +479,7 @@ describe("App — an interrupted entry is not lost", () => {
     ]);
     renderApp();
 
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
@@ -509,7 +519,7 @@ describe("App — an interrupted entry is not lost", () => {
     seedShots([{ id: "a", date: "2026-05-05", notes: "logged in May" }]);
     renderApp();
 
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(
       within(screen.getByRole("dialog")).getByLabelText("Date"),
@@ -614,7 +624,7 @@ describe("App — an interrupted entry is not lost", () => {
       { id: "b", date: "2026-06-08", notes: "second" },
     ]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     // Start rewriting one shot, then close without saving.
     const row = screen.getByText("first").closest("li")!;
@@ -652,7 +662,7 @@ describe("App — an interrupted entry is not lost", () => {
     // is still mounted and its Update button still live through the exit.
     seedShots([{ id: "a", date: "2026-06-01", notes: "original" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(notesField(), { target: { value: "should not land" } });
@@ -673,7 +683,7 @@ describe("App — an interrupted entry is not lost", () => {
     // sheet with pre-import values and overwrite the entry just restored.
     seedShots([{ id: "a", date: "2026-06-01", notes: "original" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(notesField(), { target: { value: "parked edit" } });
@@ -701,7 +711,7 @@ describe("App — an interrupted entry is not lost", () => {
   it("forgets the edit draft once that shot is saved", async () => {
     seedShots([{ id: "a", date: "2026-06-01", notes: "before" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(notesField(), { target: { value: "after" } });
@@ -721,7 +731,7 @@ describe("App — an interrupted entry is not lost", () => {
   it("keeps the edit sheet out of the draft system", async () => {
     seedShots([{ id: "a", date: "2026-06-01", notes: "original" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(notesField(), { target: { value: "abandoned edit" } });
     fireEvent.keyDown(window, { key: "Escape" });
@@ -738,7 +748,7 @@ describe("App — editing from History", () => {
   it("edits in a sheet over the list, leaving the list's filters underneath", async () => {
     seedShots([{ id: "a", date: "2026-06-01", notes: "original" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const sheet = screen.getByRole("dialog");
@@ -767,7 +777,7 @@ describe("App — editing from History", () => {
     try {
       seedShots([{ id: "a", date: "2026-06-01", notes: "original" }]);
       renderApp();
-      goTo("History");
+      goToHistoryList();
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
       const sheet = () => within(screen.getByRole("dialog"));
@@ -809,7 +819,7 @@ describe("App — editing from History", () => {
     // document.
     seedShots([{ id: "a", date: "2026-06-01", notes: "an entry" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     const search = screen.getByLabelText("Search notes");
     search.focus();
     expect(search).toHaveFocus();
@@ -872,12 +882,12 @@ describe("App — editing from History", () => {
     swipeRight();
     expect(current()).toBe("Home");
 
-    goTo("History");
+    goToHistoryList();
     swipeRight();
     expect(current()).toBe("Home");
 
     // With a sheet open the swipe belongs to the form, not the screen behind it.
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     swipeRight();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -951,7 +961,7 @@ describe("App — editing from History", () => {
     renderApp();
 
     // Filter History down to one site, then go back to Home.
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
     fireEvent.change(screen.getByLabelText("Site"), {
       target: { value: "thigh" },
@@ -974,7 +984,7 @@ describe("App — editing from History", () => {
       expect(screen.getByText("filtered out")).toBeInTheDocument();
 
       // ...and the filter is still in force where it belongs.
-      goTo("History");
+      goToHistoryList();
       expect(screen.getByText("in the filter")).toBeInTheDocument();
       expect(screen.queryByText("filtered out")).toBeNull();
     });
@@ -1076,7 +1086,7 @@ describe("App — editing from History", () => {
   it("drops the in-progress edit when the edited shot disappears", () => {
     seedShots([{ id: "gone", date: "2026-06-01", notes: "delete me" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(
@@ -1105,7 +1115,7 @@ describe("App — editing from History", () => {
     const shot = { id: "gone", date: "2026-06-01", notes: "delete me" };
     seedShots([shot]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     const sync = (next: ShotEntry[]) =>
@@ -1180,7 +1190,7 @@ describe("App — the sheet protects in-progress input", () => {
       { id: "new", date: "2026-07-20", doseMg: 99 },
     ]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     // The row for the older shot.
     const row = screen.getByText("old note").closest("li")!;
     fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
@@ -1456,7 +1466,7 @@ describe("App — a failed save is never silent", () => {
     try {
       seedShots([{ id: "a", date: "2026-06-01", notes: "the original" }]);
       renderApp();
-      goTo("History");
+      goToHistoryList();
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));
       fireEvent.change(
         within(screen.getByRole("dialog")).getByPlaceholderText(
@@ -1647,7 +1657,7 @@ describe("App — a failed save is never silent", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     seedShots([{ id: "a", date: "2026-06-01", notes: "keep me" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     breakWrites();
@@ -1669,7 +1679,7 @@ describe("App — a failed save is never silent", () => {
   it("deletes normally, and closes, once the write lands", async () => {
     seedShots([{ id: "a", date: "2026-06-01" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -1751,7 +1761,7 @@ describe("App — a failed save is never silent", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     seedShots([{ id: "a", date: "2026-06-01", notes: "before" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -1940,7 +1950,7 @@ describe("App — a failed EDIT is held open too", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     seedShots([{ id: "a", date: "2026-06-01", notes: "before" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(
       within(screen.getByRole("dialog")).getByPlaceholderText(
@@ -2035,7 +2045,7 @@ describe("focus is never left on <body>", () => {
   it("survives editing a shot from History", async () => {
     seedShots([{ id: "a", date: "2026-06-01", notes: "x" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     const editBtn = screen.getByRole("button", { name: "Edit" });
     editBtn.focus(); // see the note on the log-sheet guard above
     withFocusGuard("after opening an edit sheet", () =>
@@ -2057,7 +2067,7 @@ describe("focus is never left on <body>", () => {
       { id: "b", date: "2026-06-08" },
     ]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -2074,7 +2084,7 @@ describe("focus is never left on <body>", () => {
   it("survives deleting the LAST shot, when there is no row left to receive focus", async () => {
     seedShots([{ id: "only", date: "2026-06-01" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -2464,7 +2474,7 @@ describe("the post-log acknowledgement", () => {
       { id: "d", date: "2026-06-22", notes: "newest" },
     ]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     const row = screen.getByText("before").closest("li")!;
     fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
     fireEvent.change(
@@ -2495,7 +2505,7 @@ describe("the post-log acknowledgement", () => {
     // "Logged for you." is about logging a shot, not correcting one.
     seedShots([{ id: "a", date: "2026-06-01", notes: "before" }]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(
       within(screen.getByRole("dialog")).getByPlaceholderText(
@@ -2702,7 +2712,7 @@ describe("the post-log wash", () => {
       },
     ]);
     renderApp();
-    goTo("History");
+    goToHistoryList();
 
     // Filter to thigh, then edit one of them onto a different site.
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));

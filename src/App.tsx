@@ -8,6 +8,9 @@ import { TabBar } from "./components/TabBar";
 import { RecentShots } from "./components/RecentShots";
 import { FirstShotCard } from "./components/FirstShotCard";
 import { HistoryView } from "./components/HistoryView";
+import { TrendsView, type ShotField } from "./components/TrendsView";
+import { HistorySegments, type HistorySegment } from "./components/HistorySegments";
+import type { TrendsRange } from "./utils/trends";
 import { emptyHistoryQuery, type HistoryQuery } from "./utils/historyQuery";
 import { Modal, SHEET_EXIT_MS } from "./components/Modal";
 import { StorageBanner } from "./components/StorageBanner";
@@ -72,6 +75,17 @@ const App: React.FC = () => {
   // only: deliberately not persisted, so a fresh launch is never pre-filtered.
   const [historyQuery, setHistoryQuery] =
     useState<HistoryQuery>(emptyHistoryQuery);
+  // Which half of the History tab is showing, and the charts' lookback. Both
+  // session-only for the same reason as the filter: a trip to Home and back
+  // keeps them, a fresh launch starts on Trends at its default range.
+  const [historySegment, setHistorySegment] =
+    useState<HistorySegment>("trends");
+  const [trendsRange, setTrendsRange] = useState<TrendsRange>("6m");
+  /** The field "Add" on a chart's shot sheet asked to land on, if any. */
+  const [focusField, setFocusField] = useState<ShotField | undefined>(
+    undefined,
+  );
+  const focusFieldRef = useRef<HTMLElement | null>(null);
 
   // The post-log acknowledgement, in two pieces because they have two lifetimes.
   //
@@ -344,7 +358,8 @@ const App: React.FC = () => {
   // stale timer tears the ghost down a moment later. Retiring the exit state at
   // the point of opening keeps it in an event handler, where clearing a timer and
   // setting state both belong.
-  const openSheet = (shot?: ShotEntry) => {
+  const openSheet = (shot?: ShotEntry, field?: ShotField) => {
+    setFocusField(field);
     if (closeTimer.current) {
       clearTimeout(closeTimer.current);
       closeTimer.current = null;
@@ -728,9 +743,28 @@ const App: React.FC = () => {
                 The history-query reset went with it, and only made sense with
                 it: that existed because a filter set earlier could hide the
                 shot the sheet was opening over, which cannot happen on Home. */}
+            {shots.length > 0 && (
+              <button
+                type="button"
+                className="home-count"
+                onClick={() => {
+                  navigate("history");
+                  setHistorySegment("trends");
+                }}
+              >
+                {shots.length} {shots.length === 1 ? "shot" : "shots"} logged.
+                <span className="visually-hidden"> See your trends.</span>
+                <span className="home-count__chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            )}
             <RecentShots
               shots={shots}
-              onSeeAll={() => navigate("history")}
+              onSeeAll={() => {
+                navigate("history");
+                setHistorySegment("list");
+              }}
               onEditShot={openSheet}
               onDeleteShot={deleteShot}
               justLoggedId={washId}
@@ -741,15 +775,30 @@ const App: React.FC = () => {
 
         {view === "history" && (
           <main className="app-main">
-            <HistoryView
-              shots={shots}
-              query={historyQuery}
-              onQueryChange={setHistoryQuery}
-              onEditShot={openSheet}
-              onDeleteShot={deleteShot}
-              justChangedId={washId}
-              onWashEnd={() => setWashId(null)}
-            />
+            <HistorySegments
+              segment={historySegment}
+              onChange={setHistorySegment}
+            >
+              {historySegment === "trends" ? (
+                <TrendsView
+                  shots={shots}
+                  profile={profile}
+                  range={trendsRange}
+                  onRangeChange={setTrendsRange}
+                  onEditShot={openSheet}
+                />
+              ) : (
+                <HistoryView
+                  shots={shots}
+                  query={historyQuery}
+                  onQueryChange={setHistoryQuery}
+                  onEditShot={openSheet}
+                  onDeleteShot={deleteShot}
+                  justChangedId={washId}
+                  onWashEnd={() => setWashId(null)}
+                />
+              )}
+            </HistorySegments>
           </main>
         )}
 
@@ -770,7 +819,7 @@ const App: React.FC = () => {
             onClose={dismissSheet}
             variant="sheet"
             closing={closing}
-            initialFocusRef={sheetHeadingRef}
+            initialFocusRef={focusField ? focusFieldRef : sheetHeadingRef}
             fallbackFocusRef={titleRef}
           >
             <ShotForm
@@ -793,6 +842,8 @@ const App: React.FC = () => {
               }
               liveDraftRef={liveDraft}
               headingRef={sheetHeadingRef}
+              focusField={focusField}
+              focusFieldRef={focusFieldRef}
             />
           </Modal>
         )}
