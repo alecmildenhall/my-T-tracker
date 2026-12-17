@@ -1332,7 +1332,7 @@ describe("App — a failed save is never silent", () => {
     // comment notes 200ms is precisely a double-tap — announced "Couldn't save
     // this shot" over a shot that had just saved perfectly, assertively, as the
     // sheet slid away. The obvious response is to log it again: a duplicate, with
-    // no undo until slice C.
+    // no undo.
     renderApp(); // storage working
     fireEvent.click(screen.getByRole("button", { name: /Log a shot/ }));
     const sheet = () => within(screen.getByRole("dialog"));
@@ -1511,7 +1511,7 @@ describe("App — a failed save is never silent", () => {
     // The new-shot form used to be keyed on the constant "new", so reopening
     // while a save was still leaving reused the mounted form: the entry that had
     // just been saved, still on screen, with `confirming` cleared and Save live
-    // — one press from a duplicate, and no undo until slice C. `#root` being
+    // — one press from a duplicate, and no undo. `#root` being
     // inert is what made that unreachable, which is a reason it can't happen
     // rather than a reason it can't be.
     vi.useFakeTimers();
@@ -1885,7 +1885,7 @@ describe("App — a failed save is never silent", () => {
     // typed disappears". The form already holds it — and because ShotForm mints a
     // fresh id per submit, pressing Save again (the obvious reaction to nothing
     // happening, and the right one once storage recovers) appended a SECOND
-    // entry. With no undo until slice C that writes real duplicate history.
+    // entry. With no undo, that writes real duplicate history.
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const spy = breakWrites();
     renderApp();
