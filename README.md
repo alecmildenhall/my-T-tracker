@@ -780,6 +780,9 @@ Worth knowing what this rule is suspending, since it stops being free the day so
 
     6. **Soreness and bleeding** — the two remaining product surfaces, each with its own safety model, each large enough to deserve its own review.
 
+       - ~~**6a. Soreness and lump**~~ — **done** (PR #40). The log form asks how the previous shot settled; see *How the site settled* above for the shipped rules.
+       - **6b. Bleeding** — not started; prototyped, awaiting decisions.
+
     Decided before implementation:
 
     - **The first shot has no lateness.** With `expected = previous shot + interval` there is no predecessor for shot #1, so lateness is `undefined` and renders as "first shot" — never "0 days late", which would state a fact we don't have.
