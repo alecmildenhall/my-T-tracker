@@ -1032,12 +1032,14 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   const firstOffDaysChipRef = useRef<HTMLInputElement>(null);
   const [offDays, setOffDays] = useState<OffDaysPattern | "">(start.offDays);
   // Hidden after a same-day previous shot, where the window is zero days. The
-  // answer depends on that window, so a pick made before the date moved is
-  // kept in memory (it comes back if the date moves back) but is not saved
-  // while hidden. An answer already on record keeps the field on screen, so it
-  // stays editable.
+  // answer depends on that window, so, like the soreness and lump answers, a
+  // pick made before the date moved is cleared rather than carried onto a
+  // different window (Alec's rule, 2026-12: keep answers except the ones that
+  // depend on time). An answer already on record keeps the field on screen,
+  // so it stays editable.
   const offDaysShown =
     !sameDayWindow || isOffDaysPattern(editingShot?.offDays);
+  if (!offDaysShown && offDays !== "") setOffDays("");
   const firstSorenessChipRef = useRef<HTMLInputElement>(null);
   // The lump group needs its own, or Clear has nowhere to hand focus when that
   // is the only group rendered — below the three-day floor the duration group
@@ -1439,7 +1441,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       testosteroneEster: testosteroneEster || undefined,
       carrierOil: carrierOil || undefined,
       pain: pain === "" ? undefined : pain,
-      offDays: offDaysShown ? offDays || undefined : undefined,
+      offDays: offDays || undefined,
       // ONLY in edit mode do these describe the shot in front of you. On a new
       // shot they are about the previous one and travel separately, below.
       // Written back unconditionally while editing — including when the block is

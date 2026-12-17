@@ -2517,7 +2517,7 @@ describe("ShotForm — off days", () => {
       ).toBeInTheDocument();
     });
 
-    it("keeps a pick in memory but does not save it while hidden", () => {
+    it("clears a pick once the window becomes zero days", () => {
       const onAddShot = vi.fn();
       render(
         <ShotForm
@@ -2535,12 +2535,11 @@ describe("ShotForm — off days", () => {
       expect(
         screen.queryByRole("group", { name: /Any days you felt off/ }),
       ).toBeNull();
-      // Moving back brings the pick back.
+      // It depends on the window, so it is cleared, like soreness and lump.
       fireEvent.change(screen.getByLabelText("Date"), {
         target: { value: "2026-08-19" },
       });
-      expect(chip("Not really")).toBeChecked();
-      // Moving onto the same day again and saving does not store it.
+      expect(chip("Not really")).not.toBeChecked();
       fireEvent.change(screen.getByLabelText("Date"), {
         target: { value: "2026-08-12" },
       });
