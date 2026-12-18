@@ -438,6 +438,14 @@ describe("TrendsView — dose", () => {
     expect(screen.getByText(`${fmt("2026-11-18")}: no dose entered.`)).toBeInTheDocument();
   });
 
+  it("breaks the line at a shot with no dose rather than bridging it", () => {
+    render(<Harness shots={sited} />);
+    const line = doseSlider().querySelector(".dose__line")!;
+    // r1-l1, then a break for r2, then l2-r3: two separate runs.
+    expect(line.getAttribute("d")!.match(/M/g)).toHaveLength(2);
+    expect(doseSlider().querySelectorAll(".dose__gap")).toHaveLength(1);
+  });
+
   it("lets a missing dose be added from See this shot", () => {
     const onEditShot = vi.fn();
     render(<Harness shots={sited} onEditShot={onEditShot} />);

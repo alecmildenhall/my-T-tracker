@@ -110,6 +110,8 @@ describe("pain, lumps and soreness by site", () => {
     expect(siteStats(shots, "right glute", lump)).toEqual({ yes: 0, total: 2 });
     expect(siteStats(shots, "left glute", lump)).toEqual({ yes: 2, total: 2 });
     expect(siteStats(shots, "left glute", sore)).toEqual({ yes: 0, total: 2 });
+    // "Several days" counts as well as "a week or more"; "a day or two" doesn't.
+    expect(siteStats(shots, "right glute", sore)).toEqual({ yes: 2, total: 2 });
   });
 
   it("only counts moderate or severe pain, and soreness of several days or more", () => {
