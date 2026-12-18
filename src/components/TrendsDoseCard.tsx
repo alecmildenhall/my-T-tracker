@@ -1,0 +1,188 @@
+// src/components/TrendsDoseCard.tsx
+// Dose over time: a plain line, broken where a shot has no dose, with those
+// shots on their own "Dose not entered" lane so they can be scrubbed to and
+// filled in from "See this shot".
+import React from "react";
+import type { ShotEntry } from "../types/shot";
+import { doseHeadline, doseReadout } from "../utils/trendsSites";
+import {
+  DAY,
+  at,
+  monthTicks,
+  pickNearest,
+  useScrub,
+  useWidth,
+} from "./trendsChart";
+import type { OpenShot } from "./TrendsView";
+
+const GUTTER = 64;
+const PAD_R = 10;
+const PAD_T = 14;
+const LANE_H = 44; // the "Dose not entered" lane, when there is one
+const PLOT_H = 112;
+const AXIS_H = 22;
+const MIN_LABEL_GAP = 14;
+
+const hasDose = (s: ShotEntry): s is ShotEntry & { doseMg: number } =>
+  typeof s.doseMg === "number";
+
+export const DoseCard: React.FC<{
+  shots: ShotEntry[];
+  today: string;
+  onOpen: OpenShot;
+}> = ({ shots, today, onOpen }) => {
+  const [wrapRef, width] = useWidth<HTMLDivElement>();
+  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id));
+
+  const headline = doseHeadline(shots, today);
+  if (headline === null) {
+    return (
+      <section className="trends__card">
+        <p className="trends__empty">
+          Add the dose when you log a shot, and this fills in.
+        </p>
+      </section>
+    );
+  }
+
+  const W = width;
+  const missing = shots.some((s) => !hasDose(s));
+  const H = PAD_T + PLOT_H + (missing ? LANE_H : 0) + AXIS_H;
+  const dosed = shots.filter(hasDose);
+  const values = [...new Set(dosed.map((s) => s.doseMg))].sort((a, b) => a - b);
+  const lo = values[0];
+  const hi = values[values.length - 1];
+  const pad = Math.max((hi - lo) * 0.2, Math.abs(hi) * 0.1, 1);
+  const yLo = lo - pad;
+  const yHi = hi + pad;
+  const Y = (v: number) => PAD_T + ((yHi - v) / (yHi - yLo)) * PLOT_H;
+  const laneY = PAD_T + PLOT_H + LANE_H / 2;
+
+  const x0 = at(shots[0].date);
+  const x1 = Math.max(at(today), at(shots[shots.length - 1].date));
+  const span = Math.max(x1 - x0, 7 * DAY);
+  const plotW = W - GUTTER - PAD_R - 8;
+  const X = (iso: string) => GUTTER + 8 + ((at(iso) - x0) / span) * plotW;
+  const xs = shots.map((s) => X(s.date));
+  const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
+
+  // A label for each dose used, dropping any that would overprint the one
+  // below it — several close doses would otherwise stack into a smear.
+  const labelled: number[] = [];
+  for (const v of values) {
+    const prev = labelled[labelled.length - 1];
+    if (prev === undefined || Y(prev) - Y(v) >= MIN_LABEL_GAP) labelled.push(v);
+  }
+
+  // The line breaks at a shot with no dose rather than bridging it.
+  let path = "";
+  let pen = false;
+  for (const s of shots) {
+    if (hasDose(s)) {
+      path += `${pen ? "L" : "M"}${X(s.date)},${Y(s.doseMg)}`;
+      pen = true;
+    } else {
+      pen = false;
+    }
+  }
+
+  const selected = index >= 0 ? shots[index] : null;
+  const r = Math.max(2.5, Math.min(4, (plotW / shots.length) * 0.35));
+
+  return (
+    <section className="trends__card">
+      <p className="trends__headline">{headline}</p>
+      <div ref={wrapRef} className="trends__plot">
+        <svg
+          className="trends__chart"
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
+          aria-label="Dose at each shot. Use the arrow keys to move between shots."
+          aria-valuemin={1}
+          aria-valuemax={shots.length}
+          aria-valuenow={selected ? index + 1 : shots.length}
+          aria-valuetext={selected ? doseReadout(selected, today) : "No shot selected"}
+        >
+          {values.map((v) => (
+            <line key={v} x1={GUTTER} x2={W - PAD_R} y1={Y(v)} y2={Y(v)} className="trends__grid" />
+          ))}
+          {labelled.map((v) => (
+            <text key={v} x={GUTTER - 6} y={Y(v) + 4} textAnchor="end" className="trends__axis trends__axis--label">
+              {v} mg
+            </text>
+          ))}
+          {missing && (
+            <>
+              <line
+                x1={GUTTER}
+                x2={W - PAD_R}
+                y1={PAD_T + PLOT_H + 6}
+                y2={PAD_T + PLOT_H + 6}
+                className="trends__grid"
+              />
+              <text x={GUTTER - 6} y={laneY - 2} textAnchor="end" className="trends__axis trends__axis--label">
+                <tspan x={GUTTER - 6}>Dose not</tspan>
+                <tspan x={GUTTER - 6} dy={12}>entered</tspan>
+              </text>
+            </>
+          )}
+          {ticks.map((t) => (
+            <text key={t.x} x={t.x} y={H - 6} textAnchor="middle" className="trends__axis">
+              {t.label}
+            </text>
+          ))}
+          {selected && (
+            <line
+              x1={X(selected.date)}
+              x2={X(selected.date)}
+              y1={PAD_T - 6}
+              y2={H - AXIS_H + 2}
+              className="trends__cursor"
+            />
+          )}
+          <path d={path} className="dose__line" />
+          {shots.map((s) => {
+            const on = s === selected;
+            return hasDose(s) ? (
+              <circle
+                key={s.id}
+                cx={X(s.date)}
+                cy={Y(s.doseMg)}
+                r={on ? r + 2.5 : r}
+                className={on ? "dose__dot trends__dot--on" : "dose__dot"}
+              />
+            ) : (
+              <circle
+                key={s.id}
+                cx={X(s.date)}
+                cy={laneY}
+                r={on ? r + 3 : r + 1.5}
+                className={on ? "dose__gap trends__dot--on" : "dose__gap"}
+              />
+            );
+          })}
+        </svg>
+      </div>
+      <p className="trends__readout">
+        {selected ? (
+          <>
+            <span>{doseReadout(selected, today)}</span>{" "}
+            <button
+              type="button"
+              className="link-button trends__see"
+              onClick={(e) => onOpen(selected.id, e.currentTarget)}
+            >
+              See this shot
+            </button>
+          </>
+        ) : (
+          <span className="trends__hint">
+            Tap or drag along the chart to see a shot.
+          </span>
+        )}
+      </p>
+    </section>
+  );
+};

@@ -135,7 +135,8 @@ describe("TrendsView — range", () => {
 describe("TrendsView — timing", () => {
   it("is hidden entirely when no rhythm is tracked, and the off-days chart takes its place", () => {
     render(<Harness shots={yearOfShots} profile={notTracking} />);
-    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    // Scoped to timing: the dose chart below is a slider too.
+    expect(screen.queryByRole("slider", { name: /timing/i })).not.toBeInTheDocument();
     expect(
       screen.getByText(
         "When your mood or energy felt off, it was most often in the days right before a shot.",
@@ -175,7 +176,7 @@ describe("TrendsView — timing", () => {
     // Found in the browser pass: one shot 20 days out drew 41 gridlines and
     // stacked every label on the planned-day line. (Each label is two tspans,
     // so textContent runs the lines together.)
-    const { container } = render(
+    render(
       <Harness
         shots={[
           ...yearOfShots,
@@ -183,11 +184,13 @@ describe("TrendsView — timing", () => {
         ]}
       />,
     );
-    const labels = [...container.querySelectorAll(".trends__axis--label")].map(
+    // Scoped to the timing chart: the dose chart has axis labels of its own.
+    const timing = slider();
+    const labels = [...timing.querySelectorAll(".trends__axis--label")].map(
       (t) => t.textContent,
     );
     expect(labels).toEqual(["Plannedday", "10 dayslater", "10 daysearlier"]);
-    expect(container.querySelectorAll(".trends__grid").length).toBeLessThanOrEqual(5);
+    expect(timing.querySelectorAll(".trends__grid").length).toBeLessThanOrEqual(5);
   });
 
   it("is a slider a keyboard can scrub, starting from the newest shot", () => {
@@ -319,5 +322,169 @@ describe("TrendsView — see this shot", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await expectFocusSettled("after the shot sheet closes");
     expect(screen.getByRole("button", { name: "See this shot" })).toHaveFocus();
+  });
+});
+
+/* ------------------------------------------------------- PR 2: sites, dose */
+
+const sited: ShotEntry[] = [
+  { id: "r1", date: "2026-11-04", injectionSitePosition: "right", injectionSite: "glute", pain: "severe", afterSoreness: "week-plus", afterLump: false, doseMg: 50 },
+  { id: "l1", date: "2026-11-11", injectionSitePosition: "left", injectionSite: "glute", pain: "mild", afterSoreness: "none", afterLump: true, doseMg: 50 },
+  { id: "r2", date: "2026-11-18", injectionSitePosition: "right", injectionSite: "glute", pain: "moderate", afterSoreness: "several-days", afterLump: false },
+  { id: "l2", date: "2026-11-25", injectionSitePosition: "left", injectionSite: "glute", pain: "none", afterSoreness: "day-or-two", afterLump: true, doseMg: 60 },
+  { id: "r3", date: "2026-12-02", injectionSitePosition: "right", injectionSite: "glute", pain: "none", doseMg: 60 },
+];
+
+const doseSlider = () => screen.getByRole("slider", { name: /dose/i });
+
+describe("TrendsView — shot sites", () => {
+  it("leads the rotation card with the last site and captions the grid", () => {
+    render(<Harness shots={sited} />);
+    expect(
+      screen.getByText(`Your last shot site was the right glute, on ${fmt("2026-12-02")}.`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Your last 4 shots, newest on the right."),
+    ).toBeInTheDocument();
+    // A slider, like the other charts: at 320px twelve columns are ~8px wide,
+    // too small to tap one by one, so you scrub along them instead.
+    const grid = screen.getByRole("slider", { name: /shot sites/i });
+    expect(grid).toHaveAttribute("aria-valuemax", "4");
+  });
+
+  it("reads a scrubbed rotation column and opens that shot", () => {
+    render(<Harness shots={sited} />);
+    const grid = screen.getByRole("slider", { name: /shot sites/i });
+    fireEvent.keyDown(grid, { key: "End" });
+    fireEvent.keyDown(grid, { key: "ArrowLeft" });
+    expect(grid).toHaveAttribute("aria-valuetext", `${fmt("2026-11-25")}: left glute.`);
+    expect(screen.getByText(`${fmt("2026-11-25")}: left glute.`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    expect(
+      screen.getByRole("dialog", { name: `Shot on ${fmt("2026-11-25")}` }),
+    ).toBeInTheDocument();
+  });
+
+  it("compares pain, lumps and soreness by site, led by a sentence", () => {
+    render(<Harness shots={sited} />);
+    expect(
+      screen.getByText(
+        "Your right glute had the most pain and soreness. Your left glute had the most lumps.",
+      ),
+    ).toBeInTheDocument();
+    for (const k of ["Moderate/severe pain", "Lump", "Sore for days"]) {
+      expect(screen.getAllByText(k).length).toBeGreaterThan(0);
+    }
+    const bar = screen.getByRole("button", {
+      name: "right glute, Moderate/severe pain: 2 of 3 shots",
+    });
+    fireEvent.click(bar);
+    expect(bar).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByText("right glute: 2 of 3 shots had moderate or severe pain."),
+    ).toBeInTheDocument();
+  });
+
+  it("draws no bar for a measure a site never answered", () => {
+    const partial: ShotEntry[] = [
+      { id: "a", date: "2026-11-04", injectionSite: "thigh", afterLump: true },
+      { id: "b", date: "2026-11-11", injectionSite: "glute", pain: "severe" },
+    ];
+    render(<Harness shots={partial} />);
+    expect(screen.queryByRole("button", { name: /^glute, Lump/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "thigh, Lump: 1 of 1 shot" })).toBeInTheDocument();
+  });
+
+  it("works without a site: plain counts and a hint to add the site", () => {
+    const noSite: ShotEntry[] = [
+      { id: "a", date: "2026-11-04", pain: "severe", afterLump: false },
+      { id: "b", date: "2026-11-11", pain: "none", afterLump: true },
+    ];
+    render(<Harness shots={noSite} />);
+    expect(screen.getByText("1 of 2 shots had moderate or severe pain.")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 shots left a lump.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Add the shot site when you log, and this shows pain, lumps and soreness for each shot site.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Your last shot site/)).toBeNull();
+  });
+
+  it("says it fills in when nothing it uses has been answered", () => {
+    render(<Harness shots={[{ id: "a", date: "2026-12-01" }]} profile={notTracking} />);
+    expect(
+      screen.getByText("Add the shot site when you log a shot, and this fills in."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("TrendsView — dose", () => {
+  it("leads with the current dose and the latest change", () => {
+    render(<Harness shots={sited} />);
+    expect(
+      screen.getByText(`Your current dose is 60 mg, changed from 50 mg on ${fmt("2026-11-25")}.`),
+    ).toBeInTheDocument();
+  });
+
+  it("is a slider that scrubs every shot, including one with no dose", () => {
+    render(<Harness shots={sited} />);
+    const s = doseSlider();
+    fireEvent.keyDown(s, { key: "End" });
+    expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-12-02")}: 60 mg.`);
+    fireEvent.keyDown(s, { key: "ArrowLeft" });
+    fireEvent.keyDown(s, { key: "ArrowLeft" });
+    expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-11-18")}: no dose entered.`);
+    expect(screen.getByText(`${fmt("2026-11-18")}: no dose entered.`)).toBeInTheDocument();
+  });
+
+  it("lets a missing dose be added from See this shot", () => {
+    const onEditShot = vi.fn();
+    render(<Harness shots={sited} onEditShot={onEditShot} />);
+    fireEvent.keyDown(doseSlider(), { key: "End" });
+    fireEvent.keyDown(doseSlider(), { key: "ArrowLeft" });
+    fireEvent.keyDown(doseSlider(), { key: "ArrowLeft" });
+    const see = screen.getByRole("button", { name: "See this shot" });
+    fireEvent.click(see);
+    const d = screen.getByRole("dialog", { name: `Shot on ${fmt("2026-11-18")}` });
+    fireEvent.click(within(d).getByRole("button", { name: "Add dose" }));
+    expect(onEditShot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "r2" }),
+      "dose",
+      see,
+    );
+  });
+
+  it("returns focus to the dose chart's See this shot when the sheet closes", async () => {
+    render(<Harness shots={sited} />);
+    fireEvent.keyDown(doseSlider(), { key: "End" });
+    const see = screen.getByRole("button", { name: "See this shot" });
+    fireEvent.click(see);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await expectFocusSettled("after the dose chart's shot sheet closes");
+    expect(see).toHaveFocus();
+  });
+
+  it("says it fills in when no dose was entered", () => {
+    render(<Harness shots={[{ id: "a", date: "2026-12-01", injectionSite: "thigh" }]} />);
+    expect(
+      screen.getByText("Add the dose when you log a shot, and this fills in."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
+  });
+});
+
+describe("TrendsView — card order", () => {
+  it("runs count, timing, sites, then dose", () => {
+    const { container } = render(<Harness shots={sited.map((s) => ({ ...s, plannedFor: s.date }))} />);
+    const text = container.textContent ?? "";
+    const i = (s: string) => text.indexOf(s);
+    expect(i("shots logged")).toBeLessThan(i("taken on the planned day"));
+    expect(i("taken on the planned day")).toBeLessThan(i("Your last shot site"));
+    expect(i("Your last shot site")).toBeLessThan(i("had the most"));
+    expect(i("had the most")).toBeLessThan(i("Your current dose"));
   });
 });

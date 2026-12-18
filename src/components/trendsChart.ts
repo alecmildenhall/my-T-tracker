@@ -1,0 +1,176 @@
+// src/components/trendsChart.ts
+// What the Trends charts share: measuring their width, month ticks, and the
+// scrub behaviour that makes each one a slider.
+import type React from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+export const FALLBACK_W = 320; // jsdom has no layout
+export const DAY = 86_400_000;
+export const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+
+export const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** Tracks an element's width, for drawing an SVG in real pixels rather than a
+ *  stretched viewBox — stretched text and dots read as a bug on a phone. */
+export function useWidth<T extends Element>(): [
+  React.RefObject<T | null>,
+  number,
+] {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(FALLBACK_W);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+/** Month labels between two instants, skipping any that would crowd the one
+ *  before. `toX` maps an instant to a pixel. */
+export function monthTicks(
+  x0: number,
+  x1: number,
+  toX: (t: number) => number,
+): { x: number; label: string }[] {
+  const ticks: { x: number; label: string }[] = [];
+  const start = new Date(x0);
+  let y = start.getUTCFullYear();
+  let m = start.getUTCMonth();
+  let lastX = -Infinity;
+  for (;;) {
+    const t = Date.UTC(y, m, 1);
+    if (t > x1) break;
+    if (t >= x0) {
+      const x = toX(t);
+      if (x - lastX >= 34) {
+        ticks.push({ x, label: MONTHS[m] });
+        lastX = x;
+      }
+    }
+    m += 1;
+    if (m === 12) {
+      m = 0;
+      y += 1;
+    }
+  }
+  return ticks;
+}
+
+/** Index of the item whose x is nearest `px`. */
+export function nearestIndex(xs: readonly number[], px: number): number {
+  let best = 0;
+  let bestD = Infinity;
+  xs.forEach((x, i) => {
+    const d = Math.abs(x - px);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** Nearest item to a pointer, given each item's x in the chart's own pixels
+ *  and the chart's drawn width (the element may be scaled). */
+export function pickNearest(
+  xs: readonly number[],
+  drawnWidth: number,
+  clientX: number,
+  el: Element,
+): number | null {
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || xs.length === 0) return null;
+  return nearestIndex(xs, ((clientX - rect.left) * drawnWidth) / rect.width);
+}
+
+/**
+ * One value — which shot — moved along an axis: a slider. Gives arrow keys,
+ * Home and End a meaning assistive tech already announces, and lets a finger
+ * or mouse drag through the shots. Swipe-back ignores anything with
+ * role="slider", so a rightward scrub never leaves the screen.
+ *
+ * `ids` are the items in order. `props(pick)` is called during render, once
+ * the chart knows where each item sits; `pick` turns a pointer position on
+ * the element into an index.
+ *
+ * A selection the range no longer shows is simply not found in `ids`, so it
+ * reads as no selection without any state to clear.
+ */
+export function useScrub(ids: readonly string[]) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const dragging = useRef(false);
+  const index = selectedId === null ? -1 : ids.indexOf(selectedId);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const last = ids.length - 1;
+    if (last < 0) return;
+    let next: number;
+    switch (e.key) {
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = index < 0 ? last : Math.max(0, index - 1);
+        break;
+      case "ArrowRight":
+      case "ArrowUp":
+        next = index < 0 ? last : Math.min(last, index + 1);
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = last;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    setSelectedId(ids[next]);
+  };
+
+  const props = (pick: (clientX: number, el: Element) => number | null) => {
+    const choose = (clientX: number, el: Element) => {
+      const i = pick(clientX, el);
+      if (i !== null && ids[i] !== undefined) setSelectedId(ids[i]);
+    };
+    return {
+      tabIndex: 0,
+      role: "slider" as const,
+      onKeyDown,
+      onPointerDown: (e: React.PointerEvent<Element>) => {
+        dragging.current = true;
+        // Capture keeps the scrub alive when the finger strays off the chart.
+        // Optional: jsdom has none, and a browser that refuses still scrubs
+        // while the pointer stays on the chart.
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        } catch {
+          /* capture refused; scrubbing still works on the chart itself */
+        }
+        choose(e.clientX, e.currentTarget);
+      },
+      onPointerMove: (e: React.PointerEvent<Element>) => {
+        if (dragging.current) choose(e.clientX, e.currentTarget);
+      },
+      onPointerUp: () => {
+        dragging.current = false;
+      },
+      onPointerCancel: () => {
+        dragging.current = false;
+      },
+    };
+  };
+
+  return { index, props };
+}
