@@ -87,7 +87,11 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
    *
    * `isOffDaysPattern` is a guard, not a presence check — storage is lenient, so
    * an unrecognised value reaches here and an unchecked lookup would render
-   * "Off days: " with nothing after it, exactly as pain once did.
+   * "Mood or energy felt off " with nothing after it, exactly as pain once did.
+   *
+   * Worded as a sentence that matches the log sheet's question ("Any days your
+   * mood or energy felt off?"), not "Off days: …", and "Not really" becomes
+   * "Mood and energy felt fine" because "felt off not really" is not English.
    */
   const details: string[] = [];
   const where = [shot.injectionSitePosition, shot.injectionSite].filter(Boolean).join(" ");
@@ -99,7 +103,11 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
   ].filter(Boolean).join(" ");
   if (what) details.push(what.charAt(0).toUpperCase() + what.slice(1));
   if (isOffDaysPattern(shot.offDays)) {
-    details.push(`Off days: ${offDaysLabel(shot.offDays).toLowerCase()}`);
+    details.push(
+      shot.offDays === "none"
+        ? "Mood and energy felt fine"
+        : `Mood or energy felt off ${offDaysLabel(shot.offDays).toLowerCase()}`,
+    );
   }
 
   const settled = settledSummary(

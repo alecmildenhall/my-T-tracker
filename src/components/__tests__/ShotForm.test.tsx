@@ -2506,14 +2506,14 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-12" },
       });
       expect(
-        screen.queryByRole("group", { name: /Any days you felt off/ }),
+        screen.queryByRole("group", { name: /Any days your mood or energy felt off/ }),
       ).toBeNull();
       // One day on, it is asked again.
       fireEvent.change(screen.getByLabelText("Date"), {
         target: { value: "2026-08-13" },
       });
       expect(
-        screen.getByRole("group", { name: /Any days you felt off/ }),
+        screen.getByRole("group", { name: /Any days your mood or energy felt off/ }),
       ).toBeInTheDocument();
     });
 
@@ -2533,7 +2533,7 @@ describe("ShotForm — off days", () => {
         target: { value: "2026-08-12" },
       });
       expect(
-        screen.queryByRole("group", { name: /Any days you felt off/ }),
+        screen.queryByRole("group", { name: /Any days your mood or energy felt off/ }),
       ).toBeNull();
       // It depends on the window, so it is cleared, like soreness and lump.
       fireEvent.change(screen.getByLabelText("Date"), {
@@ -2560,7 +2560,7 @@ describe("ShotForm — off days", () => {
         />,
       );
       expect(
-        screen.getByRole("group", { name: /Any days you felt off/ }),
+        screen.getByRole("group", { name: /Any days your mood or energy felt off/ }),
       ).toBeInTheDocument();
     });
 
@@ -2607,7 +2607,7 @@ describe("ShotForm — off days", () => {
       // Verified against the browser's own accname computation, which is what
       // this string is a stand-in for.
       const group = screen.getByRole("group", {
-        name: `Any days you felt off? From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`,
+        name: `Any days your mood or energy felt off? From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`,
       });
       expect(group).toBeInTheDocument();
       // And nothing hangs off a description that may never be read.
@@ -2653,7 +2653,7 @@ describe("ShotForm — off days", () => {
       render(<ShotForm onAddShot={vi.fn()} shots={[]} />);
       expect(
         screen.getByRole("group", {
-          name: "Any days you felt off? Since your previous shot",
+          name: "Any days your mood or energy felt off? Since your previous shot",
         }),
       ).toBeInTheDocument();
     });

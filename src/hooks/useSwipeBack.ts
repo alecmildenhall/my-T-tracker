@@ -36,8 +36,13 @@ const DOMINANCE = 1.8;
 const MAX_DURATION_MS = 700;
 
 /** Controls where a horizontal drag means something else entirely: moving the
- *  caret, or selecting text. */
-const IGNORED = "input, textarea, select, [contenteditable]";
+ *  caret, selecting text, or scrubbing a slider. A slider is here because the
+ *  Trends timing chart is one (an SVG `role="slider"` you drag along), and
+ *  scrubbing it rightwards is a quick left-to-right drag, the same shape as
+ *  this gesture: without it, dragging through your shots took you Home.
+ *  Matched by role, not by the chart, so any slider added later is covered. */
+const IGNORED =
+  'input, textarea, select, [contenteditable], [role="slider"]';
 
 /**
  * Any dialog currently on screen.

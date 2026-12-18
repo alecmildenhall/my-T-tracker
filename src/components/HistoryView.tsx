@@ -332,7 +332,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
           <div className="form-row">
             <label>
-              Site
+              Injection site
               <select
                 value={site.value}
                 onChange={(e) => setFilter({ site: e.target.value })}
@@ -377,7 +377,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </select>
             </label>
             <label>
-              Pain
+              Injection pain
               {/* Coloured to match the chips on the log sheet, so a level means
                   the same thing wherever you meet it — but the colour is on the
                   SELECT ONLY, which is the part you actually look at. The
@@ -415,7 +415,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               searching, it is a worse version of this control. */}
           <div className="form-row">
             <label>
-              Off days
+              Any days your mood or energy felt off?
               <select
                 value={query.filter.offDays ?? ""}
                 onChange={(e) => setOffDaysBand(e.target.value)}
@@ -443,7 +443,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               no value — "not recorded" is not "not sore". */}
           <div className="form-row">
             <label>
-              Sore for
+              How long was it sore?
               <select
                 value={query.filter.afterSoreness ?? ""}
                 onChange={(e) => setSorenessBand(e.target.value)}
@@ -457,7 +457,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               </select>
             </label>
             <label>
-              Left a lump
+              Any lump that hasn&apos;t absorbed?
               {/* Read back through LUMP_BANDS rather than
                   `filter.afterLump ? "yes" : "no"`, which would show "No" for a
                   facet that is switched OFF — the same false/undefined

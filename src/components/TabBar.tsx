@@ -2,7 +2,7 @@
 // The three-destination bottom navigation: Home, History, Settings. Three is the
 // count both Material (3–5 destinations) and Apple's HIG endorse — fewer wants a
 // segmented control, more wants a drawer. Charts do not get a fourth tab: they
-// share the History tab behind a Patterns/History segmented control (slice D).
+// share the History tab behind a Trends/History segmented control (slice D).
 //
 // Icons are hand-rolled inline SVG rather than an icon library: no dependency and
 // no CDN request, which the privacy model requires. They're aria-hidden because

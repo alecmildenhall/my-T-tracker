@@ -83,7 +83,7 @@ describe("HistoryView", () => {
   it("filters by a structured facet", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
     expect(screen.getByText("Showing 2 of 2 shots")).toBeInTheDocument();
   });
 
@@ -141,7 +141,7 @@ describe("HistoryView", () => {
     render(<Harness />);
     openFilters();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-06-10" } });
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
     // 06-15 is glute and 06-01 is out of range, leaving only 07-01 (thigh).
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
     expect(
@@ -152,7 +152,7 @@ describe("HistoryView", () => {
   it("filters pain by band rather than a raw 0–10 range", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Pain"), { target: { value: "severe" } });
+    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "severe" } });
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
     expect(screen.getByText("quite sore")).toBeInTheDocument();
   });
@@ -160,7 +160,7 @@ describe("HistoryView", () => {
   it("filters by the off-days pattern", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Off days"), {
+    fireEvent.change(screen.getByLabelText("Any days your mood or energy felt off?"), {
       target: { value: "right-before" },
     });
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
@@ -171,8 +171,8 @@ describe("HistoryView", () => {
     // list looking like an inexplicably short one.
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Pain"), { target: { value: "mild" } });
-    fireEvent.change(screen.getByLabelText("Off days"), {
+    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "mild" } });
+    fireEvent.change(screen.getByLabelText("Any days your mood or energy felt off?"), {
       target: { value: "here-and-there" },
     });
     expect(
@@ -205,7 +205,7 @@ describe("HistoryView", () => {
     // it is the test that has to hold once it is gone.
     render(<Harness />);
     openFilters();
-    const pain = screen.getByLabelText("Pain") as HTMLSelectElement;
+    const pain = screen.getByLabelText("Injection pain") as HTMLSelectElement;
     fireEvent.change(pain, { target: { value: "moderate" } });
     expect(pain.value).toBe("moderate");
     expect(pain.className).toContain("pain-select--moderate");
@@ -219,8 +219,8 @@ describe("HistoryView", () => {
   it("counts active facets on the toggle so a hidden filter is never silent", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
-    fireEvent.change(screen.getByLabelText("Pain"), { target: { value: "mild" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "mild" } });
     // The visible badge reads "Filters · 2"; the accessible name spells out what
     // the number means.
     expect(
@@ -231,7 +231,7 @@ describe("HistoryView", () => {
   it("treats the 'Any' option as no constraint", () => {
     render(<Harness />);
     openFilters();
-    const site = screen.getByLabelText("Site");
+    const site = screen.getByLabelText("Injection site");
     fireEvent.change(site, { target: { value: "thigh" } });
     expect(screen.getByText("Showing 2 of 2 shots")).toBeInTheDocument();
     // Back to "Any" — an empty value must restore the full list, not blank it.
@@ -244,7 +244,7 @@ describe("HistoryView", () => {
     try {
       render(<Harness />);
       openFilters();
-      fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
+      fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
       fireEvent.change(screen.getByPlaceholderText(/Search notes/), {
         target: { value: "fine" },
       });
@@ -265,7 +265,7 @@ describe("HistoryView", () => {
     // document — the same stranding the delete and "Load more" paths guard against.
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
 
     const clear = screen.getByRole("button", { name: "Clear all" });
     clear.focus();
@@ -334,14 +334,14 @@ describe("HistoryView", () => {
     };
     render(<Removable />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "glute" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "glute" } });
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
 
     // Delete lives in History, so losing the last shot using a filtered value is
     // one tap away; the select must still show it rather than rendering blank
     // while the list silently shows nothing.
     fireEvent.click(screen.getByRole("button", { name: "drop" }));
-    const site = screen.getByLabelText("Site") as HTMLSelectElement;
+    const site = screen.getByLabelText("Injection site") as HTMLSelectElement;
     expect(site.value).toBe("glute");
     expect(site.selectedIndex).not.toBe(-1);
     expect(screen.getByText(/No shots match these filters/)).toBeInTheDocument();
@@ -378,10 +378,10 @@ describe("HistoryView", () => {
     };
     render(<Recased />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "Thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "Thigh" } });
     fireEvent.click(screen.getByRole("button", { name: "rename" }));
 
-    const sel = screen.getByLabelText("Site") as HTMLSelectElement;
+    const sel = screen.getByLabelText("Injection site") as HTMLSelectElement;
     expect(sel.selectedIndex).not.toBe(-1);
     expect(sel.value).toBe("thigh");
     // Still filtering, and still only one shot matches.
@@ -417,10 +417,10 @@ describe("HistoryView", () => {
     };
     render(<Recased />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "Thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "Thigh" } });
     fireEvent.click(screen.getByRole("button", { name: "recase" }));
 
-    const options = [...(screen.getByLabelText("Site") as HTMLSelectElement).options]
+    const options = [...(screen.getByLabelText("Injection site") as HTMLSelectElement).options]
       .map((o) => o.value)
       .filter((v) => v !== "");
     expect(options).toHaveLength(1);
@@ -429,7 +429,7 @@ describe("HistoryView", () => {
   it("distinguishes 'no matches' from 'nothing logged'", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Pain"), { target: { value: "none" } });
+    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "none" } });
     expect(screen.getByText(/No shots match these filters/)).toBeInTheDocument();
     expect(screen.queryByText(/No shots logged yet/)).not.toBeInTheDocument();
   });
@@ -460,14 +460,14 @@ describe("HistoryView", () => {
     // Narrowing must not keep the grown window, which would reveal several
     // pages at once for the new result set.
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
     expect(screen.getByText("Showing 20 of 25 shots")).toBeInTheDocument();
   });
 
   it("keeps the visible label inside the accessible name (WCAG 2.5.3)", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "thigh" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
 
     // A voice-control user says what they see ("Filters"), so the visible word
     // must be part of the accessible name, not replaced by an aria-label.
@@ -711,7 +711,7 @@ describe("HistoryView", () => {
     render(<Harness data={settled} />);
     openFilters();
 
-    fireEvent.change(screen.getByLabelText("Sore for"), {
+    fireEvent.change(screen.getByLabelText("How long was it sore?"), {
       target: { value: "week-plus" },
     });
 
@@ -727,7 +727,7 @@ describe("HistoryView", () => {
     render(<Harness data={settled} />);
     openFilters();
 
-    fireEvent.change(screen.getByLabelText("Left a lump"), {
+    fireEvent.change(screen.getByLabelText("Any lump that hasn't absorbed?"), {
       target: { value: "no" },
     });
 
@@ -742,14 +742,14 @@ describe("HistoryView", () => {
     render(<Harness data={settled} />);
     openFilters();
 
-    const select = screen.getByLabelText("Left a lump") as HTMLSelectElement;
+    const select = screen.getByLabelText("Any lump that hasn't absorbed?") as HTMLSelectElement;
     expect(select.value).toBe("");
 
     fireEvent.change(select, { target: { value: "no" } });
-    expect((screen.getByLabelText("Left a lump") as HTMLSelectElement).value).toBe("no");
+    expect((screen.getByLabelText("Any lump that hasn't absorbed?") as HTMLSelectElement).value).toBe("no");
 
-    fireEvent.change(screen.getByLabelText("Left a lump"), { target: { value: "" } });
-    expect((screen.getByLabelText("Left a lump") as HTMLSelectElement).value).toBe("");
+    fireEvent.change(screen.getByLabelText("Any lump that hasn't absorbed?"), { target: { value: "" } });
+    expect((screen.getByLabelText("Any lump that hasn't absorbed?") as HTMLSelectElement).value).toBe("");
     expect(screen.getByText("Showing 3 of 3 shots")).toBeInTheDocument();
   });
 
@@ -757,10 +757,10 @@ describe("HistoryView", () => {
     render(<Harness data={settled} />);
     openFilters();
 
-    fireEvent.change(screen.getByLabelText("Sore for"), {
+    fireEvent.change(screen.getByLabelText("How long was it sore?"), {
       target: { value: "day-or-two" },
     });
-    fireEvent.change(screen.getByLabelText("Left a lump"), {
+    fireEvent.change(screen.getByLabelText("Any lump that hasn't absorbed?"), {
       target: { value: "no" },
     });
 
