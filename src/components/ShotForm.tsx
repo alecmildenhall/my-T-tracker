@@ -545,19 +545,23 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   );
 
   const [date, setDate] = useState<string>(start.date);
+  const [time, setTime] = useState<string>(start.time);
 
   // The recall window the off-days question is asking about. Recomputed as the
   // date changes, so backdating an entry re-measures rather than keeping a span
   // from the date it was opened with.
   const liveOffDaysSpan = useMemo(
     () => {
-      const known = offDaysWindowDays(shots, date, editingShot?.id) !== null;
+      // A half-typed date has no place in the log yet, so there is nothing
+      // true to say about which shot came before: no line at all, rather than
+      // "No earlier shot logged", which would be false whenever one exists.
+      if (!isShotDateInRange(date)) return null;
       return sinceWindowLine(
-        known ? (previousShotDateBefore(date, shots, editingShot?.id) ?? null) : null,
+        previousShotDateBefore(date, shots, editingShot?.id, time) ?? null,
         date,
       );
     },
-    [shots, date, editingShot?.id],
+    [shots, date, time, editingShot?.id],
   );
 
   /**
@@ -622,7 +626,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       site: "",
     };
     // `editingShot?.id` excluded, so a shot is never its own predecessor.
-    const prev = previousShotBefore(date, shots, editingShot?.id);
+    const prev = previousShotBefore(date, shots, editingShot?.id, time);
     if (!prev) return none;
     /**
      * `elapsed` — WHETHER YOU COULD KNOW IT YET. Today minus the subject's
@@ -653,7 +657,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
         .filter(Boolean)
         .join(" "),
     };
-  }, [editingShot?.id, date, shots]);
+  }, [editingShot?.id, date, time, shots]);
 
   /**
    * Frozen for the ✓ beat, for the same reason `offDaysSpan` is: the sheet must
@@ -691,7 +695,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     () =>
       planShot({
         date,
-        previousShotDate: previousShotDateBefore(date, shots, editingShot?.id),
+        previousShotDate: previousShotDateBefore(date, shots, editingShot?.id, time),
         // NOT excluding the shot being edited: it is still part of the history
         // the grid is aligned to, and excluding it meant which shot you happened
         // to open decided where an unestablished anchor landed — on a
@@ -704,7 +708,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     // `takenRange.max` is today as a plain string, so this recomputes when the
     // day rolls over and not otherwise — which is what we want, since it is the
     // cutoff deciding whether a stored shot counts as "not yet taken".
-    [date, shots, editingShot?.id, profile, takenRange.max],
+    [date, time, shots, editingShot?.id, profile, takenRange.max],
   );
 
   /**
@@ -907,7 +911,6 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       ? { label: "planned date", describedBy: "planned-error" }
       : null,
   ].filter((f): f is { label: string; describedBy: string } => f !== null);
-  const [time, setTime] = useState<string>(start.time);
   const [doseMg, setDoseMg] = useState<string>(start.doseMg);
   const [injectionSite, setInjectionSite] = useState<string>(
     start.injectionSite,
@@ -1382,6 +1385,14 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       return;
     }
 
+    // The edited shot as it is stored NOW. Fields this sheet does not ask
+    // about are written back from here, and the `editingShot` prop is the
+    // snapshot from when the sheet opened, which another tab or an import may
+    // have changed since.
+    const editedRecord = editingShot
+      ? (shots.find((s) => s.id === editingShot.id) ?? editingShot)
+      : null;
+
     function savedOptional<T extends string>(
       id: OptionalFieldId,
       guard: (v: unknown) => v is T,
@@ -1390,7 +1401,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
         const v = optionalAnswers[id];
         return guard(v) ? v : undefined;
       }
-      const stored = editingShot?.[id];
+      const stored = editedRecord?.[id];
       return guard(stored) ? stored : undefined;
     }
 
@@ -1419,10 +1430,13 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       // shot's sheet, never this one, so an edit writes back what the record
       // already holds: `updateShot` replaces the entry wholesale, and leaving
       // them out would wipe an answer given weeks ago. A new shot has none.
-      afterSoreness: storedSoreness(editingShot ?? null) || undefined,
+      // Read from the CURRENT record, not the snapshot the sheet opened with:
+      // another tab or an import may have answered since, and writing the
+      // snapshot back would delete that answer.
+      afterSoreness: storedSoreness(editedRecord) || undefined,
       afterLump:
-        typeof editingShot?.afterLump === "boolean"
-          ? editingShot.afterLump
+        typeof editedRecord?.afterLump === "boolean"
+          ? editedRecord.afterLump
           : undefined,
       notes: notes || undefined,
       // Frozen here and never recomputed. An emptied field means "no planned
