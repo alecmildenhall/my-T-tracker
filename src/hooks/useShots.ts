@@ -43,7 +43,11 @@ export interface UseShots {
   /** Append a shot. Returns whether it actually reached storage. */
   addShot: (shot: ShotEntry, previous?: PreviousShotAnswers) => boolean;
   /** Replace a shot. Returns whether it actually reached storage. */
-  updateShot: (id: string, updatedShot: ShotEntry) => boolean;
+  updateShot: (
+    id: string,
+    updatedShot: ShotEntry,
+    previous?: PreviousShotAnswers,
+  ) => boolean;
   deleteShot: (id: string) => boolean;
   /** Rename every occurrence of a value in a field; merges if the new name already exists. */
   renameValue: (field: TextField, from: string, to: string) => boolean;
@@ -138,10 +142,21 @@ export function useShots(): UseShots {
     [persistShots]
   );
 
+  /**
+   * Editing a shot asks how the shot BEFORE it settled, the same as logging,
+   * so an edit can change two rows too. Same rule as `addShot`: one persist,
+   * and answers whose subject has gone are dropped without failing the edit.
+   */
   const updateShot = useCallback(
-    (id: string, updatedShot: ShotEntry) =>
+    (id: string, updatedShot: ShotEntry, previous?: PreviousShotAnswers) =>
       persistShots((prev) =>
-        prev.map((shot) => (shot.id === id ? updatedShot : shot))
+        prev.map((shot) =>
+          shot.id === id
+            ? updatedShot
+            : previous && shot.id === previous.id
+              ? withAnswers(shot, previous)
+              : shot
+        )
       ),
     [persistShots]
   );

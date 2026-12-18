@@ -1069,3 +1069,86 @@ describe('answers about the previous shot', () => {
     expect(result.current.shots[0]).not.toHaveProperty('afterSoreness')
   })
 })
+
+describe('editing a shot updates the shot before it too', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  const before: ShotEntry = { id: 'before', date: '2026-07-01', afterSoreness: 'none' }
+  const edited: ShotEntry = { id: 'edited', date: '2026-07-08', afterSoreness: 'week-plus' }
+
+  it('writes the edited shot and the shot before in ONE persist', () => {
+    const { result } = renderHook(() => useShots())
+    act(() => {
+      result.current.addShot(before)
+      result.current.addShot(edited)
+    })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    let ok = false
+    act(() => {
+      ok = result.current.updateShot(
+        'edited',
+        { ...edited, notes: 'fine' },
+        { id: 'before', afterSoreness: 'several-days', afterLump: true },
+      )
+    })
+    const shotWrites = setItem.mock.calls.filter(([k]) => k === STORAGE_KEYS.shots)
+    setItem.mockRestore()
+    expect(ok).toBe(true)
+    expect(shotWrites).toHaveLength(1)
+    const stored = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.shots) as string,
+    ) as ShotEntry[]
+    expect(stored.find((s) => s.id === 'before')).toMatchObject({
+      afterSoreness: 'several-days',
+      afterLump: true,
+    })
+    expect(stored.find((s) => s.id === 'edited')).toMatchObject({
+      notes: 'fine',
+      afterSoreness: 'week-plus',
+    })
+  })
+
+  it('deletes a cleared answer rather than storing undefined', () => {
+    const { result } = renderHook(() => useShots())
+    act(() => {
+      result.current.addShot(before)
+      result.current.addShot(edited)
+    })
+    act(() => {
+      result.current.updateShot('edited', edited, {
+        id: 'before',
+        afterSoreness: undefined,
+        afterLump: undefined,
+      })
+    })
+    const stored = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.shots) as string,
+    ) as ShotEntry[]
+    const b = stored.find((s) => s.id === 'before')!
+    expect(Object.keys(b)).not.toContain('afterSoreness')
+    expect(Object.keys(b)).not.toContain('afterLump')
+  })
+
+  it('still saves the edit when the shot before is gone', () => {
+    const { result } = renderHook(() => useShots())
+    act(() => {
+      result.current.addShot(edited)
+    })
+    let ok = false
+    act(() => {
+      ok = result.current.updateShot('edited', { ...edited, notes: 'x' }, {
+        id: 'before',
+        afterSoreness: 'none',
+        afterLump: false,
+      })
+    })
+    expect(ok).toBe(true)
+    const stored = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.shots) as string,
+    ) as ShotEntry[]
+    expect(stored).toHaveLength(1)
+    expect(stored[0]).toMatchObject({ id: 'edited', notes: 'x' })
+  })
+})

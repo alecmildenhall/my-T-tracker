@@ -6,13 +6,13 @@ import React, {
   useRef,
   useCallback,
   useLayoutEffect,
+  useId,
 } from "react";
 import {
   OFF_DAYS_PATTERNS,
   PAIN_LEVELS,
   isOffDaysPattern,
   isPainLevel,
-  isSorenessDuration,
   isBleedingAmount,
   isCrampingLevel,
   type BleedingAmount,
@@ -30,7 +30,7 @@ import {
 } from "../utils/offDaysLabel";
 import {
   offDaysWindowDays,
-  offDaysWindowLabel,
+  sinceWindowLine,
 } from "../utils/offDaysWindow";
 import {
   settledQuestions,
@@ -47,7 +47,7 @@ import {
   type OptionalFieldId,
 } from "../utils/optionalFields";
 import { suggestionsFor } from "../utils/suggestions";
-import { formatDateForDisplay, todayLocalISO, nowHHMM } from "../utils/datetime";
+import { todayLocalISO, nowHHMM } from "../utils/datetime";
 import {
   toShotDate,
   toTakenDate,
@@ -66,7 +66,6 @@ import {
   effectiveScheduleMode,
   planShot,
   previousShotBefore,
-  nextShotAfter,
   previousShotDateBefore,
 } from "../utils/schedule";
 
@@ -160,8 +159,8 @@ export interface ShotDraft {
    *  and the form's "nothing selected" is distinct from "none". */
   pain: PainLevel | "";
   offDays: OffDaysPattern | "";
-  /** How the site settled — about the PREVIOUS shot when logging, about this
-   *  one when editing. `""` is "nobody answered", which `undefined` means in
+  /** How the site settled — always about the PREVIOUS shot, when logging and
+   *  when editing. `""` is "nobody answered", which `undefined` means in
    *  storage and which is not the same as "none"/"no". */
   afterSoreness: SorenessDuration | "";
   afterLump: "" | "yes" | "no";
@@ -261,7 +260,10 @@ interface ShotFormProps {
      *  types/shot.ts for why it lives there. */
     previous?: PreviousShotAnswers,
   ) => void | SaveOutcome;
-  onUpdateShot?: (shot: ShotEntry) => void | SaveOutcome;
+  onUpdateShot?: (
+    shot: ShotEntry,
+    previous?: PreviousShotAnswers,
+  ) => void | SaveOutcome;
   /**
    * Download a backup. Offered inside the sheet when a save fails, because from
    * there Settings is unreachable. Returns whether the download actually
@@ -510,35 +512,21 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             // unchecked would put a phantom into a group where no chip matches
             // and the Clear control is the only way out.
             offDays: isOffDaysPattern(initial.offDays) ? initial.offDays : "",
-            // Seeded from the shot being EDITED, where these describe that shot
-            // itself. Validated like the rest — storage is lenient, so a value
-            // predating the enum reaches here.
-            afterSoreness: isSorenessDuration(initial.afterSoreness)
-              ? initial.afterSoreness
-              : "",
-            afterLump:
-              typeof initial.afterLump === "boolean"
-                ? initial.afterLump
-                  ? "yes"
-                  : "no"
-                : "",
-            // When editing, the subject IS this shot, so its record is the
-            // baseline — known here, unlike on a fresh form.
-            afterSorenessBaseline: isSorenessDuration(initial.afterSoreness)
-              ? initial.afterSoreness
-              : "",
-            afterLumpBaseline:
-              typeof initial.afterLump === "boolean"
-                ? initial.afterLump
-                  ? "yes"
-                  : "no"
-                : "",
+            // NOT seeded from the shot being edited. These answers are about
+            // the shot BEFORE it (the same as when logging), which is resolved
+            // further down and seeds the soreness state and its baselines from
+            // its own record. The edited shot's own answers are written back
+            // untouched on save.
+            afterSoreness: "",
+            afterLump: "",
+            afterSorenessBaseline: "",
+            afterLumpBaseline: "",
             // Validated like pain: storage is lenient, so an unreadable value
             // must not seed a phantom no chip matches.
             bleeding: isBleedingAmount(initial.bleeding) ? initial.bleeding : "",
             cramping: isCrampingLevel(initial.cramping) ? initial.cramping : "",
-            // Editing asks about this shot itself, so it is its own subject.
-            settledSubjectId: initial.id,
+            // Resolved on mount from the shot before this one.
+            settledSubjectId: undefined,
             notes: initial.notes ?? "",
           }
         : { ...freshDraft(), ...carried },
@@ -564,8 +552,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   const liveOffDaysSpan = useMemo(
     () => {
       const known = offDaysWindowDays(shots, date, editingShot?.id) !== null;
-      return offDaysWindowLabel(
+      return sinceWindowLine(
         known ? (previousShotDateBefore(date, shots, editingShot?.id) ?? null) : null,
+        date,
       );
     },
     [shots, date, editingShot?.id],
@@ -611,24 +600,18 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     : liveSameDayWindow;
 
   /**
-   * Which shot "how did it settle" is about, and which answers the time elapsed
+   * Which shot "how was it sore" is about, and which answers the time elapsed
    * can actually settle.
    *
-   * Two different subjects. Logging asks about the PREVIOUS shot, because this
-   * one has not settled yet — you find out over the following days. Editing a
-   * saved shot asks about that shot itself, whose interval closed long ago.
+   * ONE SUBJECT, IN BOTH MODES: the shot before this one. Logging and editing
+   * ask the same question about the same shot (layout A, decided by Alec
+   * 2026-12-18). Editing used to ask how the edited shot ITSELF settled, which
+   * made one sheet ask about two different shots depending on how it was
+   * opened. The answers are still stored on the shot they describe, so the
+   * site charts read them exactly as before.
    *
    * The elapsed days are what decide the offered answers: nobody can say "a week
-   * or more" three days on. `previousShotQuestions` owns that rule; here we only
-   * work out how long the subject's window RAN — and it is measured BETWEEN SHOT
-   * DATES in both modes: from the previous shot to this one when logging, and
-   * from the shot to its successor when editing. Today is consulted for exactly
-   * one case, a shot with no successor, whose window is genuinely still open.
-   *
-   * This comment used to end "and from the shot to today when editing", which
-   * stayed here after the behaviour changed. See the note on `elapsed` below for
-   * what measuring to today cost, and note that a stale comment is the same
-   * defect in prose — three were found and corrected in this block already.
+   * or more" three days on. `settledQuestions` owns that rule.
    */
   const liveSettledAsk = useMemo(() => {
     const none = {
@@ -636,166 +619,41 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       lump: false,
       shotId: undefined as string | undefined,
       subject: null as ShotEntry | null,
-      heading: "",
-      windowFrom: "",
-      windowTo: "",
+      site: "",
     };
+    // `editingShot?.id` excluded, so a shot is never its own predecessor.
+    const prev = previousShotBefore(date, shots, editingShot?.id);
+    if (!prev) return none;
     /**
-     * ONE subject resolution, carrying the date to MEASURE AND DISPLAY it by.
-     *
-     * `atDate` is the live form value when editing, not the stored one. Re-date
-     * a shot mid-edit and the block used to keep identifying it by the date it
-     * had on open, and worse, bound its window with a shot that was by then
-     * earlier than the edited date.
-     *
-     * Resolving the subject is deliberately NOT gated on answerability — those
-     * were one branch and had to stop being one. The baselines seed from
-     * `subject`, and the edit write-back is unconditional because `updateShot`
-     * replaces the entry wholesale, so a subject of `null` silently deletes the
-     * stored answers. That is what a future date used to do. The question of
-     * WHICH shot this is about and the question of WHAT may be asked about it
-     * are now answered separately, because only the second depends on the gap.
-     */
-    const subject = editingShot
-      ? { shot: editingShot, atDate: date }
-      : (() => {
-          const prev = previousShotBefore(date, shots);
-          return prev ? { shot: prev, atDate: prev.date } : null;
-        })();
-    if (!subject) return none;
-    /**
-     * The shot that CLOSES the subject's window, and the reason it is resolved
-     * here rather than beside the display below.
-     *
-     * Two different questions used to share one answer: which shot bounds the
-     * window on screen, and how many days that window ran. They are separated
-     * now because the split-dose rule suppresses the first and must not touch
-     * the second — hiding a label is a display judgement, and it has nothing to
-     * say about how long a site was actually observed.
-     */
-    const followingShot = editingShot
-      ? nextShotAfter(subject.atDate, shots, subject.shot.id)
-      : undefined;
-    /**
-     * TWO MEASUREMENTS, and keeping them apart is the whole point of this pair.
-     * They were one value until it became clear they answer different
-     * questions, and every defect this block has had came from conflating them.
-     *
-     * The INTERVAL — WHAT AN ANSWER IS ABOUT. From the subject's date to
-     * whatever closes its window: the next shot when editing, this shot's own
-     * date when logging. Between stored dates, so it cannot move. It is shown
-     * as those two dates ("From X until this shot, on Y"), not as a count.
-     *
      * `elapsed` — WHETHER YOU COULD KNOW IT YET. Today minus the subject's
-     * date, in BOTH modes. This is what gates the answers, and it is the same
-     * rule for logging and editing, so there is no mode branch left here.
+     * date. Gated on this rather than on the interval to the next shot,
+     * because the interval is a reconstruction from whatever happens to be
+     * logged and moves when an unrelated shot is added or deleted, while
+     * elapsed time only grows, so an answer once offerable stays offerable.
      *
-     * Why not gate on the interval, which an earlier version of this comment
-     * argued for: the interval is a reconstruction from whatever happens to be
-     * logged, so it moves when an unrelated shot is added or deleted. Measured:
-     * a shot 60 days old whose successor came 2 days later offered NO duration
-     * answers — the person knows exactly how long it was sore — and deleting
-     * that successor made the question reappear. What you may record must not
-     * depend on unrelated logging.
-     *
-     * Gating on elapsed is also monotonic: it only grows, so an answer once
-     * offerable stays offerable, and the set settles permanently after a week.
-     * That is the stability the interval was reached for, reached properly.
-     *
-     * The floor still does its real job — a shot logged hours ago is asked
-     * nothing, because those days have not happened yet, whatever its window
-     * says.
-     *
-     * The label and the gate therefore measure different things ON PURPOSE.
-     * That is not the mismatch this block was once fixed for: back then it
-     * DISPLAYED a 10-day window while reasoning about 90 to answer the same
-     * question. Here they answer two questions, and each uses the right number.
+     * An unusable gap asks NOTHING. `null` rather than the raw number, because
+     * a NaN loses every comparison it is given, and a NEGATIVE gap means a
+     * future date (import permits one), about which nothing is answerable yet.
      */
-    const elapsed = daysBetweenCivil(subject.atDate, todayLocalISO());
-    /**
-     * An unusable gap asks NOTHING — it no longer hides the subject.
-     *
-     * `null` rather than the raw number, because `previousShotQuestions` compares
-     * and a NaN loses every comparison it is given: `NaN > 28`, `NaN < 1` and
-     * `NaN < 3` are all false, so a half-typed date would fall through to the
-     * bottom and offer questions about a gap nobody can compute.
-     *
-     * A NEGATIVE gap goes the same way. It means a date in the future, which
-     * import permits (see `takenDateProblem`), and "how long was it sore" about
-     * an injection that has not happened is unanswerable rather than unasked.
-     */
-    const gap =
-      Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
-    const site = [subject.shot.injectionSitePosition, subject.shot.injectionSite]
-      .filter(Boolean)
-      .join(" ");
-    // One computation, both modes. `settledQuestions` owns the floor and the
-    // stored-answer expansion together, because the two rules only make sense
-    // read as a pair — see the note on it.
-    // A SPLIT DOSE asks nothing while logging: the "previous shot" is the
-    // other injection from the same day, so its window to this one is zero
-    // days and how it settled cannot be told apart from this shot. Its own
-    // answers stay where they are, and editing that shot still asks. The
-    // subject is still resolved, because the draft and baselines hang off it.
-    const sameDayPrevious = !editingShot && subject.atDate === date;
+    const elapsed = daysBetweenCivil(prev.date, todayLocalISO());
+    const gap = Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
+    // A SPLIT DOSE asks nothing: the "previous shot" is the other injection
+    // from the same day, so how it settled cannot be told apart from this
+    // shot. Its own answers stay where they are. The subject is still
+    // resolved, because the draft and baselines hang off it.
+    const sameDayPrevious = prev.date === date;
     const asks = sameDayPrevious
       ? { durations: [] as SorenessDuration[], lump: false }
-      : settledQuestions(
-          gap,
-          storedSoreness(subject.shot),
-          storedLump(subject.shot),
-        );
-    /**
-     * Where the window the question covers stops, when EDITING. Logging
-     * always ends it at this shot.
-     *
-     * `undefined` when nothing follows this shot, and the window then runs to
-     * today.
-     *
-     * A SPLIT DOSE gets no window either, and that is a judgement rather than a
-     * gap in the code. Two injections on one civil date is a real protocol, and
-     * `nextShotAfter` skips same-date shots (the complement of
-     * `previousShotBefore` keeping them, so one entry cannot be both the
-     * predecessor and the successor of another). Left alone, editing the first
-     * of a pair reached PAST its sibling and drew "2026-07-01 → 2026-07-15",
-     * a range quietly spanning a second injection. Bounding at the sibling
-     * instead would draw a zero-length range. Neither is true: with two shots
-     * on one day the soreness cannot be attributed to either, so the honest
-     * answer is to say nothing about the window at all.
-     */
-    const sameDaySibling = shots.some(
-      (s) => s.id !== subject.shot.id && s.date === subject.atDate,
-    );
-    // Display only. `followingShot` above is the same shot without this gate,
-    // because the split-dose decision is about what the label may CLAIM, not
-    // about how long the site was observed.
-    const nextShot = sameDaySibling ? undefined : followingShot;
+      : settledQuestions(gap, storedSoreness(prev), storedLump(prev));
     return {
       ...asks,
-      shotId: subject.shot.id,
-      subject: subject.shot,
-      heading: editingShot
-        ? "How this shot settled"
-        : site
-          ? `Your previous shot, in your ${site}`
-          : "Your previous shot",
-      /**
-       * What the question covers, shown WITH THE QUESTION. It names the shot by
-       * its date, so there is no separate "Taken on" line above it.
-       */
-      windowFrom: formatDateForDisplay(subject.atDate),
-      // Empty for an edited split dose, which renders no window: "until
-      // today" would deny the later shot, and the next shot would span the
-      // sibling (see `sameDaySibling`).
-      windowTo: editingShot
-        ? sameDaySibling
-          ? ""
-          : nextShot
-            ? `until your next shot, on ${formatDateForDisplay(nextShot.date)}`
-            : "until today. No shot logged since."
-        : `until this shot, on ${formatDateForDisplay(date)}`,
+      shotId: prev.id,
+      subject: prev,
+      site: [prev.injectionSitePosition, prev.injectionSite]
+        .filter(Boolean)
+        .join(" "),
     };
-  }, [editingShot, date, shots]);
+  }, [editingShot?.id, date, shots]);
 
   /**
    * Frozen for the ✓ beat, for the same reason `offDaysSpan` is: the sheet must
@@ -1112,6 +970,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       setOptionalAnswer(def.id, "");
     }
   }
+  /** The one section every since-previous question sits in. */
+  const sinceShown = offDaysShown || optionalShown.length > 0 || settledShown;
+  const sinceTitleId = useId();
   const firstSorenessChipRef = useRef<HTMLInputElement>(null);
   // The lump group needs its own, or Clear has nowhere to hand focus when that
   // is the only group rendered — below the three-day floor the duration group
@@ -1315,7 +1176,6 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   const subjectUnchanged =
     settledAsk.shotId !== undefined && settledAsk.shotId === lastSubjectId;
   if (
-    !editingShot &&
     subjectUnchanged &&
     afterSoreness !== "" &&
     afterSoreness !== afterSorenessBaseline &&
@@ -1324,7 +1184,6 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     setAfterSoreness(afterSorenessBaseline);
   }
   if (
-    !editingShot &&
     subjectUnchanged &&
     afterLump !== "" &&
     afterLump !== afterLumpBaseline &&
@@ -1556,16 +1415,15 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       // delete.
       bleeding: savedOptional("bleeding", isBleedingAmount),
       cramping: savedOptional("cramping", isCrampingLevel),
-      // ONLY in edit mode do these describe the shot in front of you. On a new
-      // shot they are about the previous one and travel separately, below.
-      // Written back unconditionally while editing — including when the block is
-      // not rendered because the shot is too old to ask about — because
-      // `updateShot` replaces the entry wholesale, so omitting them would wipe
-      // an answer the user gave weeks ago.
-      afterSoreness:
-        editingShot && afterSoreness !== "" ? afterSoreness : undefined,
+      // The shot's OWN answers about how it settled are given from the NEXT
+      // shot's sheet, never this one, so an edit writes back what the record
+      // already holds: `updateShot` replaces the entry wholesale, and leaving
+      // them out would wipe an answer given weeks ago. A new shot has none.
+      afterSoreness: storedSoreness(editingShot ?? null) || undefined,
       afterLump:
-        editingShot && afterLump !== "" ? afterLump === "yes" : undefined,
+        typeof editingShot?.afterLump === "boolean"
+          ? editingShot.afterLump
+          : undefined,
       notes: notes || undefined,
       // Frozen here and never recomputed. An emptied field means "no planned
       // date", which is a real answer rather than a prompt to guess one.
@@ -1580,24 +1438,30 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     // from the subject shot, so an untouched question already holds its stored
     // value — sending `undefined` for it would delete an answer the user never
     // went near, and sending nothing when they cleared one would ignore them.
+    // The same in both modes: the questions are about the shot BEFORE.
     const answeredAboutPrevious =
-      !editingShot &&
       settledAsk.shotId !== undefined &&
       (afterSoreness !== afterSorenessBaseline ||
         afterLump !== afterLumpBaseline);
+    const previousAnswers: PreviousShotAnswers | undefined =
+      answeredAboutPrevious
+        ? {
+            id: settledAsk.shotId as string,
+            afterSoreness: afterSoreness || undefined,
+            afterLump: afterLump === "" ? undefined : afterLump === "yes",
+          }
+        : undefined;
+    // No trailing `undefined`: a second argument that is always present
+    // changes what every existing caller sees, and `toHaveBeenCalledWith`
+    // is an exact argument-list match. The optional parameter should be
+    // genuinely absent when there is nothing to say.
     const outcome =
       editingShot && onUpdateShot
-        ? onUpdateShot(newShot)
-        : answeredAboutPrevious
-          ? onAddShot(newShot, {
-              id: settledAsk.shotId as string,
-              afterSoreness: afterSoreness || undefined,
-              afterLump: afterLump === "" ? undefined : afterLump === "yes",
-            })
-          // No trailing `undefined`: a second argument that is always present
-          // changes what every existing caller sees, and `toHaveBeenCalledWith`
-          // is an exact argument-list match. The optional parameter should be
-          // genuinely absent when there is nothing to say.
+        ? previousAnswers
+          ? onUpdateShot(newShot, previousAnswers)
+          : onUpdateShot(newShot)
+        : previousAnswers
+          ? onAddShot(newShot, previousAnswers)
           : onAddShot(newShot);
 
     // Written only once the shot actually landed, and only when planShot had to
@@ -2180,145 +2044,103 @@ export const ShotForm: React.FC<ShotFormProps> = ({
           </div>
         )}
 
-        {/* Out of the pain row and down here, next to the question about the shot
-            it shares a window with. It used to sit beside "Injection pain" in a
-            `.form-row`, which put a field about the PREVIOUS interval in the
-            middle of the fields about this shot, with "Planned for" separating
-            it from the other retrospective question.
+        {/* ONE SECTION for every question about the days since the previous
+            shot (layout A, picked by Alec 2026-12-18): mood or energy, the
+            opt-in Bleeding and Cramping, and how the previous shot was sore.
+            They are all about the same stretch of time, so they share one
+            heading and the dates are said ONCE, under it. Each legend still
+            carries the dates, visually hidden, because a screen reader meets
+            the fieldset rather than the heading.
 
-            The `.field-cell` wrapper stays. It is no longer holding a flex row
-            open — that was the bug it was added for, where a bare fieldset took
-            the row and crushed the pain group to 8px — but it still carries the
-            `min-width: 0` that keeps a fieldset from defaulting to min-content.
+            After every question about THIS shot and before Notes, so the fast
+            path through the sheet is never interrupted, and the same in both
+            modes: editing a shot asks about the shot before it, exactly like
+            logging does.
 
-            Inside it, the same shape as the pain group: native radios in a
-            fieldset, so arrow keys roam the group for free and it is one tab
-            stop, which `useFocusTrap` already handles for an unchecked
-            group. */}
-        {offDaysShown && (
-          <div className="field-cell">
-            <fieldset className="off-days-field">
-              {/* The window lives INSIDE the legend, so it is part of the
-                  group's accessible NAME rather than a description of it.
-                  `aria-describedby` on a fieldset was the first attempt and it
-                  was a prediction, not a measurement: group-level descriptions
-                  are announced inconsistently, and iOS VoiceOver — this app's
-                  primary platform — does not reliably surface fieldset
-                  semantics at all. A name is announced on entering the group by
-                  every AT there is, so this shape does not depend on support we
-                  cannot check from here. It reads the same on screen. */}
-              <legend>
-                {/* The explicit space is load-bearing. JSX strips the newline
-                    between this text and the expression below, so the group's
-                    accessible name computed as "...felt off?The 13 days..." —
-                    measured. The span is `display: block`, so nothing shows the
-                    join on screen and only the NAME is wrong. */}
-                Any days your mood or energy felt off?{" "}
-                {/* The recall window, named rather than assumed. Never "this week":
-                cadence here runs from 3 to 14 days, so a fixed word would be
-                wrong for most people. It says which shot you are answering
-                about, which is also what lets the four answers keep one meaning
-                each at any interval length — the chips do not change, the span
-                does. */}
-                {/* Unconditional. It used to render only when the length was
-                    known, which hid the anchor on a first entry — the one shot
-                    where nothing else on screen says what window is being asked
-                    about. `offDaysWindowLabel` now always names the window and
-                    adds the length only when it has one. */}
-                <span className="off-days-field__span">{offDaysSpan}</span>
-              </legend>
-              {/* Rows, not chips. Choice chips are specified for "one to two
-                  short words", which the pain group fits and this one never
-                  did — "Right before this one" measured 158.6px against
-                  Moderate's 77, so four wrapped to two or three lines and a
-                  wrapped grid has no reading order left to follow. A radio LIST
-                  is the control for single-select with longer labels. */}
-              <div className="off-days-rows">
-                {OFF_DAYS_PATTERNS.map((pattern) => (
-                  <label
-                    key={pattern}
-                    className={`off-days-row${
-                      offDays === pattern ? " off-days-row--on" : ""
-                    }`}
+            Inside it, the same shapes as before: native radios in fieldsets,
+            so arrow keys roam a group for free and each is one tab stop. */}
+        {sinceShown && (
+          <section className="prev-shot since-prev" aria-labelledby={sinceTitleId}>
+            <h3 id={sinceTitleId} className="prev-shot__title">
+              Since your previous shot
+            </h3>
+            <p className="field-hint since-prev__span">{offDaysSpan}</p>
+            {offDaysShown && (
+              <div className="field-cell">
+                <fieldset className="off-days-field">
+                  {/* The explicit space is load-bearing: JSX strips the newline,
+                      and the group's name would read "...felt off?From...". */}
+                  <legend>
+                    Any days your mood or energy felt off?{" "}
+                    <span className="visually-hidden">{offDaysSpan}</span>
+                  </legend>
+                  <div className="off-days-rows">
+                    {OFF_DAYS_PATTERNS.map((pattern) => (
+                      <label
+                        key={pattern}
+                        className={`off-days-row${
+                          offDays === pattern ? " off-days-row--on" : ""
+                        }`}
+                      >
+                        <input
+                          ref={
+                            pattern === OFF_DAYS_PATTERNS[0]
+                              ? firstOffDaysChipRef
+                              : undefined
+                          }
+                          type="radio"
+                          name="offDays"
+                          value={pattern}
+                          checked={offDays === pattern}
+                          onChange={() => setOffDays(pattern)}
+                          // The visible text is short because the strip draws the
+                          // position; this is where that position stays available to
+                          // anyone who cannot see the strip. It always begins with
+                          // the visible label, which is what WCAG 2.5.3 asks for and
+                          // what keeps "tap Early on" working in voice control.
+                          aria-label={offDaysSpokenLabel(pattern)}
+                        />
+                        <span className="off-days-row__mark" aria-hidden="true" />
+                        <span className="off-days-row__label">
+                          {offDaysShortLabel(pattern)}
+                        </span>
+                        {/* Decorative, and safely so: `offDaysSpokenLabel` above
+                            carries the same fact in words. Three of the five light
+                            the same NUMBER of slots in different places, which is
+                            the whole reason to draw it — a count cannot tell them
+                            apart and the position can. */}
+                        <span className="off-days-row__strip" aria-hidden="true">
+                          {offDaysStrip(pattern).map((on, i) => (
+                            <i key={i} className={on ? "is-off" : undefined} />
+                          ))}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                    </fieldset>
+                {offDays !== "" && (
+                  <button
+                    type="button"
+                    className="link-button field-clear"
+                    // Named for what it clears: outside the fieldset, a screen reader
+                    // browsing by button hears only "Clear", beside a separate "Clear
+                    // form" in the same dialog.
+                    aria-label="Clear off days"
+                    onClick={() => {
+                      setOffDays("");
+                      // Removes ITSELF — the condition rendering it is the value it
+                      // just cleared — so it hands focus on first, back to the group
+                      // it belongs to. Without this, focus lands on <body> inside a
+                      // dialog whose #root is inert, where the trap cannot re-engage.
+                      handOffFocus(firstOffDaysChipRef, headingRef);
+                    }}
                   >
-                    <input
-                      ref={
-                        pattern === OFF_DAYS_PATTERNS[0]
-                          ? firstOffDaysChipRef
-                          : undefined
-                      }
-                      type="radio"
-                      name="offDays"
-                      value={pattern}
-                      checked={offDays === pattern}
-                      onChange={() => setOffDays(pattern)}
-                      // The visible text is short because the strip draws the
-                      // position; this is where that position stays available to
-                      // anyone who cannot see the strip. It always begins with
-                      // the visible label, which is what WCAG 2.5.3 asks for and
-                      // what keeps "tap Early on" working in voice control.
-                      aria-label={offDaysSpokenLabel(pattern)}
-                    />
-                    <span className="off-days-row__mark" aria-hidden="true" />
-                    <span className="off-days-row__label">
-                      {offDaysShortLabel(pattern)}
-                    </span>
-                    {/* Decorative, and safely so: `offDaysSpokenLabel` above
-                        carries the same fact in words. Three of the five light
-                        the same NUMBER of slots in different places, which is
-                        the whole reason to draw it — a count cannot tell them
-                        apart and the position can. */}
-                    <span className="off-days-row__strip" aria-hidden="true">
-                      {offDaysStrip(pattern).map((on, i) => (
-                        <i key={i} className={on ? "is-off" : undefined} />
-                      ))}
-                    </span>
-                  </label>
-                ))}
+                    Clear
+                  </button>
+                )}
               </div>
-            </fieldset>
-            {/* Only once something is set, and the only way back to "not
-              recorded" — a different fact from "not really". Same control, same
-              reasoning and same focus hand-off as the pain group's. */}
-            {offDays !== "" && (
-              <button
-                type="button"
-                className="link-button field-clear"
-                // Named for what it clears: outside the fieldset, a screen reader
-                // browsing by button hears only "Clear", beside a separate "Clear
-                // form" in the same dialog.
-                aria-label="Clear off days"
-                onClick={() => {
-                  setOffDays("");
-                  // Removes ITSELF — the condition rendering it is the value it
-                  // just cleared — so it hands focus on first, back to the group
-                  // it belongs to. Without this, focus lands on <body> inside a
-                  // dialog whose #root is inert, where the trap cannot re-engage.
-                  handOffFocus(firstOffDaysChipRef, headingRef);
-                }}
-              >
-                Clear
-              </button>
             )}
-          </div>
-          )}
-
-
-        {/* The opt-in questions, only while switched on in Settings. Right after
-            "Any days your mood or energy felt off?" because they ask about the same stretch of
-            days, and before "Your previous shot", which is about the site.
-
-            One field: the same shape as off days, the window inside the legend.
-            Both: grouped under one heading so the window is said once, with
-            each legend still carrying it for assistive tech, which meets the
-            fieldset rather than the heading.
-
-            Chips like pain's, but NEUTRAL: no colour ramp, so "Heavy" or
-            "Severe" never looks like an alarm. Each has its own Clear, because
-            "not answered" is a different fact from "None". */}
-        {optionalShown.length > 0 &&
-          (() => {
-            const grouped = optionalShown.length > 1;
+            {(() => {
             const question = (def: OptionalFieldDef) => {
               const name = def.name;
               const value = optionalAnswers[def.id];
@@ -2327,15 +2149,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                   <fieldset className="pain-field">
                     <legend>
                       {name}{" "}
-                      <span
-                        className={
-                          grouped
-                            ? "visually-hidden"
-                            : "off-days-field__span"
-                        }
-                      >
-                        {offDaysSpan}
-                      </span>
+                      <span className="visually-hidden">{offDaysSpan}</span>
                     </legend>
                     <div className="pain-chips">
                       {def.answers.map((a, i) => (
@@ -2383,167 +2197,102 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                 </div>
               );
             };
-            if (!grouped) return question(optionalShown[0]);
-            return (
-              <section className="prev-shot optional-fields">
-                <h3 className="prev-shot__title">Since your previous shot</h3>
-                {/* The dates, once. Left out when there is no previous shot,
-                    where the label would only repeat the heading. */}
-                {offDaysSpan !== "Since your previous shot" && (
-                  <p className="field-hint optional-fields__span">
-                    {offDaysSpan}
-                  </p>
+              return optionalShown.map(question);
+            })()}
+            {settledShown && (
+              <>
+                {settledAsk.durations.length > 0 && (
+                  <fieldset className="prev-shot__field">
+                    {/* The site goes in only when the previous shot has one
+                        (Alec: "only if we know what it was, else dont say
+                        anything"). Inside the <legend>, so it joins the group's
+                        name; the {" "} keeps the name from running together. */}
+                    <legend>
+                      How long was your previous shot sore?
+                      {settledAsk.site && (
+                        <>
+                          {" "}
+                          <span className="prev-shot__span">
+                            {`Previous shot was in your ${settledAsk.site}.`}
+                          </span>
+                        </>
+                      )}
+                    </legend>
+                    <div
+                        className={`prev-shot__chips${
+                          settledAsk.durations.length === 3
+                            ? " prev-shot__chips--three"
+                            : ""
+                        }`}
+                      >
+                        {settledAsk.durations.map((level, i) => (
+                          <label
+                            key={level}
+                            className={`prev-shot__chip${
+                              afterSoreness === level ? " prev-shot__chip--on" : ""
+                            }`}
+                          >
+                            <input
+                              ref={i === 0 ? firstSorenessChipRef : undefined}
+                              type="radio"
+                              name="afterSoreness"
+                              value={level}
+                              checked={afterSoreness === level}
+                              onChange={() => setAfterSoreness(level)}
+                            />
+                            {sorenessShortLabel(level)}
+                          </label>
+                        ))}
+                      </div>
+                  </fieldset>
                 )}
-                {optionalShown.map(question)}
-              </section>
-            );
-          })()}
-
-        {/* Directly under "Any days you felt off?", because when logging they
-            are two questions about the same stretch of time — the interval that
-            just closed — and they used to be split by "Planned for", a field
-            about the shot in front of you.
-
-            They keep SEPARATE headings rather than merging under one, because
-            when EDITING they are not about the same window at all: off days is
-            the interval before that shot, and this is how that shot settled
-            afterwards. One heading would be wrong for half the cases.
-
-            When logging, still rendered only when the elapsed time can settle
-            at least one question — an answer that cannot yet be true gets
-            skipped or guessed. Editing always asks; see `liveSettledAsk`. */}
-        {settledShown && (
-          <section className="prev-shot">
-            <h3 className="prev-shot__title">{settledAsk.heading}</h3>
-            {settledAsk.durations.length > 0 && (
-              <fieldset className="prev-shot__field">
-                {/* Inside the <legend>, so the window joins the group's
-                    accessible NAME rather than hanging off it as a loose
-                    description — the same placement and reasoning as
-                    `.off-days-field__span` one field above. It names the shot
-                    by its date and says what the answer covers, in every mode.
-
-                    The explicit {" "} is load-bearing, not formatting. JSX
-                    strips the newline and indentation between the text and the
-                    span, so without it the name computed as
-                    "How long was it sore?Up to 2026-09-15" — one run-on word to
-                    a screen reader. Caught by asserting the COMPOSED name, the
-                    way the off-days tests pin theirs; a regex would have passed
-                    and shipped it. */}
-                <legend>
-                  How long was it sore?{" "}
-                  {settledAsk.windowTo && (
-                    <span className="prev-shot__span">
-                      {`From ${settledAsk.windowFrom} ${settledAsk.windowTo}`}
-                    </span>
-                  )}
-                </legend>
-                <div
-                  className={`prev-shot__chips${
-                    settledAsk.durations.length === 3
-                      ? " prev-shot__chips--three"
-                      : ""
-                  }`}
-                >
-                  {settledAsk.durations.map((level, i) => (
-                    <label
-                      key={level}
-                      className={`prev-shot__chip${
-                        afterSoreness === level ? " prev-shot__chip--on" : ""
-                      }`}
-                    >
-                      <input
-                        ref={i === 0 ? firstSorenessChipRef : undefined}
-                        type="radio"
-                        name="afterSoreness"
-                        value={level}
-                        checked={afterSoreness === level}
-                        onChange={() => setAfterSoreness(level)}
-                      />
-                      {sorenessShortLabel(level)}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            {/* NO WINDOW IS NAMED ON THIS QUESTION, and that is a decision
-                rather than an oversight — it was true by accident first, which
-                is why it is written down now.
-
-                The span belongs to the DURATION question, which asks about a
-                period. This one is present tense: "is there a lump now?" is
-                answered by touching the site today, so a historical window does
-                not govern it, and attaching one would re-conflate the two jobs
-                this block already separated once — the sub-line says WHICH shot
-                this is, the span says what an answer is ABOUT. Only the first
-                of those applies here, and it is already on screen above.
-
-                Consequence worth knowing before someone "fixes" it: below the
-                three-day floor this is the only group that renders, so the
-                block then shows no window anywhere. That is correct for the
-                question actually being asked. */}
-            {settledAsk.lump && (
-              <fieldset className="prev-shot__field">
-                <legend>Any lump that hasn’t absorbed?</legend>
-                <div className="prev-shot__chips prev-shot__chips--pair">
-                  {(["no", "yes"] as const).map((value) => (
-                    <label
-                      key={value}
-                      className={`prev-shot__chip${
-                        afterLump === value ? " prev-shot__chip--on" : ""
-                      }`}
-                    >
-                      <input
-                        ref={value === "no" ? firstLumpChipRef : undefined}
-                        type="radio"
-                        name="afterLump"
-                        value={value}
-                        checked={afterLump === value}
-                        onChange={() => setAfterLump(value)}
-                      />
-                      {value === "no" ? "No" : "Yes"}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            {/* Same control, same reasoning and same focus hand-off as the pain
-                and off-days groups': the only way back to "not recorded". */}
-            {/* Gated on what is RENDERED, not on what the state happens to
-                hold. Both fields seed from the subject's record, so below the
-                three-day floor `afterSoreness` carried a stored answer while
-                its group was withheld — Clear was therefore offered on an
-                untouched sheet with nothing visibly set, and clearing it
-                blanked a value the user had never been shown. Saving then
-                deleted it from the record, unrecoverably: this question is
-                never asked again once the interval closes.
-
-                The handler clears only rendered groups for the same reason.
-
-                Focus goes to whichever group is actually on screen: when only a
-                lump answer is on record, only the lump question renders, so the
-                soreness ref is null and `handOffFocus` walks its candidates until one
-                takes focus. The heading is the last resort rather than the
-                usual outcome — landing there scrolls to the top of the sheet,
-                away from the question just answered. */}
-            {((settledAsk.durations.length > 0 && afterSoreness !== "") ||
-              (settledAsk.lump && afterLump !== "")) && (
-              <button
-                type="button"
-                className="link-button field-clear"
-                aria-label="Clear how it settled"
-                onClick={() => {
-                  if (settledAsk.durations.length > 0) setAfterSoreness("");
-                  if (settledAsk.lump) setAfterLump("");
-                  handOffFocus(
-                    firstSorenessChipRef,
-                    firstLumpChipRef,
-                    headingRef,
-                  );
-                }}
-              >
-                Clear
-              </button>
+                {/* Present tense, so no window: "is there a lump now?" is
+                    answered by touching the site today. */}
+                {settledAsk.lump && (
+                  <fieldset className="prev-shot__field">
+                    <legend>Any lump from it that hasn’t absorbed?</legend>
+                    <div className="prev-shot__chips prev-shot__chips--pair">
+                      {(["no", "yes"] as const).map((value) => (
+                        <label
+                          key={value}
+                          className={`prev-shot__chip${
+                            afterLump === value ? " prev-shot__chip--on" : ""
+                          }`}
+                        >
+                          <input
+                            ref={value === "no" ? firstLumpChipRef : undefined}
+                            type="radio"
+                            name="afterLump"
+                            value={value}
+                            checked={afterLump === value}
+                            onChange={() => setAfterLump(value)}
+                          />
+                          {value === "no" ? "No" : "Yes"}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+                {((settledAsk.durations.length > 0 && afterSoreness !== "") ||
+                  (settledAsk.lump && afterLump !== "")) && (
+                  <button
+                    type="button"
+                    className="link-button field-clear"
+                    aria-label="Clear how it settled"
+                    onClick={() => {
+                      if (settledAsk.durations.length > 0) setAfterSoreness("");
+                      if (settledAsk.lump) setAfterLump("");
+                      handOffFocus(
+                        firstSorenessChipRef,
+                        firstLumpChipRef,
+                        headingRef,
+                      );
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </>
             )}
           </section>
         )}

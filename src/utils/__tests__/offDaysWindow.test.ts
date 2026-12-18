@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { offDaysWindowDays, offDaysWindowLabel } from "../offDaysWindow";
+import { offDaysWindowDays, sinceWindowLine } from "../offDaysWindow";
 import { formatDateForDisplay } from "../datetime";
 
 const shot = (id: string, date: string) => ({ id, date });
@@ -58,19 +58,28 @@ describe("offDaysWindowDays", () => {
   });
 });
 
-describe("offDaysWindowLabel", () => {
-  it("names the previous shot by its date, relative to THIS one", () => {
+describe("sinceWindowLine", () => {
+  it("names both shots by date, relative to THIS one", () => {
     // Relative to the shot being logged, never to now: a backdated entry must
     // still read true, which "ago" or "today" would not.
-    expect(offDaysWindowLabel("2026-08-12")).toBe(
-      `From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`,
+    const l = sinceWindowLine("2026-08-12", "2026-08-19");
+    expect(l).toBe(
+      `From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one, on ${formatDateForDisplay("2026-08-19")}`,
     );
-    expect(offDaysWindowLabel("2026-08-12")).not.toMatch(/ago|today|last shot|·/);
+    expect(l).not.toMatch(/ago|today|last shot|·/);
   });
 
-  it("still names the window when there is no previous shot", () => {
-    // A first entry: "since your previous shot" is still true, because the
-    // person may have been injecting for years before using the app.
-    expect(offDaysWindowLabel(null)).toBe("Since your previous shot");
+  it("leaves this shot's date out while it is not a real date yet", () => {
+    expect(sinceWindowLine("2026-08-12", "")).toBe(
+      `From your previous shot, on ${formatDateForDisplay("2026-08-12")}, until this one`,
+    );
+  });
+
+  it("says so when there is no earlier shot", () => {
+    // A first entry still asks: the person may have been injecting for years
+    // before using the app, so the days before this shot are real.
+    expect(sinceWindowLine(null, "2026-08-19")).toBe(
+      "No earlier shot logged, so this covers the days before this one.",
+    );
   });
 });

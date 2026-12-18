@@ -168,6 +168,38 @@ describe("App — editing from a chart", () => {
   });
 });
 
+describe("App — how a shot was sore is answered from the next shot", () => {
+  it("opens the NEXT shot's sheet from Add, and saves the answer on this shot", async () => {
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    goTo("History");
+    const s = screen.getByRole("slider", { name: /timing/i });
+    fireEvent.keyDown(s, { key: "End" });
+    fireEvent.keyDown(s, { key: "ArrowLeft" }); // shot b
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /Add how long was it sore/i,
+      }),
+    );
+    const sheet = screen.getByRole("dialog", { name: "Edit shot" });
+    // Shot c's sheet, asking about shot b.
+    expect(within(sheet).getByLabelText("Date")).toHaveValue(ago(5));
+    const first = within(sheet).getByRole("radio", { name: "Not sore" });
+    expect(first).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Several days" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Update shot" }));
+    await sheetGone();
+
+    const stored = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.shots) as string,
+    ) as ShotEntry[];
+    expect(stored.find((x) => x.id === "b")?.afterSoreness).toBe("several-days");
+    expect(stored.find((x) => x.id === "c")?.afterSoreness).toBeUndefined();
+  });
+});
+
 describe("App — scrubbing the timing chart is not a back swipe", () => {
   // useSwipeBack listens on window for a quick left-to-right touch, which is
   // exactly what scrubbing the chart rightwards looks like. Without excluding

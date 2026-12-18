@@ -9,7 +9,8 @@ import React, { useEffect, useRef, useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import { Modal, SHEET_EXIT_MS } from "./Modal";
 import { formatDateForDisplay, formatTimeForDisplay } from "../utils/datetime";
-import { daysFromPlanned } from "../utils/schedule";
+import { daysFromPlanned, previousShotBefore } from "../utils/schedule";
+import { compareShotsChrono } from "../utils/sortShots";
 import { painLabel } from "../utils/painLabel";
 import { offDaysLabel } from "../utils/offDaysLabel";
 import { offDaysWindowDays } from "../utils/offDaysWindow";
@@ -50,6 +51,8 @@ interface Row {
   value: string | null;
   /** Where Add goes. Absent: the row is shown only when it has a value. */
   field?: ShotField;
+  /** Which shot's sheet Add opens, when it is not this one. */
+  target?: ShotEntry;
 }
 
 interface ShotDetailsSheetProps {
@@ -60,7 +63,9 @@ interface ShotDetailsSheetProps {
    *  is off gets no row, even with an answer stored: off hides everywhere. */
   profile?: Partial<Profile>;
   onClose: () => void;
-  onEdit: (field?: ShotField) => void;
+  /** `target` is the shot whose log sheet asks the question, when that is
+   *  not this one: how a shot was sore is asked from the NEXT shot's sheet. */
+  onEdit: (field?: ShotField, target?: ShotEntry) => void;
   /** The control that opened this sheet. Named rather than inferred from
    *  what had focus: Safari does not focus a button on tap, so "whatever was
    *  focused" is <body> on the platform this is built for. */
@@ -105,6 +110,19 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
     storedSoreness(shot),
     storedLump(shot),
   );
+  // How this shot was sore is asked on the NEXT shot's sheet, the one whose
+  // "previous shot" this is, and stored here. So that is where Add goes. The
+  // latest shot has no such sheet yet: it is asked when the next one is
+  // logged, so it offers no Add. A same-day next shot asks nothing (a split
+  // dose), so it does not count.
+  const asker = shots
+    .filter(
+      (s) =>
+        s.id !== shot.id &&
+        s.date !== shot.date &&
+        previousShotBefore(s.date, shots, s.id)?.id === shot.id,
+    )
+    .sort(compareShotsChrono)[0];
   // A same-day previous shot leaves no days to ask about, and the log sheet
   // does not ask — so an Add would land on a question that is not there.
   const offDaysAsked = offDaysWindowDays(shots, shot.date, shot.id) !== 0;
@@ -139,7 +157,8 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
     {
       label: "How long was it sore?",
       value: shot.afterSoreness ? sorenessShortLabel(shot.afterSoreness) : null,
-      field: settled.durations.length > 0 ? "soreness" : undefined,
+      field: asker && settled.durations.length > 0 ? "soreness" : undefined,
+      target: asker,
     },
     {
       label: "Any lump that hasn’t absorbed?",
@@ -149,7 +168,8 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
             ? "Yes"
             : "No"
           : null,
-      field: settled.lump ? "lump" : undefined,
+      field: asker && settled.lump ? "lump" : undefined,
+      target: asker,
     },
     // The opt-in fields sit beside off days on the log sheet and ask about the
     // same days, so they share its rule for when there is anything to ask.
@@ -212,7 +232,7 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
                         aria-label={`Add ${r.label
                           .replace(/\?$/, "")
                           .toLowerCase()}`}
-                        onClick={() => onEdit(r.field)}
+                        onClick={() => onEdit(r.field, r.target)}
                       >
                         Add
                       </button>

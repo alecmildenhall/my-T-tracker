@@ -3636,7 +3636,7 @@ select {
   display: flex;
   flex-direction: column;
 }
-.optional-fields__span {
+.since-prev__span {
   margin: -0.35rem 0 0;
 }
 
