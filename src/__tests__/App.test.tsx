@@ -963,7 +963,7 @@ describe("App — editing from History", () => {
     // Filter History down to one site, then go back to Home.
     goToHistoryList();
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    fireEvent.change(screen.getByLabelText("Site"), {
+    fireEvent.change(screen.getByLabelText("Injection site"), {
       target: { value: "thigh" },
     });
     goTo("Home");
@@ -2716,7 +2716,7 @@ describe("the post-log wash", () => {
 
     // Filter to thigh, then edit one of them onto a different site.
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    fireEvent.change(screen.getByLabelText("Site"), {
+    fireEvent.change(screen.getByLabelText("Injection site"), {
       target: { value: "thigh" },
     });
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
@@ -2738,7 +2738,7 @@ describe("the post-log wash", () => {
     expect(washed()).toEqual([]);
 
     // Clearing the filter brings it back. It must arrive plain.
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "" } });
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(washed()).toEqual([]);
   });

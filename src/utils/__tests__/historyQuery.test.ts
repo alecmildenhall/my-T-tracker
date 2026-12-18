@@ -8,7 +8,7 @@ import {
   withSorenessBand,
 } from "../historyQuery";
 import { SORENESS_DURATIONS } from "../../types/shot";
-import { sorenessLabel } from "../soreness";
+import { sorenessShortLabel } from "../soreness";
 
 describe("SORENESS_BANDS", () => {
   it("derives its options from the enum the log sheet uses", () => {
@@ -17,12 +17,16 @@ describe("SORENESS_BANDS", () => {
     expect(SORENESS_BANDS.map((b) => b.id)).toEqual([...SORENESS_DURATIONS]);
   });
 
-  it("labels them with the standalone wording", () => {
-    // In a filter there is no question above the control to supply the frame,
-    // so "Several days" alone would be several days of what.
+  it("labels them with the log sheet's short wording", () => {
+    // The filter is now labelled with the log sheet's own question, "How long
+    // was it sore?", so the question supplies the frame and the answers read
+    // exactly as they do where they were given.
     expect(SORENESS_BANDS.map((b) => b.label)).toEqual(
-      SORENESS_DURATIONS.map(sorenessLabel),
+      SORENESS_DURATIONS.map(sorenessShortLabel),
     );
+    expect(SORENESS_BANDS.map((b) => b.label)).toEqual([
+      "Not sore", "A day or two", "Several days", "A week or more",
+    ]);
   });
 });
 

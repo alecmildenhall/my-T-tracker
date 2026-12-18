@@ -17,7 +17,7 @@ describe("ShotListItem — the detail line's separators", () => {
     // separate from: a shot logged with an off-days answer and no dose read
     // "• Off days: …", bullet first. Found by using the app, not reading it.
     row({ offDays: "right-after" });
-    expect(meta()!.textContent).toBe("Off days: right after the previous shot.");
+    expect(meta()!.textContent).toBe("Mood or energy felt off right after the previous shot.");
     expect(meta()!.textContent!.trimStart().startsWith(".")).toBe(false);
   });
 
@@ -31,7 +31,7 @@ describe("ShotListItem — the detail line's separators", () => {
   it("separates details from each other, once", () => {
     row({ doseMg: 50, injectionSite: "thigh", offDays: "none" });
     expect(meta()!.textContent).toBe(
-      "In your thigh. 50 mg. Off days: not really.",
+      "In your thigh. 50 mg. Mood and energy felt fine.",
     );
   });
 
@@ -52,6 +52,23 @@ describe("ShotListItem — the detail line's separators", () => {
     // would render "Off days: " with nothing after it, as pain once did.
     row({ offDays: "a bit rough" } as unknown as Partial<ShotEntry>);
     expect(meta()).toBeNull();
+  });
+
+  it("words every off-days answer as a sentence about mood and energy", () => {
+    // Matches the log sheet's question, "Any days your mood or energy felt
+    // off?", instead of the bare "Off days:" prefix.
+    const cases: [ShotEntry["offDays"], string][] = [
+      ["none", "Mood and energy felt fine."],
+      ["right-after", "Mood or energy felt off right after the previous shot."],
+      ["here-and-there", "Mood or energy felt off here and there."],
+      ["right-before", "Mood or energy felt off right before this shot."],
+      ["most-of-the-time", "Mood or energy felt off most days."],
+    ];
+    for (const [offDays, text] of cases) {
+      const { unmount } = row({ offDays });
+      expect(meta()!.textContent).toBe(text);
+      unmount();
+    }
   });
 });
 
