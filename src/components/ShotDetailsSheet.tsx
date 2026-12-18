@@ -23,7 +23,6 @@ import { timingPhrase } from "../utils/trends";
 import type { Profile } from "../types/profile";
 import {
   answerLabel,
-  fieldName,
   fieldsOn,
   type OptionalFieldId,
 } from "../utils/optionalFields";
@@ -57,7 +56,7 @@ interface ShotDetailsSheetProps {
   shot: ShotEntry;
   shots: ShotEntry[];
   today: string;
-  /** Which opt-in fields are on, and what the user calls them. A field that
+  /** Which opt-in fields are on. A field that
    *  is off gets no row, even with an answer stored: off hides everywhere. */
   profile?: Partial<Profile>;
   onClose: () => void;
@@ -156,7 +155,7 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
     // same days, so they share its rule for when there is anything to ask.
     ...fieldsOn(profile).map(
       (def): Row => ({
-        label: fieldName(def, profile),
+        label: def.name,
         value: answerLabel(def, shot[def.shotKey]) ?? null,
         field: offDaysAsked ? def.id : undefined,
       }),

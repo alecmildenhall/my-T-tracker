@@ -33,7 +33,7 @@ import {
   withoutHiddenFacets,
 } from "../utils/historyQuery";
 import type { Profile } from "../types/profile";
-import { fieldName, fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
+import { fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
 import { toShotDate, shotDateRange } from "../utils/civilDate";
 import { suggestionsFor, normalizeValue } from "../utils/suggestions";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
@@ -58,8 +58,7 @@ interface HistoryViewProps {
   justChangedId?: string | null;
   /** Fired when that wash finishes, so the parent can retire the state. */
   onWashEnd?: () => void;
-  /** For the opt-in fields: which are on (their filters and row text show),
-   *  and what the user calls them. */
+  /** For the opt-in fields: which are on (their filters and row text show). */
   profile?: Partial<Profile>;
 }
 
@@ -506,7 +505,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             <div className="form-row">
               {optionalOn.map((def) => (
                 <label key={def.id}>
-                  {fieldName(def, profile)}
+                  {def.name}
                   <select
                     value={(visibleQuery.filter[def.shotKey] as string | undefined) ?? ""}
                     onChange={(e) => setOptionalBand(def, e.target.value)}

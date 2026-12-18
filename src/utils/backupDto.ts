@@ -16,7 +16,6 @@ import {
   isSorenessDuration,
   type ShotEntry,
 } from "../types/shot";
-import { normalizeFieldName } from "./optionalFields";
 import type { Profile } from "../types/profile";
 import { isValidIntervalDays } from "../types/profile";
 import { isShotDateInRange } from "./civilDate";
@@ -133,10 +132,6 @@ export function pickProfileFields(p: Partial<Profile>): Profile {
   if (typeof p.firstRunDone === "boolean") out.firstRunDone = p.firstRunDone;
   if (typeof p.bleedingOn === "boolean") out.bleedingOn = p.bleedingOn;
   if (typeof p.crampingOn === "boolean") out.crampingOn = p.crampingOn;
-  const bleedingName = normalizeFieldName(p.bleedingName);
-  if (bleedingName !== undefined) out.bleedingName = bleedingName;
-  const crampingName = normalizeFieldName(p.crampingName);
-  if (crampingName !== undefined) out.crampingName = crampingName;
   if (
     typeof p.scheduleAnchor === "string" &&
     isShotDateInRange(p.scheduleAnchor.trim())

@@ -3720,15 +3720,6 @@ select {
     transition: none;
   }
 }
-.opt-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  margin-top: 0.15rem;
-}
-.opt-detail__hint {
-  margin: 0.2rem 0 0;
-}
 .opt-note {
   margin: 0;
   font-size: 0.8rem;

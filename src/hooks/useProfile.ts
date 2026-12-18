@@ -7,7 +7,6 @@ import { isShotDateInRange } from "../utils/civilDate";
 import { STORAGE_KEYS } from "../storageKeys";
 import { isBlank } from "../utils/strings";
 import { WEEKDAYS, isWeekday } from "../utils/weekday";
-import { normalizeFieldName } from "../utils/optionalFields";
 
 export interface UseProfile {
   profile: Profile;
@@ -96,11 +95,6 @@ function normalizeKnownFields(o: Record<string, unknown>): void {
   if (typeof o.firstRunDone !== "boolean") delete o.firstRunDone;
   if (typeof o.bleedingOn !== "boolean") delete o.bleedingOn;
   if (typeof o.crampingOn !== "boolean") delete o.crampingOn;
-  for (const key of ["bleedingName", "crampingName"] as const) {
-    const name = normalizeFieldName(o[key]);
-    if (name === undefined) delete o[key];
-    else o[key] = name;
-  }
 }
 
 /**

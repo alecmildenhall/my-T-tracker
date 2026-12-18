@@ -1,16 +1,14 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
-  OPTIONAL_FIELDS,
   answerLabel,
   countAnswered,
   eraseAnswers,
-  fieldName,
   fieldsOn,
-  normalizeFieldName,
   optionalField,
 } from "../optionalFields";
 import { toCsv, buildBackup } from "../exportData";
 import { pickProfileFields, pickShotFields } from "../backupDto";
+import type { Profile } from "../../types/profile";
 import { backupSchema } from "../shotSchema";
 import { filterShots } from "../shotQuery";
 import {
@@ -48,16 +46,6 @@ describe("the two fields are one shape", () => {
     ]);
   });
 
-  it("never offer a preset name that is also an answer", () => {
-    // "Spotting" would read "Spotting: spotting" on a History row.
-    for (const def of OPTIONAL_FIELDS) {
-      const answers = def.answers.map((a) => a.label.toLowerCase());
-      for (const p of def.presets) {
-        expect(answers).not.toContain(p.toLowerCase());
-      }
-    }
-  });
-
   it("never call bleeding breakthrough, and never call cramping menstrual", () => {
     expect(JSON.stringify(bleeding).toLowerCase()).not.toContain("breakthrough");
     expect(cramping.hint.toLowerCase()).not.toContain("menstrual");
@@ -71,17 +59,9 @@ describe("the two fields are one shape", () => {
 });
 
 describe("names", () => {
-  it("default to the field's own name until one is chosen", () => {
-    expect(fieldName(bleeding, {})).toBe("Bleeding");
-    expect(fieldName(bleeding, { bleedingName: "period" })).toBe("Period");
-    expect(fieldName(cramping, { crampingName: "  " })).toBe("Cramping");
-  });
-
-  it("are trimmed, bounded, and blank means the default", () => {
-    expect(normalizeFieldName("  cycle  ")).toBe("cycle");
-    expect(normalizeFieldName("   ")).toBeUndefined();
-    expect(normalizeFieldName(42)).toBeUndefined();
-    expect(normalizeFieldName("x".repeat(40))).toHaveLength(24);
+  it("are fixed: Bleeding and Cramping", () => {
+    expect(bleeding.name).toBe("Bleeding");
+    expect(cramping.name).toBe("Cramping");
   });
 });
 
@@ -136,35 +116,14 @@ describe("CSV", () => {
     expect(header(csv).endsWith(",cramping,notes")).toBe(true);
   });
 
-  it("heads each column with the name the user chose", () => {
-    // Settings says the chosen name is used in the CSV, and someone who renamed
-    // Bleeding to avoid the word must not find it in a file they hand over.
+  it("heads the columns bleeding and cramping, ignoring a name an older build stored", () => {
     const csv = toCsv(shots, {
       bleedingOn: true,
       bleedingName: "Period",
       crampingOn: true,
-      crampingName: "aches & pains",
-    });
-    expect(header(csv).endsWith(",Period,aches & pains,notes")).toBe(true);
-    expect(header(csv)).not.toMatch(/bleeding|cramping/i);
-  });
-
-  it("escapes a chosen name like any cell", () => {
-    const csv = toCsv(shots, { bleedingOn: true, bleedingName: '=1+1, "x"' });
-    expect(header(csv).endsWith(`,"'=1+1, ""x""",notes`)).toBe(true);
-  });
-
-  it("keeps a chosen name from duplicating another column", () => {
-    // A header two columns share is ambiguous to anything reading the file.
-    const csv = toCsv(shots, {
-      bleedingOn: true,
-      bleedingName: "Notes",
-      crampingOn: true,
-      crampingName: "Notes",
-    });
-    const cols = header(csv).split(",");
-    expect(new Set(cols.map((c) => c.toLowerCase())).size).toBe(cols.length);
+    } as Profile);
     expect(header(csv).endsWith(",bleeding,cramping,notes")).toBe(true);
+    expect(header(csv)).not.toContain("Period");
   });
 
   it("blanks a value this build cannot read rather than writing it raw", () => {
@@ -186,21 +145,21 @@ describe("JSON backup", () => {
     expect(pickShotFields(junk)).not.toHaveProperty("cramping");
   });
 
-  it("round-trips the switches and names, so a restore does not revert them", () => {
+  it("round-trips the switches, so a restore does not revert them", () => {
     // CLAUDE.md: a Profile field missing from pickProfileFields silently
     // reverts on the user's own backup.
-    const profile = {
-      bleedingOn: true,
-      crampingOn: false,
-      bleedingName: "period",
-      crampingName: "aches",
-    };
+    const profile = { bleedingOn: true, crampingOn: false };
     expect(pickProfileFields(profile)).toEqual(profile);
     const parsed = backupSchema.safeParse(
       JSON.parse(JSON.stringify(buildBackup(shots, profile))),
     );
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.profile).toEqual(profile);
+  });
+
+  it("drops a name an older build stored, rather than carrying it forward", () => {
+    const legacy = { bleedingOn: true, bleedingName: "period" } as Profile;
+    expect(pickProfileFields(legacy)).toEqual({ bleedingOn: true });
   });
 
   it("refuses an answer outside the vocabulary on import", () => {

@@ -7,7 +7,6 @@ import { APP_NAME, FORMAT_VERSION } from "../appMeta";
 import { isRealDate, isShotDateInRange } from "./civilDate";
 import { WEEKDAYS } from "./weekday";
 import {
-  MAX_FIELD_NAME_LENGTH,
   MIN_INTERVAL_DAYS,
   MAX_INTERVAL_DAYS,
 } from "../types/profile";
@@ -105,10 +104,6 @@ export const profileSchema = z.strictObject({
   firstRunDone: z.boolean().optional(),
   bleedingOn: z.boolean().optional(),
   crampingOn: z.boolean().optional(),
-  // Bounded like the Settings field, so the app never exports a name its own
-  // importer refuses.
-  bleedingName: z.string().min(1).max(MAX_FIELD_NAME_LENGTH).optional(),
-  crampingName: z.string().min(1).max(MAX_FIELD_NAME_LENGTH).optional(),
   // Bounds imported rather than restated, so this and the DTO allowlist cannot
   // drift into the app exporting a file its own importer refuses.
   intervalDays: z

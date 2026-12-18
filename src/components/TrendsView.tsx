@@ -54,9 +54,7 @@ interface TrendsViewProps {
       | "intervalDays"
       | "scheduleMode"
       | "bleedingOn"
-      | "bleedingName"
       | "crampingOn"
-      | "crampingName"
     >
   >;
   /** Lifted to App, like History's filters: a trip to Home and back keeps it. */

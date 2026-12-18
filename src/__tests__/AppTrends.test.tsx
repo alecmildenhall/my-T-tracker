@@ -247,14 +247,14 @@ describe("App — the opt-in fields on See this shot", () => {
     },
   ];
 
-  it("shows each field that is on, by its chosen name, with a blank as not answered", () => {
+  it("shows each field that is on, with a blank as not answered", () => {
     seedShots(withAnswers);
-    seedProfile({ bleedingOn: true, bleedingName: "Period", crampingOn: true });
+    seedProfile({ bleedingOn: true, crampingOn: true });
     renderApp();
     const d = openLatest();
     const row = (term: string) =>
       within(d).getByText(term, { selector: "dt" }).parentElement!;
-    expect(within(row("Period")).getByText("Light")).toBeInTheDocument();
+    expect(within(row("Bleeding")).getByText("Light")).toBeInTheDocument();
     expect(within(row("Cramping")).getByText("Not answered")).toBeInTheDocument();
   });
 
@@ -270,13 +270,13 @@ describe("App — the opt-in fields on See this shot", () => {
 
   it("lands on the field's first answer when it is added", () => {
     seedShots(withAnswers);
-    seedProfile({ crampingOn: true, crampingName: "Aches" });
+    seedProfile({ crampingOn: true });
     renderApp();
     const d = openLatest();
-    fireEvent.click(within(d).getByRole("button", { name: "Add aches" }));
+    fireEvent.click(within(d).getByRole("button", { name: "Add cramping" }));
     const sheet = screen.getByRole("dialog", { name: "Edit shot" });
-    const aches = within(sheet).getByRole("group", { name: /^Aches/ });
-    expect(within(aches).getByRole("radio", { name: "None" })).toHaveFocus();
+    const cramping = within(sheet).getByRole("group", { name: /^Cramping/ });
+    expect(within(cramping).getByRole("radio", { name: "None" })).toHaveFocus();
   });
 
   it("offers no Add after a same-day previous shot, where the sheet does not ask", () => {

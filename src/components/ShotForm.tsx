@@ -42,7 +42,6 @@ import { daysBetweenCivil } from "../utils/milestones";
 import type { PreviousShotAnswers } from "../hooks/useShots";
 import type { Profile } from "../types/profile";
 import {
-  fieldName,
   fieldsOn,
   type OptionalFieldDef,
   type OptionalFieldId,
@@ -296,8 +295,6 @@ interface ShotFormProps {
     | "scheduleMode"
     | "bleedingOn"
     | "crampingOn"
-    | "bleedingName"
-    | "crampingName"
   >;
   /** Called once, after a successful save, when a schedule grid needed an
    *  anchor and none existed. The parent persists it. */
@@ -2323,7 +2320,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
           (() => {
             const grouped = optionalShown.length > 1;
             const question = (def: OptionalFieldDef) => {
-              const name = fieldName(def, profile);
+              const name = def.name;
               const value = optionalAnswers[def.id];
               return (
                 <div className="field-cell optional-field" key={def.id}>
@@ -2367,7 +2364,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                     <button
                       type="button"
                       className="link-button field-clear"
-                      // Named for what it clears, in the user's own word, for
+                      // Named for what it clears, for
                       // the reason pain's Clear gives.
                       aria-label={`Clear ${name.toLowerCase()}`}
                       onClick={() => {

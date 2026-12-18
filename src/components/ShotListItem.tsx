@@ -9,7 +9,7 @@ import { offDaysLabel } from "../utils/offDaysLabel";
 import { settledSummary } from "../utils/soreness";
 import { isOffDaysPattern, isPainLevel, isSorenessDuration } from "../types/shot";
 import type { Profile } from "../types/profile";
-import { answerLabel, fieldName, fieldsOn } from "../utils/optionalFields";
+import { answerLabel, fieldsOn } from "../utils/optionalFields";
 
 /** Name of the wash keyframes, shared with styles.css. */
 
@@ -23,7 +23,7 @@ interface ShotListItemProps {
    *  armed it. Driven by the animation's own end rather than a timer, so the
    *  2.2s lives only in CSS. */
   onWashEnd?: () => void;
-  /** Which opt-in fields are switched on, and what the user calls them. A field
+  /** Which opt-in fields are switched on. A field
    *  that is off is not shown on the row even when the shot carries an answer:
    *  off hides, it never deletes, and hiding has to reach every surface. */
   profile?: Partial<Profile>;
@@ -116,11 +116,11 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
         : `Mood or energy felt off ${offDaysLabel(shot.offDays).toLowerCase()}`,
     );
   }
-  // In the user's own words ("Period: light"), through the field's guard so an
+  // "Bleeding: light", through the field's guard so an
   // unreadable stored value shows nothing rather than "Bleeding: ".
   for (const def of fieldsOn(profile)) {
     const label = answerLabel(def, shot[def.shotKey]);
-    if (label) details.push(`${fieldName(def, profile)}: ${label.toLowerCase()}`);
+    if (label) details.push(`${def.name}: ${label.toLowerCase()}`);
   }
 
   const settled = settledSummary(

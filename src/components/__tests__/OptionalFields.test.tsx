@@ -65,15 +65,16 @@ describe("log sheet", () => {
     expect(group(/^Cramping From your previous shot/)).toBeInTheDocument();
   });
 
-  it("uses the name the user chose", () => {
+  it("always calls it Bleeding, even if an older build stored a custom name", () => {
+    // Renaming was removed: the fields have fixed names.
     render(
       <ShotForm
         onAddShot={vi.fn()}
-        profile={{ bleedingOn: true, bleedingName: "period" }}
+        profile={{ bleedingOn: true, bleedingName: "period" } as Partial<Profile>}
       />,
     );
-    expect(group(/^Period/)).toBeInTheDocument();
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(group(/^Bleeding/)).toBeInTheDocument();
+    expect(queryGroup(/^Period/)).toBeNull();
   });
 
   it("saves the answers, and leaves unanswered ones undefined, not none", () => {
@@ -223,17 +224,12 @@ describe("History", () => {
     cramping: "none",
   };
 
-  it("rows show answers only for fields that are on, in the user's word", () => {
+  it("rows show answers only for fields that are on", () => {
     const { rerender } = render(<ShotListItem shot={shot} profile={{}} />);
     expect(screen.queryByText(/light|cramping/i)).toBeNull();
-    rerender(
-      <ShotListItem
-        shot={shot}
-        profile={{ ...BOTH, bleedingName: "period" }}
-      />,
-    );
+    rerender(<ShotListItem shot={shot} profile={BOTH} />);
     expect(
-      screen.getByText("Period: light. Cramping: none."),
+      screen.getByText("Bleeding: light. Cramping: none."),
     ).toBeInTheDocument();
   });
 
@@ -304,29 +300,15 @@ describe("Settings", () => {
     expect(screen.queryByText("What should it be called?")).toBeNull();
   });
 
-  it("turning one on stores it and offers names", () => {
+  it("turning one on stores it, and offers nothing to rename", () => {
     renderPanel();
     fireEvent.click(toggle("Bleeding"));
     expect(storedProfile().bleedingOn).toBe(true);
-    const names = group(/What should it be called/);
-    expect(
-      within(names).getByRole("radio", { name: "Bleeding" }),
-    ).toBeChecked();
-    fireEvent.click(within(names).getByRole("radio", { name: "Period" }));
-    expect(storedProfile().bleedingName).toBe("Period");
-    // The switch follows the name, so the row always says what it controls.
-    expect(toggle("Period")).toBeInTheDocument();
-  });
-
-  it("Something else stays picked while its box is empty, and stores what is typed", () => {
-    renderPanel();
-    fireEvent.click(toggle("Cramping"));
-    fireEvent.click(screen.getByRole("radio", { name: "Something else" }));
-    const box = screen.getByLabelText("Your word for it");
-    expect(screen.getByRole("radio", { name: "Something else" })).toBeChecked();
-    fireEvent.change(box, { target: { value: "  aches " } });
-    expect(storedProfile().crampingName).toBe("aches");
-    expect(toggle("Aches")).toBeInTheDocument();
+    expect(toggle("Bleeding")).toHaveAttribute("aria-checked", "true");
+    // The names are fixed: no name choice and no text box.
+    expect(screen.queryByText(/What should it be called/)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("turning off keeps every answer and says so", () => {
