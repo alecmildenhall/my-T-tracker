@@ -36,15 +36,17 @@ describe("log sheet", () => {
     expect(screen.queryByText(/bleeding|cramping/i)).toBeNull();
   });
 
-  it("asks one field as its own question, window in the legend", () => {
+  it("asks one field inside the since-previous section, dates in its name", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={{ crampingOn: true }} />);
-    expect(group(/^Cramping Since your previous shot$/)).toBeInTheDocument();
+    expect(
+      group(
+        /^Cramping No earlier shot logged, so this covers the days before this one\.$/,
+      ),
+    ).toBeInTheDocument();
     expect(queryGroup(/^Bleeding/)).toBeNull();
-    // Not grouped: one question needs no heading of its own.
-    expect(document.querySelector(".optional-fields")).toBeNull();
   });
 
-  it("groups both under one heading, each legend still naming the window", () => {
+  it("puts both in the one section, each legend still naming the window", () => {
     render(
       <ShotForm
         onAddShot={vi.fn()}
@@ -55,14 +57,18 @@ describe("log sheet", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-12" },
     });
-    const section = document.querySelector(".optional-fields")!;
+    const section = screen.getByRole("region", {
+      name: "Since your previous shot",
+    });
     expect(
-      within(section as HTMLElement).getByRole("heading", {
-        name: "Since your previous shot",
-      }),
+      screen.getAllByRole("heading", { name: "Since your previous shot" }),
+    ).toHaveLength(1);
+    expect(
+      within(section).getByRole("group", { name: /^Bleeding From your previous shot/ }),
     ).toBeInTheDocument();
-    expect(group(/^Bleeding From your previous shot/)).toBeInTheDocument();
-    expect(group(/^Cramping From your previous shot/)).toBeInTheDocument();
+    expect(
+      within(section).getByRole("group", { name: /^Cramping From your previous shot/ }),
+    ).toBeInTheDocument();
   });
 
   it("always calls it Bleeding, even if an older build stored a custom name", () => {

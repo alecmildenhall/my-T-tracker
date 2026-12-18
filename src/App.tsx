@@ -603,9 +603,14 @@ const App: React.FC = () => {
     return "saved";
   };
 
-  const handleUpdateShot = (shot: ShotEntry): SaveOutcome => {
+  const handleUpdateShot = (
+    shot: ShotEntry,
+    previous?: PreviousShotAnswers,
+  ): SaveOutcome => {
     if (closingRef.current) return "ignored"; // see handleAddShot
-    if (!updateShot(shot.id, shot)) return "refused"; // sheet holds; see handleAddShot
+    // One call, two entries, like logging: editing asks how the shot BEFORE
+    // this one settled, and those answers are stored on that shot.
+    if (!updateShot(shot.id, shot, previous)) return "refused"; // sheet holds; see handleAddShot
     // No `liveDraft.current = null` here, for the reason clearDraft no longer
     // does it either: the form republishes its live values on every render and
     // `setConfirming(true)` causes one immediately, so the assignment held for a

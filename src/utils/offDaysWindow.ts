@@ -71,23 +71,30 @@ export function offDaysWindowDays(
 }
 
 /**
- * What window the off-days question is asking about, as a sentence. ALWAYS a
- * string: the anchor must never go missing.
+ * The one date line under "Since your previous shot" on the log sheet. Every
+ * question in that section is about the same days, so the dates are said once.
  *
- * With a previous shot it names that shot by its date: "From your previous
- * shot, on Dec 10, until this one". The date says which shot, and "until this
- * one" makes the window relative to the shot being logged, never to now, so a
- * backdated entry still reads true.
+ * With a previous shot it names both shots by date: "From your previous shot,
+ * on Dec 11, until this one, on Dec 18". Relative to the shot being logged,
+ * never to now, so a backdated entry still reads true. While this shot's date
+ * is half-typed it stops at "until this one" rather than naming a wrong date.
  *
- * With none (a first entry) it says "Since your previous shot". That is still
- * true, because someone logging their first shot here may have been injecting
- * for years, and dropping the line left the shot with least context saying
- * nothing about what window was meant.
+ * With none (a first entry) it says there is no earlier shot. The questions are
+ * still asked, because someone logging their first shot here may have been
+ * injecting for years.
  *
  * "Previous", never "last": on an entry from months ago "your last shot" names
  * the most recent one, not the one measured.
  */
-export function offDaysWindowLabel(previousDate: string | null): string {
-  if (previousDate === null) return "Since your previous shot";
-  return `From your previous shot, on ${formatDateForDisplay(previousDate)}, until this one`;
+export function sinceWindowLine(
+  previousDate: string | null,
+  thisDate: string,
+): string {
+  if (previousDate === null) {
+    return "No earlier shot logged, so this covers the days before this one.";
+  }
+  const from = `From your previous shot, on ${formatDateForDisplay(previousDate)}, until this one`;
+  return isShotDateInRange(thisDate)
+    ? `${from}, on ${formatDateForDisplay(thisDate)}`
+    : from;
 }

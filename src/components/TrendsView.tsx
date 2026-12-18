@@ -168,12 +168,12 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
           returnFocusRef={seeRef}
           fallbackFocusRef={rootRef}
           onClose={() => setOpenId(null)}
-          onEdit={(field) => {
+          onEdit={(field, target) => {
             // The editor REPLACES this sheet rather than stacking on it, so
             // closing the editor lands back on the chart — which is where the
             // person was looking, and what Alec asked for.
             setOpenId(null);
-            onEditShot(openShot, field, seeRef.current);
+            onEditShot(target ?? openShot, field, seeRef.current);
           }}
         />
       )}

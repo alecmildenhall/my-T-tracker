@@ -340,6 +340,45 @@ describe("nextShotAfter", () => {
   });
 });
 
+describe("previousShotBefore — editing one of two same-date shots", () => {
+  // Decided by Alec 2026-12-18: the shot a shot asks about is the one logged
+  // right before it (n-1). Two shots on one date (a split dose) used to find
+  // EACH OTHER as the previous shot when edited, so the first half could never
+  // again ask about the shot before the pair.
+  const x = { id: "x", date: "2026-09-01" };
+  const a = { id: "a", date: "2026-09-08" };
+  const b = { id: "b", date: "2026-09-08" };
+
+  it("the first-logged half reaches back to the shot before the pair", () => {
+    expect(previousShotBefore("2026-09-08", [x, a, b], "a")?.id).toBe("x");
+  });
+
+  it("the second-logged half still finds the first half", () => {
+    expect(previousShotBefore("2026-09-08", [x, a, b], "b")?.id).toBe("a");
+  });
+
+  it("a new shot on that date still finds the last-logged half", () => {
+    expect(previousShotBefore("2026-09-08", [x, a, b])?.id).toBe("b");
+  });
+
+  it("goes by time when the halves carry times, not by logging order", () => {
+    const pm = { id: "pm", date: "2026-09-08", time: "20:00" };
+    const am = { id: "am", date: "2026-09-08", time: "08:00" };
+    // Logged evening first, but the morning one came first in the day.
+    expect(previousShotBefore("2026-09-08", [x, pm, am], "am")?.id).toBe("x");
+    expect(previousShotBefore("2026-09-08", [x, pm, am], "pm")?.id).toBe("am");
+  });
+
+  it("a half re-dated onto another shot's date sorts after it", () => {
+    // The edited shot's place among same-date shots comes from where it is
+    // stored, so a shot moved onto a day that already has one is the later of
+    // the two only if it was logged later.
+    const c = { id: "c", date: "2026-09-15" };
+    expect(previousShotBefore("2026-09-08", [x, a, c], "c")?.id).toBe("a");
+    expect(previousShotBefore("2026-09-08", [x, c, a], "c")?.id).toBe("x");
+  });
+});
+
 describe("previousShotBefore — same-date ties", () => {
   it("answers with the LAST-logged shot when two share a date", () => {
     // A split dose is a real protocol — left then right, one civil date — and

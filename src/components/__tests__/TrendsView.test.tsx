@@ -310,6 +310,38 @@ describe("TrendsView — see this shot", () => {
     ).toBeInTheDocument();
   });
 
+  it("adds soreness from the NEXT shot, which is where it is asked", () => {
+    // Soreness is asked when the next shot is logged or edited, and stored on
+    // the shot it describes. So Add on Dec 4 opens Dec 9's editor.
+    const onEditShot = vi.fn();
+    render(<Harness shots={yearOfShots} onEditShot={onEditShot} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    fireEvent.keyDown(slider(), { key: "ArrowLeft" }); // Dec 4
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    const d = screen.getByRole("dialog", { name: `Shot on ${fmt("2026-12-04")}` });
+    fireEvent.click(
+      within(d).getByRole("button", { name: /Add how long was it sore/i }),
+    );
+    expect(onEditShot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "c" }),
+      "soreness",
+      screen.getByRole("button", { name: "See this shot" }),
+    );
+  });
+
+  it("offers no soreness Add on the latest shot: it is asked when you log the next", () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" }); // Dec 9, the latest, 8 days old
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    const d = screen.getByRole("dialog");
+    expect(
+      within(d).queryByRole("button", { name: /Add how long was it sore/i }),
+    ).toBeNull();
+    expect(
+      within(d).queryByRole("button", { name: /Add any lump/i }),
+    ).toBeNull();
+  });
+
   it("returns focus to See this shot when closed", async () => {
     render(<Harness shots={yearOfShots} />);
     const d = pick();
