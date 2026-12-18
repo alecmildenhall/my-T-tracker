@@ -6,7 +6,7 @@
 // being folded into "fine". The wording and layout were settled in an
 // interactive prototype before any of this was built; the strings live in
 // utils/trends.ts so they are pinned by unit tests.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
@@ -28,6 +28,20 @@ import {
 import { offDaysLabel, offDaysStrip } from "../utils/offDaysLabel";
 import { OFF_DAYS_PATTERNS } from "../types/shot";
 import { ShotDetailsSheet, type ShotField } from "./ShotDetailsSheet";
+import {
+  DAY,
+  at,
+  monthTicks,
+  pickNearest,
+  useScrub,
+  useWidth,
+} from "./trendsChart";
+import { RotationCard, SiteCompareCard } from "./TrendsSiteCards";
+import { DoseCard } from "./TrendsDoseCard";
+
+/** Open a shot's sheet; `from` is the "See this shot" button that asked, so
+ *  focus can go back to it. Several cards have one. */
+export type OpenShot = (id: string, from: HTMLButtonElement) => void;
 
 export type { ShotField } from "./ShotDetailsSheet";
 
@@ -68,7 +82,12 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
   today = todayLocalISO(),
 }) => {
   const [openId, setOpenId] = useState<string | null>(null);
-  const seeRef = useRef<HTMLButtonElement>(null);
+  // Whichever "See this shot" opened the sheet, so closing it returns there.
+  const seeRef = useRef<HTMLButtonElement | null>(null);
+  const openShotFrom: OpenShot = (id, from) => {
+    seeRef.current = from;
+    setOpenId(id);
+  };
   const rootRef = useRef<HTMLDivElement>(null);
   const ranges = availableRanges(shots, today);
   const inForce = effectiveRange(range, shots, today);
@@ -127,11 +146,17 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
               rolling={effectiveScheduleMode(profile) === "rolling"}
               totalShots={shots.length}
               today={today}
-              onOpen={setOpenId}
-              seeRef={seeRef}
+              onOpen={openShotFrom}
             />
           ) : (
             <OffDaysCard shots={inRange} />
+          )}
+          {inRange.length > 0 && (
+            <>
+              <RotationCard shots={inRange} today={today} onOpen={openShotFrom} />
+              <SiteCompareCard shots={inRange} />
+              <DoseCard shots={inRange} today={today} onOpen={openShotFrom} />
+            </>
           )}
         </>
       )}
@@ -165,10 +190,7 @@ const GUTTER = 54; // room for the two-line axis labels
 const PAD_R = 8;
 const PAD_T = 12;
 const PAD_B = 24;
-const FALLBACK_W = 320; // jsdom has no layout
 
-const DAY = 86_400_000;
-const at = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
 const DOT_FINE = "var(--accent)";
 const DOT_OFF = "var(--felt-off)";
@@ -181,50 +203,16 @@ function dotColour(p: TimingPoint, keyed: boolean): string {
   return off ? DOT_OFF : DOT_FINE;
 }
 
-/** Tracks an element's width, for drawing an SVG in real pixels rather than a
- *  stretched viewBox — stretched text and dots read as a bug on a phone. */
-function useWidth<T extends Element>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(FALLBACK_W);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const w = el.clientWidth;
-      if (w > 0) setWidth(w);
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, width];
-}
-
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
 const TimingCard: React.FC<{
   shots: ShotEntry[];
   rolling: boolean;
   totalShots: number;
   today: string;
-  onOpen: (id: string) => void;
-  seeRef: React.RefObject<HTMLButtonElement | null>;
-}> = ({ shots, rolling, totalShots, today, onOpen, seeRef }) => {
+  onOpen: OpenShot;
+}> = ({ shots, rolling, totalShots, today, onOpen }) => {
   const points = timingPoints(shots);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const dragging = useRef(false);
-
-  // A selection the range no longer shows is not a selection.
-  const index = points.findIndex((p) => p.shot.id === selectedId);
-  useEffect(() => {
-    if (selectedId !== null && index === -1) setSelectedId(null);
-  }, [selectedId, index]);
+  const { index, props: scrubProps } = useScrub(points.map((p) => p.shot.id));
 
   if (points.length === 0) {
     return (
@@ -256,71 +244,8 @@ const TimingCard: React.FC<{
   const readout = (p: TimingPoint) =>
     `${formatDateForDisplay(p.shot.date, today)}: ${timingReadout(p)}.`;
 
-  const pickAt = (clientX: number, el: Element) => {
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const px = ((clientX - rect.left) * W) / rect.width;
-    let best = points[0];
-    let bestD = Infinity;
-    for (const p of points) {
-      const d = Math.abs(X(p.shot.date) - px);
-      if (d < bestD) {
-        bestD = d;
-        best = p;
-      }
-    }
-    setSelectedId(best.shot.id);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const last = points.length - 1;
-    let next: number | null = null;
-    switch (e.key) {
-      case "ArrowLeft":
-      case "ArrowDown":
-        next = index < 0 ? last : Math.max(0, index - 1);
-        break;
-      case "ArrowRight":
-      case "ArrowUp":
-        next = index < 0 ? last : Math.min(last, index + 1);
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = last;
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-    setSelectedId(points[next].shot.id);
-  };
-
-  // Month ticks, skipping any that would crowd the one before.
-  const ticks: { x: number; label: string }[] = [];
-  {
-    const start = new Date(x0);
-    let y = start.getUTCFullYear();
-    let m = start.getUTCMonth();
-    let lastX = -Infinity;
-    for (;;) {
-      const t = Date.UTC(y, m, 1);
-      if (t > x1) break;
-      if (t >= x0) {
-        const x = GUTTER + 8 + ((t - x0) / span) * plotW;
-        if (x - lastX >= 34) {
-          ticks.push({ x, label: MONTHS[m] });
-          lastX = x;
-        }
-      }
-      m += 1;
-      if (m === 12) {
-        m = 0;
-        y += 1;
-      }
-    }
-  }
+  const xs = points.map((p) => X(p.shot.date));
+  const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
 
   // One far-off shot sets the scale for all of them, so the labels and
   // gridlines follow the scale rather than drawing one per day: a shot 20 days
@@ -386,8 +311,7 @@ const TimingCard: React.FC<{
           width={W}
           height={CHART_H}
           viewBox={`0 0 ${W} ${CHART_H}`}
-          role="slider"
-          tabIndex={0}
+          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
           aria-label="Shot timing. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={points.length}
@@ -395,28 +319,6 @@ const TimingCard: React.FC<{
           aria-valuetext={
             selected ? readout(selected) : "No shot selected"
           }
-          onKeyDown={onKeyDown}
-          onPointerDown={(e) => {
-            dragging.current = true;
-            // Capture keeps the scrub alive when the finger strays off the
-            // chart. Optional: jsdom has none, and a browser that refuses still
-            // scrubs while the pointer stays on the chart.
-            try {
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-            } catch {
-              /* capture refused; scrubbing still works on the chart itself */
-            }
-            pickAt(e.clientX, e.currentTarget);
-          }}
-          onPointerMove={(e) => {
-            if (dragging.current) pickAt(e.clientX, e.currentTarget);
-          }}
-          onPointerUp={() => {
-            dragging.current = false;
-          }}
-          onPointerCancel={() => {
-            dragging.current = false;
-          }}
         >
           {gridDays.map((d) => (
             <line
@@ -473,10 +375,9 @@ const TimingCard: React.FC<{
           <>
             <span>{readout(selected)}</span>{" "}
             <button
-              ref={seeRef}
               type="button"
               className="link-button trends__see"
-              onClick={() => onOpen(selected.shot.id)}
+              onClick={(e) => onOpen(selected.shot.id, e.currentTarget)}
             >
               See this shot
             </button>

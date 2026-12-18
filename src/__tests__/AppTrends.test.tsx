@@ -195,6 +195,22 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
   });
 
+  it("stays on Trends when the swipe starts on the dose chart or the site grid", () => {
+    // Alec asked for this one by name: every chart you drag along is exempt.
+    seedShots([
+      { id: "d1", date: ago(21), injectionSite: "glute", injectionSitePosition: "left", doseMg: 50 },
+      { id: "d2", date: ago(14), injectionSite: "glute", injectionSitePosition: "right", doseMg: 50 },
+      { id: "d3", date: ago(7), injectionSite: "glute", injectionSitePosition: "left", doseMg: 60 },
+    ]);
+    seedRolling();
+    renderApp();
+    goTo("History");
+    swipeRight(screen.getByRole("slider", { name: /dose/i }));
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+    swipeRight(screen.getByRole("slider", { name: /shot sites/i }));
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+  });
+
   it("still goes Home when the same swipe starts off the chart", () => {
     // The control: proves the gesture above was one that would have fired.
     seedShots(shots);
