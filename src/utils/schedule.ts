@@ -544,7 +544,21 @@ export function previousShotBefore<
   T extends { id: string; date: string; time?: string },
 >(date: string, shots: T[], exceptId?: string): T | undefined {
   let best: T | undefined;
-  for (const shot of shots) {
+  // N-1 WHEN EDITING (decided by Alec 2026-12-18). A shot being edited sits at
+  // a place in the log, and the shot before it is the one before THAT place,
+  // not merely any shot on or before its date. Without this, two shots on one
+  // date (a split dose) each found the OTHER as their previous shot, so the
+  // first half could never again ask about the shot before the pair. Its place
+  // among same-date shots is its time, then the order it was stored in, which
+  // is the same tiebreak `sortShots` uses. A NEW shot has no place yet and is
+  // the latest of its date, so it keeps the last-logged rule below.
+  const editedAt = exceptId === undefined ? -1 : shots.findIndex((s) => s.id === exceptId);
+  const edited = editedAt === -1 ? undefined : { date, time: shots[editedAt].time };
+  for (const [index, shot] of shots.entries()) {
+    if (edited && shot.date === date) {
+      const order = compareShotsChrono(shot, edited);
+      if (order > 0 || (order === 0 && index > editedAt)) continue;
+    }
     // `>`, not `>=`: a shot logged on the SAME civil date is still the one
     // before this one. Skipping it reached past to the shot before that, and
     // froze a planned date measured from the wrong reference — a plausible

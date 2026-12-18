@@ -3948,9 +3948,10 @@ describe("how the previous shot settled", () => {
   });
 
   it("asks nothing about a split dose's other half when editing", () => {
-    // Two injections on one civil date is a real protocol. Editing either one
-    // finds the other as its "previous shot", over a zero-day window, and the
-    // soreness cannot be told apart, so nothing is asked.
+    // Two injections on one civil date is a real protocol. Each shot asks
+    // about the one logged right before it (n-1). Here `a` is the first shot
+    // logged at all, so there is no earlier shot to ask about. (The rest of the
+    // split-dose rules are in SinceSectionEdges.test.tsx.)
     const a: ShotEntry = { id: "a", date: daysAgo(9), injectionSite: "glute" };
     const b: ShotEntry = { id: "b", date: daysAgo(9), injectionSite: "thigh" };
     const c: ShotEntry = { id: "c", date: daysAgo(2), injectionSite: "glute" };

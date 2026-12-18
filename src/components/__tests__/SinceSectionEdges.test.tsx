@@ -202,3 +202,64 @@ describe("no data", () => {
     expect(onAddShot.mock.calls[0]).toHaveLength(1);
   });
 });
+
+describe("split doses: each shot asks about the one logged right before it", () => {
+  // Decided by Alec 2026-12-18: n-1. Shot x, then two shots on one later day.
+  // The first half asks about x, whether logged or edited. The second half's
+  // previous shot is the first half, the same day, so it asks nothing.
+  const x: ShotEntry = { id: "x", date: daysAgo(20), injectionSite: "glute" };
+  const first: ShotEntry = { id: "first", date: daysAgo(13), injectionSite: "thigh" };
+  const second: ShotEntry = { id: "second", date: daysAgo(13), injectionSite: "arm" };
+
+  it("editing the first half asks about the shot before the pair", () => {
+    render(
+      <ShotForm onAddShot={vi.fn()} onUpdateShot={updated()} editingShot={first} shots={[x, first, second]} />,
+    );
+    expect(sore()).not.toBeNull();
+    expect(screen.getByText("Previous shot was in your glute.")).toBeTruthy();
+  });
+
+  it("saving that edit writes the answer onto the shot before the pair", () => {
+    const onUpdateShot = updated();
+    render(
+      <ShotForm onAddShot={vi.fn()} onUpdateShot={onUpdateShot} editingShot={first} shots={[x, first, second]} />,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Several days" }));
+    update();
+    expect(onUpdateShot.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ id: "x", afterSoreness: "several-days" }),
+    );
+  });
+
+  it("editing the second half asks nothing about the previous shot", () => {
+    render(
+      <ShotForm onAddShot={vi.fn()} onUpdateShot={updated()} editingShot={second} shots={[x, first, second]} />,
+    );
+    expect(sore()).toBeNull();
+  });
+
+  it("goes by time of day when the halves have times", () => {
+    const pm: ShotEntry = { id: "pm", date: daysAgo(13), time: "20:00", injectionSite: "arm" };
+    const am: ShotEntry = { id: "am", date: daysAgo(13), time: "08:00", injectionSite: "thigh" };
+    render(
+      <ShotForm onAddShot={vi.fn()} onUpdateShot={updated()} editingShot={am} shots={[x, pm, am]} />,
+    );
+    expect(screen.getByText("Previous shot was in your glute.")).toBeTruthy();
+  });
+
+  it("See this shot on the shot before the pair offers Add, opening the first half", () => {
+    const onEdit = vi.fn();
+    render(
+      <ShotDetailsSheet shot={x} shots={[x, first, second]} today={todayLocalISO()} onClose={vi.fn()} onEdit={onEdit} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Add how long was it sore/ }));
+    expect(onEdit).toHaveBeenCalledWith("soreness", expect.objectContaining({ id: "first" }));
+  });
+
+  it("See this shot on the first half offers no soreness Add, since only a same-day shot follows", () => {
+    render(
+      <ShotDetailsSheet shot={first} shots={[x, first, second]} today={todayLocalISO()} onClose={vi.fn()} onEdit={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: /Add how long was it sore/ })).toBeNull();
+  });
+});

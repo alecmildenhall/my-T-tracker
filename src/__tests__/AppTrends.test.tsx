@@ -313,15 +313,17 @@ describe("App — the opt-in fields on See this shot", () => {
 
   it("offers no Add after a same-day previous shot, where the sheet does not ask", () => {
     seedShots([
-      { id: "a", date: ago(7), plannedFor: ago(7) },
-      { id: "b", date: ago(7) },
+      { id: "a", date: ago(7), time: "08:00", plannedFor: ago(7) },
+      { id: "b", date: ago(7), time: "20:00", plannedFor: ago(7) },
     ]);
     seedProfile({ bleedingOn: true });
     renderApp();
     goTo("History");
     fireEvent.click(screen.getByRole("tab", { name: "Trends" }));
-    // Either shot may be the one opened; neither is asked about here when it
-    // is the later of the two, and the earlier one has no previous shot.
+    // The later shot of the day (b): its previous shot is the morning one, the
+    // same day, so nothing is asked. (The morning one is shot n=1 and asks
+    // about the days before it, like any first shot. Before 2026-12-18 this
+    // test opened that one and relied on it finding b as its previous shot.)
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
     fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
