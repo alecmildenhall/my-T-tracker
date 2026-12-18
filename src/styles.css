@@ -3415,3 +3415,204 @@ select {
 .shot-details__edit {
   width: 100%;
 }
+
+/* ---- Trends, second set: site rotation, pain/lumps/soreness by site, dose */
+
+.trends__caption {
+  margin: 0.5rem 0 0;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+/* The rotation grid is one slider: rows per site, a column per recent shot.
+   Dragged like the charts, so it gets their touch handling too. */
+.rotation {
+  display: grid;
+  gap: 6px;
+  /* Padded out and pulled back, so the focus ring clears the labels without
+     shifting the grid. */
+  margin: 0.75rem -6px 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+
+.rotation:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.rotation:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.rotation__row {
+  display: grid;
+  grid-template-columns: 6.4em minmax(0, 1fr) 5.6em;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.rotation__label {
+  color: #e5e7eb;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.rotation__cells {
+  display: grid;
+  gap: 3px;
+}
+
+.rotation__cell {
+  display: block;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--surface-subtle);
+}
+
+.rotation__cell.is-on {
+  background: var(--accent);
+}
+
+.rotation__cell.is-newest {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.rotation__cell.is-column:not(.is-on) {
+  background: #334155;
+}
+
+.rotation__cell.is-selected {
+  box-shadow: 0 0 0 2px var(--text);
+  background: #7dd3fc;
+}
+
+.rotation__last {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Pain, lumps and soreness: a group of columns per site, one per question,
+   each the share of that site's answered shots. */
+.sitebars {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 0.75rem;
+}
+
+.sitebars__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 130px;
+  margin-top: -6px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.sitebars__plot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sitebars__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sitebars__bars {
+  height: 130px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  border-bottom: 1px solid #64748b;
+  background: linear-gradient(var(--border-subtle), var(--border-subtle)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--border-subtle), var(--border-subtle)) 0 65px / 100% 1px no-repeat;
+}
+
+/* The whole column height is the tap target; the coloured part is drawn
+   inside it. Zero draws a thin stub so "none" is visibly an answer. */
+.sitebars__bar {
+  flex: 1;
+  max-width: 20px;
+  min-width: 6px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+  border-radius: 4px 4px 0 0;
+}
+
+.sitebars__bar::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: max(var(--h), 2px);
+  background: var(--c);
+  border-radius: 4px 4px 0 0;
+}
+
+.sitebars__bar.is-empty::before {
+  display: none;
+}
+
+.sitebars__bar.is-selected::before {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.sitebars__bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sitebars__label {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: #cbd5e1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dose__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dose__dot {
+  fill: var(--accent);
+  stroke: var(--bg-card);
+  stroke-width: 1.5;
+}
+
+.dose__gap {
+  fill: var(--bg-card);
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
+
+.dose__dot.trends__dot--on,
+.dose__gap.trends__dot--on {
+  stroke: var(--text);
+}
