@@ -1,10 +1,11 @@
 // src/utils/trendsSites.ts
 // Selectors and sentences for the second set of Trends charts: where shots
-// went (rotation), how each site settled (pain, lumps, soreness), and dose.
+// went (the last site, shown on Home), how each site settled (pain, lumps, soreness), and dose.
 // Pure and unit-tested, like utils/trends.ts, so the wording is pinned.
 import type { ShotEntry } from "../types/shot";
 import { isPainLevel, isSorenessDuration } from "../types/shot";
 import { formatDateForDisplay } from "./datetime";
+import { sortShots } from "./shotQuery";
 
 /* ------------------------------------------------------------------ sites */
 
@@ -38,41 +39,13 @@ export function sitesUsed(shots: readonly ShotEntry[]): SiteRef[] {
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
-const MIN_ROTATION = 4;
-const MAX_ROTATION = 12;
-
-/** The recent shots the rotation grid shows, oldest first: two per site used,
- *  between 4 and 12, and never more than there are. */
-export function rotationShots(shots: readonly ShotEntry[]): ShotEntry[] {
-  const sited = shots.filter((s) => siteOf(s) !== null);
-  const n = Math.min(
-    MAX_ROTATION,
-    Math.max(MIN_ROTATION, 2 * sitesUsed(sited).length),
-  );
-  return sited.slice(-n);
-}
-
-export function rotationCaption(count: number): string {
-  return count === 1
-    ? "Your last shot."
-    : `Your last ${count} shots, newest on the right.`;
-}
-
-/** "Your last shot site was the right thigh, on Dec 9." Null with no site. */
-export function lastSiteSentence(
-  shots: readonly ShotEntry[],
-  today: string,
-): string | null {
-  for (let i = shots.length - 1; i >= 0; i--) {
-    const ref = siteOf(shots[i]);
-    if (ref) {
-      return `Your last shot site was the ${ref.label}, on ${formatDateForDisplay(
-        shots[i].date,
-        today,
-      )}.`;
-    }
-  }
-  return null;
+/** "Your last shot was in your right thigh." for Home: the most recent shot
+ *  by date and time, and null when THAT shot has no site — an older shot's
+ *  site is not offered in its place, since the line is about the last shot. */
+export function lastShotSiteSentence(shots: readonly ShotEntry[]): string | null {
+  const latest = sortShots([...shots], "newest")[0];
+  const ref = latest ? siteOf(latest) : null;
+  return ref ? `Your last shot was in your ${ref.label}.` : null;
 }
 
 /* --------------------------------------------- pain, lumps, soreness by site */

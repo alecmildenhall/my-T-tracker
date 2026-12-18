@@ -32,6 +32,7 @@ const SHEET_HEADING_ID = "shot-sheet-title";
  *  imports that card. */
 export { CONFIRM_MS } from "./utils/timing";
 import { CONFIRM_MS } from "./utils/timing";
+import { lastShotSiteSentence } from "./utils/trendsSites";
 
 const VIEW_TITLES: Record<View, string> = {
   home: "T-Shot Tracker",
@@ -43,6 +44,9 @@ const App: React.FC = () => {
   const { shots, addShot, updateShot, deleteShot } = useShotsContext();
   const { profile, setScheduleAnchor, updateProfile } = useProfileContext();
   const exportBackup = useBackupExport();
+  // Home's one line about sites: where the most recent shot went, so you can
+  // pick the next one. Replaced the Trends rotation grid (decided 2026-12-18).
+  const lastSite = lastShotSiteSentence(shots);
   const [editingShot, setEditingShot] = useState<ShotEntry | null>(null);
   // The log form is a sheet rather than an always-open panel on Home, so the
   // greeting, the primary action, and the recent teaser all fit above the fold.
@@ -806,6 +810,7 @@ const App: React.FC = () => {
                 </span>
               </button>
             )}
+            {lastSite && <p className="home-site">{lastSite}</p>}
             <RecentShots
               shots={shots}
               onSeeAll={() => {

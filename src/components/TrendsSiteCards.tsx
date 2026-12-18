@@ -1,128 +1,25 @@
 // src/components/TrendsSiteCards.tsx
-// Two Trends cards about where shots went: the rotation grid (which site,
-// shot by shot) and pain, lumps and soreness compared site by site. Wording
-// lives in utils/trendsSites.ts, settled in the prototype.
+// The Trends card comparing pain, lumps and soreness site by site. Wording
+// lives in utils/trendsSites.ts, settled in the prototype. The rotation grid
+// that used to sit beside it was cut to one line on Home ("Your last shot was
+// in your right glute."), to keep Trends from piling up charts.
 import React, { useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import {
-  lastSiteSentence,
   measureSentence,
   measuresAnswered,
-  rotationCaption,
-  rotationShots,
   siteHeadline,
   siteOf,
   siteStats,
   sitesUsed,
 } from "../utils/trendsSites";
-import { formatDateForDisplay } from "../utils/datetime";
-import { useScrub } from "./trendsChart";
-import type { OpenShot } from "./TrendsView";
-
-/* ---------------------------------------------------------------- rotation */
-
-export const RotationCard: React.FC<{
-  shots: ShotEntry[];
-  today: string;
-  onOpen: OpenShot;
-}> = ({ shots, today, onOpen }) => {
-  const recent = rotationShots(shots);
-  const used = sitesUsed(shots);
-  const { index, props: scrubProps } = useScrub(recent.map((s) => s.id));
-  const pickColumn = (clientX: number, el: Element) => {
-      // Columns, not cells: at 320px a column of twelve is ~8px wide, far too
-      // small to tap, so the whole grid is one slider you drag along.
-      const cells = el.querySelector(".rotation__cells");
-      const rect = cells?.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return null;
-      const i = Math.floor(((clientX - rect.left) / rect.width) * recent.length);
-      return Math.max(0, Math.min(recent.length - 1, i));
-  };
-  const sentence = lastSiteSentence(shots, today);
-  if (!sentence || recent.length === 0) return null;
-
-  const caption = rotationCaption(recent.length);
-  const selected = index >= 0 ? recent[index] : null;
-  const readout = (s: ShotEntry) =>
-    `${formatDateForDisplay(s.date, today)}: ${siteOf(s)!.label}.`;
-  const lastOn = (key: string) => {
-    for (let i = shots.length - 1; i >= 0; i--) {
-      if (siteOf(shots[i])?.key === key) return shots[i].date;
-    }
-    return null;
-  };
-
-  return (
-    <section className="trends__card">
-      <p className="trends__headline">{sentence}</p>
-      <p className="trends__caption">{caption}</p>
-      <div
-        className="rotation"
-        {...scrubProps(pickColumn)}
-        aria-label="Shot sites. Use the arrow keys to move between shots."
-        aria-valuemin={1}
-        aria-valuemax={recent.length}
-        aria-valuenow={selected ? index + 1 : recent.length}
-        aria-valuetext={selected ? readout(selected) : "No shot selected"}
-      >
-        {used.map((u) => {
-          const last = lastOn(u.key);
-          return (
-            <div key={u.key} className="rotation__row" aria-hidden="true">
-              <span className="rotation__label">{u.label}</span>
-              <span
-                className="rotation__cells"
-                style={{
-                  gridTemplateColumns: `repeat(${recent.length}, minmax(0, 1fr))`,
-                }}
-              >
-                {recent.map((s, i) => {
-                  const here = siteOf(s)?.key === u.key;
-                  const cls = [
-                    "rotation__cell",
-                    here && "is-on",
-                    here && i === recent.length - 1 && "is-newest",
-                    here && i === index && "is-selected",
-                    i === index && "is-column",
-                  ]
-                    .filter(Boolean)
-                    .join(" ");
-                  return <i key={s.id} className={cls} />;
-                })}
-              </span>
-              <span className="rotation__last">
-                {last ? `last ${formatDateForDisplay(last, today)}` : ""}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <p className="trends__readout">
-        {selected ? (
-          <>
-            <span>{readout(selected)}</span>{" "}
-            <button
-              type="button"
-              className="link-button trends__see"
-              onClick={(e) => onOpen(selected.id, e.currentTarget)}
-            >
-              See this shot
-            </button>
-          </>
-        ) : (
-          <span className="trends__hint">
-            Tap or drag along the grid to see a shot.
-          </span>
-        )}
-      </p>
-    </section>
-  );
-};
 
 /* ------------------------------------------- pain, lumps, soreness by site */
 
+// Empty and partial states name the chart that will appear and what to fill in
+// on the log form to get it, rather than a vague "this fills in".
 const NO_SITE_HINT =
-  "Add the shot site when you log, and this shows pain, lumps and soreness for each shot site.";
+  "Add the shot site on the log form to see a chart comparing pain, lumps and soreness at each shot site.";
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
@@ -134,7 +31,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       return (
         <section className="trends__card">
           <p className="trends__empty">
-            Add the shot site when you log a shot, and this fills in.
+            A chart comparing pain, lumps and soreness at each shot site appears
+            here once you add the shot site and answer those questions on the
+            log form.
           </p>
         </section>
       );
@@ -159,8 +58,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     return (
       <section className="trends__card">
         <p className="trends__empty">
-          Answer injection pain, soreness or the lump question when you log a
-          shot, and this fills in.
+          A chart comparing pain, lumps and soreness at each shot site appears
+          here once you answer the injection pain, soreness or lump questions on
+          the log form.
         </p>
       </section>
     );

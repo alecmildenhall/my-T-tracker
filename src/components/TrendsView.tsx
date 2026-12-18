@@ -36,7 +36,7 @@ import {
   useScrub,
   useWidth,
 } from "./trendsChart";
-import { RotationCard, SiteCompareCard } from "./TrendsSiteCards";
+import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 
 /** Open a shot's sheet; `from` is the "See this shot" button that asked, so
@@ -151,7 +151,6 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
           )}
           {inRange.length > 0 && (
             <>
-              <RotationCard shots={inRange} today={today} onOpen={openShotFrom} />
               <SiteCompareCard shots={inRange} />
               <DoseCard shots={inRange} today={today} onOpen={openShotFrom} />
             </>
@@ -217,8 +216,8 @@ const TimingCard: React.FC<{
       <section className="trends__card">
         <p className="trends__empty">
           {rolling && totalShots < 2
-            ? "Shows up from your second shot, once there is one to count from."
-            : "Shows up from the next shot you log."}
+            ? "A chart of how close each shot was to its planned day appears here once you log your second shot."
+            : "A chart of how close each shot was to its planned day appears here from the next shot you log."}
         </p>
       </section>
     );
@@ -400,8 +399,9 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
     return (
       <section className="trends__card">
         <p className="trends__empty">
-          Answer “Any days your mood or energy felt off?” when you log a shot,
-          and this fills in.
+          A chart of when your mood or energy felt off between shots appears
+          here once you answer “Any days your mood or energy felt off?” on the
+          log form.
         </p>
       </section>
     );
