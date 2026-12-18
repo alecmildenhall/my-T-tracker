@@ -516,3 +516,34 @@ describe("TrendsView — card order", () => {
     expect(i("had the most")).toBeLessThan(i("Your current dose"));
   });
 });
+
+describe("TrendsView — charts measure their card after appearing late", () => {
+  // Found in review: a chart that first rendered its empty line (no wrapper to
+  // measure) and then got data kept the 320px fallback forever, because the
+  // width hook only looked for its element once, on mount.
+  it("sizes the dose and timing charts to the card when data arrives after a range change", () => {
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    Object.defineProperty(Element.prototype, "clientWidth", {
+      configurable: true,
+      get() {
+        return (this as Element).classList.contains("trends__plot") ? 600 : 0;
+      },
+    });
+    try {
+      // Recent shots have no dose and no planned day; an old one has both.
+      const shots: ShotEntry[] = [
+        { id: "old", date: "2025-12-03", plannedFor: "2025-12-03", doseMg: 50 },
+        { id: "old2", date: "2026-01-07", plannedFor: "2026-01-07", doseMg: 50 },
+        { id: "new", date: "2026-12-09" },
+      ];
+      render(<Harness shots={shots} />);
+      expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
+      expect(screen.queryByRole("slider", { name: /timing/i })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "All" }));
+      expect(screen.getByRole("slider", { name: /dose/i })).toHaveAttribute("width", "600");
+      expect(screen.getByRole("slider", { name: /timing/i })).toHaveAttribute("width", "600");
+    } finally {
+      Object.defineProperty(Element.prototype, "clientWidth", desc);
+    }
+  });
+});

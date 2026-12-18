@@ -2,7 +2,7 @@
 // What the Trends charts share: measuring their width, month ticks, and the
 // scrub behaviour that makes each one a slider.
 import type React from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 export const FALLBACK_W = 320; // jsdom has no layout
 export const DAY = 86_400_000;
@@ -14,15 +14,18 @@ export const MONTHS = [
 ];
 
 /** Tracks an element's width, for drawing an SVG in real pixels rather than a
- *  stretched viewBox — stretched text and dots read as a bug on a phone. */
-export function useWidth<T extends Element>(): [
-  React.RefObject<T | null>,
-  number,
-] {
-  const ref = useRef<T>(null);
+ *  stretched viewBox — stretched text and dots read as a bug on a phone.
+ *
+ *  A callback ref, not an object ref with a mount-only effect: a chart often
+ *  first renders its empty line, with nothing to measure, and only draws once
+ *  a range change brings data. A mount-only effect saw no element then and
+ *  never looked again, so the chart kept the 320px fallback for good. */
+export function useWidth<T extends Element>(): [(el: T | null) => void, number] {
   const [width, setWidth] = useState(FALLBACK_W);
-  useLayoutEffect(() => {
-    const el = ref.current;
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: T | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
     if (!el) return;
     const measure = () => {
       const w = el.clientWidth;
@@ -30,9 +33,8 @@ export function useWidth<T extends Element>(): [
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    observer.current = new ResizeObserver(measure);
+    observer.current.observe(el);
   }, []);
   return [ref, width];
 }
