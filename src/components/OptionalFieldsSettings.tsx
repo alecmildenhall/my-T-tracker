@@ -24,6 +24,7 @@ import {
   isFieldOn,
   normalizeFieldName,
   type OptionalFieldDef,
+  type OptionalFieldId,
 } from "../utils/optionalFields";
 import { MAX_FIELD_NAME_LENGTH } from "../types/profile";
 
@@ -35,9 +36,13 @@ function shotsWord(n: number): string {
 
 interface FieldProps {
   def: OptionalFieldDef;
+  /** Called once a field's answers are erased, so answers still waiting in an
+   *  unsaved log-sheet draft go too: saving that draft later would put back
+   *  exactly what the user just confirmed erasing. */
+  onErased?: (id: OptionalFieldId) => void;
 }
 
-const OptionalField: React.FC<FieldProps> = ({ def }) => {
+const OptionalField: React.FC<FieldProps> = ({ def, onErased }) => {
   const { shots, replaceAll } = useShotsContext();
   const { profile, updateProfile } = useProfileContext();
   const on = isFieldOn(def, profile);
@@ -99,6 +104,7 @@ const OptionalField: React.FC<FieldProps> = ({ def }) => {
       setEraseFailed(true);
       return;
     }
+    onErased?.(def.id);
     setJustTurnedOff(false);
     closeConfirm();
   };
@@ -234,10 +240,12 @@ const OptionalField: React.FC<FieldProps> = ({ def }) => {
   );
 };
 
-export const OptionalFieldsSettings: React.FC = () => (
+export const OptionalFieldsSettings: React.FC<{
+  onErased?: (id: OptionalFieldId) => void;
+}> = ({ onErased }) => (
   <div className="opt-list">
     {OPTIONAL_FIELDS.map((def) => (
-      <OptionalField key={def.id} def={def} />
+      <OptionalField key={def.id} def={def} onErased={onErased} />
     ))}
   </div>
 );

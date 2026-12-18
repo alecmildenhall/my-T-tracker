@@ -136,6 +136,37 @@ describe("CSV", () => {
     expect(header(csv).endsWith(",cramping,notes")).toBe(true);
   });
 
+  it("heads each column with the name the user chose", () => {
+    // Settings says the chosen name is used in the CSV, and someone who renamed
+    // Bleeding to avoid the word must not find it in a file they hand over.
+    const csv = toCsv(shots, {
+      bleedingOn: true,
+      bleedingName: "Period",
+      crampingOn: true,
+      crampingName: "aches & pains",
+    });
+    expect(header(csv).endsWith(",Period,aches & pains,notes")).toBe(true);
+    expect(header(csv)).not.toMatch(/bleeding|cramping/i);
+  });
+
+  it("escapes a chosen name like any cell", () => {
+    const csv = toCsv(shots, { bleedingOn: true, bleedingName: '=1+1, "x"' });
+    expect(header(csv).endsWith(`,"'=1+1, ""x""",notes`)).toBe(true);
+  });
+
+  it("keeps a chosen name from duplicating another column", () => {
+    // A header two columns share is ambiguous to anything reading the file.
+    const csv = toCsv(shots, {
+      bleedingOn: true,
+      bleedingName: "Notes",
+      crampingOn: true,
+      crampingName: "Notes",
+    });
+    const cols = header(csv).split(",");
+    expect(new Set(cols.map((c) => c.toLowerCase())).size).toBe(cols.length);
+    expect(header(csv).endsWith(",bleeding,cramping,notes")).toBe(true);
+  });
+
   it("blanks a value this build cannot read rather than writing it raw", () => {
     const junk = { id: "j", date: "2026-06-01", bleeding: "gushing" } as unknown as ShotEntry;
     expect(row(toCsv([junk], { bleedingOn: true })).endsWith(",,")).toBe(true);

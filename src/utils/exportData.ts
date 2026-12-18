@@ -13,7 +13,7 @@ import { APP_NAME, APP_VERSION, FORMAT_VERSION } from "../appMeta";
 import type { Backup } from "./shotSchema";
 import { compareShotsChrono } from "./sortShots";
 import { pickProfileFields, pickShotFields } from "./backupDto";
-import { answerLabel, fieldsOn } from "./optionalFields";
+import { answerLabel, fieldsOn, normalizeFieldName } from "./optionalFields";
 
 /** Oldest-first, matching how shots are stored and how a reader expects a log.
  *  Ties (same date, and time is optional) keep the order they were logged in:
@@ -184,12 +184,25 @@ export function escapeCsvCell(value: string | number | undefined): string {
  * a switch off must never delete anything.
  */
 function csvColumns(profile: Profile): CsvColumn[] {
-  const optional: CsvColumn[] = fieldsOn(profile).map((def) => ({
-    header: def.id,
-    key: def.shotKey,
-    usable: def.isAnswer,
-    format: (v) => answerLabel(def, v) ?? "",
-  }));
+  // Headed with the user's own word once they have chosen one, as typed:
+  // Settings promises the chosen name reaches the CSV, and someone who renamed
+  // Bleeding to avoid the word must not find it in a file they hand over.
+  // Until then, the field's id, like every other header here. A chosen name
+  // that would repeat another column's header falls back to the id too, since a
+  // header two columns share is ambiguous to whatever reads the file.
+  const taken = new Set(CSV_COLUMNS.map((c) => c.header.toLowerCase()));
+  const optional: CsvColumn[] = fieldsOn(profile).map((def) => {
+    const chosen = normalizeFieldName(profile[def.nameKey]);
+    const header =
+      chosen && !taken.has(chosen.toLowerCase()) ? chosen : def.id;
+    taken.add(header.toLowerCase());
+    return {
+      header,
+      key: def.shotKey,
+      usable: def.isAnswer,
+      format: (v) => answerLabel(def, v) ?? "",
+    };
+  });
   if (optional.length === 0) return CSV_COLUMNS;
   const notes = CSV_COLUMNS.findIndex((c) => c.key === "notes");
   return [
@@ -201,7 +214,8 @@ function csvColumns(profile: Profile): CsvColumn[] {
 
 export function toCsv(shots: ShotEntry[], profile: Profile = {}): string {
   const columns = csvColumns(profile);
-  const rows = [columns.map((c) => c.header).join(",")];
+  // Escaped like any cell: a header can now be text the user typed.
+  const rows = [columns.map((c) => escapeCsvCell(c.header)).join(",")];
   for (const shot of chronological(shots)) {
     rows.push(
       columns.map((c) => {

@@ -7,6 +7,7 @@ import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
+import type { OptionalFieldId } from "../utils/optionalFields";
 
 // No `onBack` prop, and no back button. It was kept "for any caller that opens
 // Settings as a sub-screen", and in the year since the tab bar landed no such
@@ -27,9 +28,15 @@ interface SettingsProps {
    *  It is a ONE-SHOT: left set, every later return to Settings would yank the
    *  page down to Your data for someone who came here to change their name. */
   onLanded?: () => void;
+  /** An opt-in field's answers were erased; see OptionalFieldsSettings. */
+  onOptionalErased?: (id: OptionalFieldId) => void;
 }
 
-export const Settings: React.FC<SettingsProps> = ({ landOn, onLanded }) => {
+export const Settings: React.FC<SettingsProps> = ({
+  landOn,
+  onLanded,
+  onOptionalErased,
+}) => {
   // Sourced from context rather than drilled through App, which passed these
   // four props purely to reach the panels below.
   const { shots, renameValue, clearValue, replaceAll } = useShotsContext();
@@ -102,7 +109,7 @@ export const Settings: React.FC<SettingsProps> = ({ landOn, onLanded }) => {
           until you turn it on, and turning one off hides it without deleting
           anything.
         </p>
-        <OptionalFieldsSettings />
+        <OptionalFieldsSettings onErased={onOptionalErased} />
       </div>
 
       <div className="settings-section">
