@@ -446,6 +446,26 @@ describe("TrendsView — dose", () => {
     expect(doseSlider().querySelectorAll(".dose__gap")).toHaveLength(1);
   });
 
+  it("always labels the current dose, even when another sits right next to it", () => {
+    // Found in the UI pass: 0 mg took the label and 0.5 mg, the current dose,
+    // sat on an unlabelled line beside it and read as zero.
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-11-01", doseMg: 0 },
+          { id: "b", date: "2026-11-15", doseMg: 200 },
+          { id: "c", date: "2026-12-01", doseMg: 0.5 },
+        ]}
+      />,
+    );
+    const labels = [...doseSlider().querySelectorAll(".trends__axis--label")].map(
+      (t) => t.textContent,
+    );
+    expect(labels).toContain("0.5 mg");
+    expect(labels).toContain("200 mg");
+    expect(labels).not.toContain("0 mg");
+  });
+
   it("lets a missing dose be added from See this shot", () => {
     const onEditShot = vi.fn();
     render(<Harness shots={sited} onEditShot={onEditShot} />);

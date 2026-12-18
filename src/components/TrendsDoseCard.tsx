@@ -66,12 +66,16 @@ export const DoseCard: React.FC<{
   const xs = shots.map((s) => X(s.date));
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
 
-  // A label for each dose used, dropping any that would overprint the one
-  // below it — several close doses would otherwise stack into a smear.
+  // A label for each dose used, dropping any that would overprint another —
+  // several close doses would otherwise stack into a smear. The current dose
+  // is placed first so it is never the one dropped: a 0.5 mg line left
+  // unlabelled beside "0 mg" read as zero.
+  const current = dosed[dosed.length - 1].doseMg;
   const labelled: number[] = [];
-  for (const v of values) {
-    const prev = labelled[labelled.length - 1];
-    if (prev === undefined || Y(prev) - Y(v) >= MIN_LABEL_GAP) labelled.push(v);
+  for (const v of [current, ...values.filter((x) => x !== current)]) {
+    if (labelled.every((u) => Math.abs(Y(u) - Y(v)) >= MIN_LABEL_GAP)) {
+      labelled.push(v);
+    }
   }
 
   // The line breaks at a shot with no dose rather than bridging it.

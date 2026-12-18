@@ -3429,8 +3429,10 @@ select {
 .rotation {
   display: grid;
   gap: 6px;
-  margin-top: 0.75rem;
-  padding: 4px 0;
+  /* Padded out and pulled back, so the focus ring clears the labels without
+     shifting the grid. */
+  margin: 0.75rem -6px 0;
+  padding: 4px 6px;
   border-radius: 8px;
   touch-action: pan-y;
   user-select: none;
