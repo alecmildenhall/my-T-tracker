@@ -15,7 +15,7 @@ import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
 // destination in the tab bar, or swipe right. A third, in chrome that only
 // exists here, would be the odd one out on every screen.
 /** A section Settings can be asked to land on, rather than at its own top. */
-export type SettingsLanding = "data" | "optional";
+export type SettingsLanding = "data";
 
 interface SettingsProps {
   /** Set when the caller navigated here to reach a particular section — today
@@ -38,7 +38,6 @@ export const Settings: React.FC<SettingsProps> = ({ landOn, onLanded }) => {
    *  removes itself. A heading, not the date field — see JourneySettings. */
   const journeyHeadingRef = useRef<HTMLHeadingElement>(null);
   const dataHeadingRef = useRef<HTMLHeadingElement>(null);
-  const optionalHeadingRef = useRef<HTMLHeadingElement>(null);
 
   // Focus the section's HEADING rather than scrolling to it. Scrolling alone
   // moves the page for a sighted user and tells a screen-reader user nothing —
@@ -52,15 +51,13 @@ export const Settings: React.FC<SettingsProps> = ({ landOn, onLanded }) => {
   // took focus instead of assuming, which is how focus reached <body> from
   // three different controls in slice B.
   useEffect(() => {
-    if (!landOn) return;
+    if (landOn !== "data") return;
     // Then position it. Focus alone scrolls the MINIMUM distance needed, which
     // parks a heading at the very bottom edge of the viewport with its own
     // section still below the fold — arriving at the name of the thing you
     // wanted rather than at the thing. `block: "start"` puts it at the top with
     // the export and import controls beneath it.
-    handOffFocus(
-      landOn === "optional" ? optionalHeadingRef : dataHeadingRef,
-    )?.scrollIntoView({ block: "start" });
+    handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
     onLanded?.();
     // `onLanded` is deliberately not a dependency: it is a fresh closure every
     // render, and including it would re-run this on every parent render — which
@@ -93,15 +90,13 @@ export const Settings: React.FC<SettingsProps> = ({ landOn, onLanded }) => {
       {/* Right after "Your journey": it is about what you log, which is closer
           to the log sheet than saved values or backups are. The copy says
           what the fields are for before saying they stay off, so the benefit
-          is clear without the section pushing anyone. */}
+          is clear without the section pushing anyone.
+
+          Settings is the ONLY place these are mentioned until one is switched
+          on. A pointer on Home was built and removed (Alec, 2026-12-17): Home
+          stays free of anything about them. */}
       <div className="settings-section">
-        <h2
-          className="settings-section__title"
-          ref={optionalHeadingRef}
-          tabIndex={-1}
-        >
-          Optional logging fields
-        </h2>
+        <h2 className="settings-section__title">Optional logging fields</h2>
         <p className="settings-section__desc">
           Track bleeding and cramping alongside your shots. Each stays off
           until you turn it on, and turning one off hides it without deleting

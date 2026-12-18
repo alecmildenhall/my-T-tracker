@@ -137,8 +137,6 @@ export function pickProfileFields(p: Partial<Profile>): Profile {
   if (bleedingName !== undefined) out.bleedingName = bleedingName;
   const crampingName = normalizeFieldName(p.crampingName);
   if (crampingName !== undefined) out.crampingName = crampingName;
-  if (typeof p.optionalFieldsNoteDone === "boolean")
-    out.optionalFieldsNoteDone = p.optionalFieldsNoteDone;
   if (
     typeof p.scheduleAnchor === "string" &&
     isShotDateInRange(p.scheduleAnchor.trim())
@@ -190,6 +188,5 @@ export function profileDataFields(p: Partial<Profile>): Profile {
   const fields = pickProfileFields(p);
   delete fields.firstRunDone;
   // A dismissed Home note is a UI flag like firstRunDone, not profile data.
-  delete fields.optionalFieldsNoteDone;
   return fields;
 }

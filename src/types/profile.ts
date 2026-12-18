@@ -110,9 +110,6 @@ export interface Profile {
    *  name. Shown on the log sheet, in History, in filters and in the CSV. */
   bleedingName?: string;
   crampingName?: string;
-  /** Whether the one-time note on Home pointing at these questions has been
-   *  dismissed. A decision the user made, so it is stored, like firstRunDone. */
-  optionalFieldsNoteDone?: boolean;
 }
 
 /** Longest custom name for an opt-in field. Long enough for "Cycle stuff",

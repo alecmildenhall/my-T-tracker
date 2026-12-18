@@ -109,7 +109,6 @@ export const profileSchema = z.strictObject({
   // importer refuses.
   bleedingName: z.string().min(1).max(MAX_FIELD_NAME_LENGTH).optional(),
   crampingName: z.string().min(1).max(MAX_FIELD_NAME_LENGTH).optional(),
-  optionalFieldsNoteDone: z.boolean().optional(),
   // Bounds imported rather than restated, so this and the DTO allowlist cannot
   // drift into the app exporting a file its own importer refuses.
   intervalDays: z

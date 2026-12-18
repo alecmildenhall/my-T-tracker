@@ -7,7 +7,6 @@ import { ShotForm, type SaveOutcome, type ShotDraft } from "../ShotForm";
 import { ShotListItem } from "../ShotListItem";
 import { HistoryView } from "../HistoryView";
 import { OptionalFieldsSettings } from "../OptionalFieldsSettings";
-import { OptionalFieldsNote } from "../OptionalFieldsNote";
 import { ProfileProvider } from "../../context/ProfileContext";
 import { ShotsProvider } from "../../context/ShotsContext";
 import { STORAGE_KEYS } from "../../storageKeys";
@@ -385,14 +384,5 @@ describe("Settings", () => {
     ).toBeNull();
     await expectFocusSettled("after erasing");
     expect(document.activeElement).toBe(toggle("Bleeding"));
-  });
-});
-
-describe("Home note", () => {
-  it("does not name the subject", () => {
-    render(<OptionalFieldsNote onShow={vi.fn()} onDismiss={vi.fn()} />);
-    const note = screen.getByRole("region", { name: "Optional logging fields" });
-    expect(note.textContent).not.toMatch(/bleed|cramp|period|spotting/i);
-    expect(note).toHaveTextContent("They stay off unless you turn them on.");
   });
 });

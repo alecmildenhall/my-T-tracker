@@ -163,7 +163,6 @@ describe("JSON backup", () => {
       crampingOn: false,
       bleedingName: "period",
       crampingName: "aches",
-      optionalFieldsNoteDone: true,
     };
     expect(pickProfileFields(profile)).toEqual(profile);
     const parsed = backupSchema.safeParse(

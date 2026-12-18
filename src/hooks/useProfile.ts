@@ -101,8 +101,6 @@ function normalizeKnownFields(o: Record<string, unknown>): void {
     if (name === undefined) delete o[key];
     else o[key] = name;
   }
-  if (typeof o.optionalFieldsNoteDone !== "boolean")
-    delete o.optionalFieldsNoteDone;
 }
 
 /**

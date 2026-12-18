@@ -156,6 +156,3 @@ export function eraseAnswers(
   });
 }
 
-/** How many logged shots before Home's one-time pointer to these fields shows:
- *  a brand-new user already has the first-run card and enough to read. */
-export const NOTE_AFTER_SHOTS = 3;
