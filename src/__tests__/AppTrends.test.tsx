@@ -39,7 +39,7 @@ const seedRolling = () =>
     JSON.stringify({ intervalDays: 7, scheduleMode: "rolling" }),
   );
 
-const goTo = (tab: "Home" | "History" | "Settings") =>
+const goTo = (tab: "Home" | "Trends" | "Settings") =>
   fireEvent.click(
     within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
   );
@@ -67,7 +67,7 @@ describe("App — History tab segments", () => {
   it("opens the History tab on Trends", () => {
     seedShots(shots);
     renderApp();
-    goTo("History");
+    goTo("Trends");
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("3 shots logged.")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Search notes/)).not.toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("App — History tab segments", () => {
   it("switches to the list with the History segment", () => {
     seedShots(shots);
     renderApp();
-    goTo("History");
+    goTo("Trends");
     fireEvent.click(segment("History"));
     expect(segment("History")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByPlaceholderText(/Search notes/)).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("App — History tab segments", () => {
   it("moves between the segments with the arrow keys, as tabs do", () => {
     seedShots(shots);
     renderApp();
-    goTo("History");
+    goTo("Trends");
     segment("Trends").focus();
     fireEvent.keyDown(segment("Trends"), { key: "ArrowRight" });
     expect(segment("History")).toHaveFocus();
@@ -110,18 +110,18 @@ describe("App — Home's shots-logged card", () => {
   it("counts every shot and opens Trends", () => {
     seedShots(shots);
     renderApp();
-    goTo("History");
+    goTo("Trends");
     fireEvent.click(segment("History"));
     goTo("Home");
     fireEvent.click(screen.getByRole("button", { name: /^3 shots logged\./ }));
-    expect(screen.getByRole("heading", { name: "History" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Trends" })).toBeInTheDocument();
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
   });
 });
 
 describe("App — editing from a chart", () => {
   const openSeeThisShot = () => {
-    goTo("History");
+    goTo("Trends");
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
     fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
@@ -173,7 +173,7 @@ describe("App — how a shot was sore is answered from the next shot", () => {
     seedShots(shots);
     seedRolling();
     renderApp();
-    goTo("History");
+    goTo("Trends");
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
     fireEvent.keyDown(s, { key: "ArrowLeft" }); // shot b
@@ -222,7 +222,7 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     seedShots(shots);
     seedRolling();
     renderApp();
-    goTo("History");
+    goTo("Trends");
     swipeRight(screen.getByRole("slider"));
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
   });
@@ -236,7 +236,7 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     ]);
     seedRolling();
     renderApp();
-    goTo("History");
+    goTo("Trends");
     swipeRight(screen.getByRole("slider", { name: /dose/i }));
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
     swipeRight(screen.getByRole("slider", { name: /shot sites/i }));
@@ -248,7 +248,7 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     seedShots(shots);
     seedRolling();
     renderApp();
-    goTo("History");
+    goTo("Trends");
     swipeRight(screen.getByText("3 shots logged."));
     expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
   });
@@ -263,7 +263,7 @@ describe("App — the opt-in fields on See this shot", () => {
       JSON.stringify({ intervalDays: 7, scheduleMode: "rolling", ...p }),
     );
   const openLatest = () => {
-    goTo("History");
+    goTo("Trends");
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
     fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
@@ -318,7 +318,7 @@ describe("App — the opt-in fields on See this shot", () => {
     ]);
     seedProfile({ bleedingOn: true });
     renderApp();
-    goTo("History");
+    goTo("Trends");
     fireEvent.click(screen.getByRole("tab", { name: "Trends" }));
     // The later shot of the day (b): its previous shot is the morning one, the
     // same day, so nothing is asked. (The morning one is shot n=1 and asks

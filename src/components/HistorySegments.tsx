@@ -20,12 +20,17 @@ interface HistorySegmentsProps {
   segment: HistorySegment;
   onChange: (segment: HistorySegment) => void;
   children: React.ReactNode;
+  /** Filled with whichever segment is selected, for as long as the segments
+   *  are on screen. The Trends tab has no visible page title, so this is where
+   *  App sends focus that has nowhere else to go. */
+  selectedTabRef?: React.MutableRefObject<HTMLButtonElement | null>;
 }
 
 export const HistorySegments: React.FC<HistorySegmentsProps> = ({
   segment,
   onChange,
   children,
+  selectedTabRef,
 }) => {
   const refs = useRef<Record<HistorySegment, HTMLButtonElement | null>>({
     trends: null,
@@ -61,6 +66,7 @@ export const HistorySegments: React.FC<HistorySegmentsProps> = ({
               key={s.id}
               ref={(el) => {
                 refs.current[s.id] = el;
+                if (on && selectedTabRef) selectedTabRef.current = el;
               }}
               id={`segment-${s.id}`}
               type="button"
