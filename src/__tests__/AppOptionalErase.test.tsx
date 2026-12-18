@@ -28,7 +28,7 @@ const renderApp = () =>
       </ShotsProvider>
     </StorageHealthProvider>,
   );
-const goTo = (tab: "Home" | "History" | "Settings") =>
+const goTo = (tab: "Home" | "Trends" | "Settings") =>
   fireEvent.click(
     within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
   );
@@ -96,7 +96,7 @@ describe("App — erasing answers reaches the unsaved draft", () => {
     );
     renderApp();
     const editB = () => {
-      goTo("History");
+      goTo("Trends");
       fireEvent.click(screen.getByRole("tab", { name: "History" }));
       const row = screen
         .getAllByRole("listitem")

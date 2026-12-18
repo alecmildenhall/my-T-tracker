@@ -62,7 +62,7 @@ const yearsAgoLocal = (years: number): string => {
 const seedShots = (shots: ShotEntry[]) =>
   localStorage.setItem(STORAGE_KEYS.shots, JSON.stringify(shots));
 
-const goTo = (tab: "Home" | "History" | "Settings") =>
+const goTo = (tab: "Home" | "Trends" | "Settings") =>
   fireEvent.click(
     within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
   );
@@ -73,7 +73,7 @@ const goTo = (tab: "Home" | "History" | "Settings") =>
  * those tests check.
  */
 const goToHistoryList = () => {
-  goTo("History");
+  goTo("Trends");
   fireEvent.click(screen.getByRole("tab", { name: "History" }));
 };
 
@@ -146,7 +146,7 @@ describe("App — navigation", () => {
 
     goToHistoryList();
     expect(
-      screen.getByRole("heading", { name: "History" }),
+      screen.getByRole("heading", { level: 1, name: "Trends" }),
     ).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Search notes/)).toBeInTheDocument();
 
@@ -168,10 +168,62 @@ describe("App — navigation", () => {
       "aria-current",
       "page",
     );
-    goTo("History");
+    goTo("Trends");
     expect(
-      within(nav).getByRole("button", { name: "History" }),
+      within(nav).getByRole("button", { name: "Trends" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("names the middle tab Trends, and hides its page title from view", () => {
+    // The Trends / History segments at the top of that tab already say where
+    // you are, so a visible "History" heading above them was a third label for
+    // the same place. The <h1> stays in the document — it is the page's name
+    // for screen readers and headings navigation — but only Trends hides it;
+    // Home and Settings keep theirs on screen.
+    renderApp();
+    const title = () => screen.getByRole("heading", { level: 1 });
+
+    goTo("Trends");
+    expect(title()).toHaveTextContent("Trends");
+    expect(title()).toHaveClass("visually-hidden");
+    expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
+
+    goTo("Settings");
+    expect(title()).toHaveTextContent("Settings");
+    expect(title()).not.toHaveClass("visually-hidden");
+
+    goTo("Home");
+    expect(title()).not.toHaveClass("visually-hidden");
+  });
+
+  it("hands dropped focus to the selected segment on Trends, never the hidden title", async () => {
+    // The title is the usual place for focus that has nowhere else to go. On
+    // Trends it is visually hidden, so focus landing there would be a ring
+    // nobody can see (WCAG 2.4.7) — the selected segment, the first thing on
+    // that screen, takes it instead. Driven through the storage banner's
+    // dismiss, which removes itself and rescues focus from <body>.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("QuotaExceededError");
+      });
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /Log a shot/ }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Save shot",
+      }),
+    );
+    dismissSheet();
+    await sheetGone();
+    setItem.mockRestore();
+
+    goTo("Trends");
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.getByRole("tab", { name: "Trends" })).toHaveFocus();
   });
 
   it("'See all' on the Home teaser opens History", () => {
@@ -841,11 +893,11 @@ describe("App — editing from History", () => {
     // rather than a page arriving.
     const screen_ = () => document.querySelector(".app-screen")!;
 
-    goTo("History");
+    goTo("Trends");
     goTo("Home");
     expect(screen_().className).not.toContain("app-screen--back");
 
-    goTo("History");
+    goTo("Trends");
     swipeRightGesture();
     expect(screen_().className).toContain("app-screen--back");
     // ...and the tab bar is outside it: a transform on an ancestor would become
@@ -891,7 +943,7 @@ describe("App — editing from History", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     swipeRight();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(current()).toBe("History");
+    expect(current()).toBe("Trends");
   });
 
   it("opens a teaser shot's editor over Home, and stays there", () => {
@@ -2104,7 +2156,7 @@ describe("focus is never left on <body>", () => {
     // pass vacuously — there is no stranding to detect if nothing was held.
     renderApp();
     const nav = () => within(screen.getByRole("navigation"));
-    for (const tab of ["History", "Settings", "Home"] as const) {
+    for (const tab of ["Trends", "Settings", "Home"] as const) {
       const button = nav().getByRole("button", { name: tab });
       button.focus();
       withFocusGuard(`after navigating to ${tab}`, () =>
@@ -2197,7 +2249,7 @@ describe("the post-log acknowledgement", () => {
     await logAShot();
     expect(announced()).toBe(ACK);
 
-    goTo("History");
+    goTo("Trends");
     expect(announced()).toBe("");
   });
 
@@ -2325,7 +2377,7 @@ describe("the post-log acknowledgement", () => {
     await logAShot();
     expect(greeting()).toBe(ACK);
 
-    goTo("History");
+    goTo("Trends");
     goTo("Home");
     expect(greeting()).toBe(milestone);
   });
@@ -2930,7 +2982,7 @@ describe("the post-log wash", () => {
     renderApp();
     await logAShot();
 
-    goTo("History");
+    goTo("Trends");
     goTo("Home");
 
     expect(document.querySelectorAll(".shot-list-item--washing")).toHaveLength(
@@ -3068,7 +3120,7 @@ describe("dismissing the first-run card", () => {
     act(() => void vi.advanceTimersByTime(CONFIRM_MS));
 
     const nav = document.querySelector("#main-nav") as HTMLElement;
-    const history = within(nav).getByRole("button", { name: "History" });
+    const history = within(nav).getByRole("button", { name: "Trends" });
     history.focus(); // a real tap focuses the control
     fireEvent.click(history);
     act(() => void vi.advanceTimersByTime(SHEET_EXIT_MS * 4));
@@ -3099,7 +3151,7 @@ describe("dismissing the first-run card", () => {
 
     const nav = document.querySelector("#main-nav") as HTMLElement;
     // No .focus() — the tap lands, focus stays nowhere, exactly as on iOS.
-    fireEvent.click(within(nav).getByRole("button", { name: "History" }));
+    fireEvent.click(within(nav).getByRole("button", { name: "Trends" }));
     expect(document.activeElement).toBe(document.body);
 
     act(() => void vi.advanceTimersByTime(SHEET_EXIT_MS * 4));

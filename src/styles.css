@@ -127,6 +127,12 @@ body {
    screen, costing ~100px of phone viewport; the privacy promise now lives once
    in the footer, where it stays visible without repeating a marketing block
    above every view. */
+/* Trends has no visible title (its segments name the screen), so the space a
+   title would have pushed down goes too. */
+.app-header--no-title {
+  margin-bottom: 0;
+}
+
 .app-title {
   font-size: 1.5rem;
   letter-spacing: 0.01em;
