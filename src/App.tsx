@@ -1,5 +1,5 @@
 // src/App.tsx
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShotForm, type ShotDraft } from "./components/ShotForm";
 import { optionalField, type OptionalFieldId } from "./utils/optionalFields";
@@ -36,7 +36,7 @@ import { lastShotSiteSentence } from "./utils/trendsSites";
 
 const VIEW_TITLES: Record<View, string> = {
   home: "T-Shot Tracker",
-  history: "History",
+  history: "Trends",
   settings: "Settings",
 };
 
@@ -175,6 +175,24 @@ const App: React.FC = () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  /** The selected Trends / History segment, while that tab is showing. */
+  const segmentTabRef = useRef<HTMLButtonElement | null>(null);
+  /**
+   * Where focus goes when it has nowhere better: the top of whatever screen is
+   * showing. That is the page title on Home and Settings, but the Trends tab's
+   * title is visually hidden (its segments already say where you are), and a
+   * ring on an invisible heading is a keyboard user losing their place — so
+   * there it is the selected segment. Read live, not captured: the Modal and
+   * the storage banner consult it long after the view may have changed.
+   */
+  const screenTopRef = useMemo<React.RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        return segmentTabRef.current ?? titleRef.current;
+      },
+    }),
+    [],
+  );
   /** The sheet's heading — where focus lands when it opens. Not the date field:
    *  focusing that by script throws up the date wheel on iOS and Android. */
   const sheetHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -666,7 +684,7 @@ const App: React.FC = () => {
           const nav = document.getElementById("main-nav");
           if (!nav) return; // let the browser do its default thing
           e.preventDefault();
-          handOffFocus(nav, titleRef);
+          handOffFocus(nav, screenTopRef);
         }}
       >
         Skip to navigation
@@ -680,11 +698,22 @@ const App: React.FC = () => {
           `position: fixed` descendants, so animating a wrapper that held the tab
           bar would drag the bar along with the screen for the duration. */}
       <div className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}>
-        <header className="app-header">
+        {/* On Trends the title is for screen readers only: the Trends / History
+          segments directly below already name the screen, and a visible heading
+          above them was a third label for one place. It stays focusable because
+          the swipe back parks focus on it for the instant before Home renders,
+          where it is visible again. */}
+        <header
+          className={`app-header${view === "history" ? " app-header--no-title" : ""}`}
+        >
           {/* Focusable only as a programmatic target: where focus lands if the
             sheet closes because its shot vanished, so the opener no longer
             exists to restore to (WAI-ARIA APG — never drop focus to <body>). */}
-          <h1 className="app-title" ref={titleRef} tabIndex={-1}>
+          <h1
+            className={`app-title${view === "history" ? " visually-hidden" : ""}`}
+            ref={titleRef}
+            tabIndex={-1}
+          >
             {VIEW_TITLES[view]}
           </h1>
         </header>
@@ -725,7 +754,7 @@ const App: React.FC = () => {
           document.body,
         )}
 
-        <StorageBanner returnFocusRef={titleRef} />
+        <StorageBanner returnFocusRef={screenTopRef} />
 
         {view === "home" && (
           <main className="app-main">
@@ -831,6 +860,7 @@ const App: React.FC = () => {
             <HistorySegments
               segment={historySegment}
               onChange={setHistorySegment}
+              selectedTabRef={segmentTabRef}
             >
               {historySegment === "trends" ? (
                 <TrendsView
@@ -876,7 +906,7 @@ const App: React.FC = () => {
             closing={closing}
             initialFocusRef={focusField ? focusFieldRef : sheetHeadingRef}
             restoreFocusRef={sheetReturnRef}
-            fallbackFocusRef={titleRef}
+            fallbackFocusRef={screenTopRef}
           >
             <ShotForm
               // Remount on a change of subject, so the form re-seeds from the new

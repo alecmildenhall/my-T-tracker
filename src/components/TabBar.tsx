@@ -1,8 +1,9 @@
 // src/components/TabBar.tsx
-// The three-destination bottom navigation: Home, History, Settings. Three is the
+// The three-destination bottom navigation: Home, Trends, Settings. Three is the
 // count both Material (3–5 destinations) and Apple's HIG endorse — fewer wants a
 // segmented control, more wants a drawer. Charts do not get a fourth tab: they
-// share the History tab behind a Trends/History segmented control (slice D).
+// share the Trends tab with the full list, behind a Trends/History segmented
+// control (slice D).
 //
 // Icons are hand-rolled inline SVG rather than an icon library: no dependency and
 // no CDN request, which the privacy model requires. They're aria-hidden because
@@ -23,9 +24,8 @@ const HomeIcon = () => (
   </svg>
 );
 
-// A rising line chart: History is the "your data and trends" destination, which
-// is what it becomes in full once charts land beside the list.
-const HistoryIcon = () => (
+// A rising line chart: the charts and the full list of shots live here.
+const TrendsIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 4v16h16" />
@@ -43,7 +43,7 @@ const SettingsIcon = () => (
 
 const TABS: { view: View; label: string; Icon: React.FC }[] = [
   { view: "home", label: "Home", Icon: HomeIcon },
-  { view: "history", label: "History", Icon: HistoryIcon },
+  { view: "history", label: "Trends", Icon: TrendsIcon },
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
 
