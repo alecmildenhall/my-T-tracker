@@ -65,6 +65,24 @@ describe("TrendsView — empty and short histories", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("says the range is empty, rather than promising a future shot, when every shot is older than it", () => {
+    // Found in the UI pass: with shots logged only a year ago, the default
+    // 6-month view said "Shows up from the next shot you log." and, when not
+    // tracking, asked you to answer a question you already had.
+    const old: ShotEntry[] = [
+      { id: "o1", date: "2025-12-03", plannedFor: "2025-12-03", offDays: "none" },
+      { id: "o2", date: "2026-01-07", plannedFor: "2026-01-07", offDays: "none" },
+    ];
+    for (const profile of [weekly, notTracking]) {
+      const { unmount } = render(<Harness shots={old} profile={profile} />);
+      expect(screen.getByText("0 shots logged in the last 6 months.")).toBeInTheDocument();
+      expect(screen.getByText("No shots in this time range.")).toBeInTheDocument();
+      expect(screen.queryByText(/Shows up from|fills in/)).toBeNull();
+      expect(screen.queryByRole("slider")).toBeNull();
+      unmount();
+    }
+  });
+
   it("offers no range buttons when the history is shorter than every range", () => {
     render(
       <Harness shots={[{ id: "x", date: "2026-12-09", plannedFor: "2026-12-09" }]} />,

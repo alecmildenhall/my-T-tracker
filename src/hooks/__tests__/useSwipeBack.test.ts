@@ -111,6 +111,23 @@ describe("useSwipeBack", () => {
     input.remove();
   });
 
+  it("leaves sliders alone, including what is inside one", () => {
+    // Scrubbing a slider rightwards is a quick left-to-right drag, the same
+    // shape as a back swipe. The Trends timing chart is an SVG role="slider",
+    // and a touch lands on a dot or line inside it.
+    const slider = document.createElement("div");
+    slider.setAttribute("role", "slider");
+    const dot = document.createElement("span");
+    slider.appendChild(dot);
+    document.body.appendChild(slider);
+    const onBack = vi.fn();
+    renderHook(() => useSwipeBack(true, onBack));
+    fire("touchstart", [touch(40, 400, dot)]);
+    fire("touchend", [], [touch(300, 400, dot)]);
+    expect(onBack).not.toHaveBeenCalled();
+    slider.remove();
+  });
+
   it("does nothing at all when disabled", () => {
     // How the caller says "nothing to go back to" (Home) or "something is
     // covering the screen" (an open sheet).

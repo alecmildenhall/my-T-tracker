@@ -8,6 +8,7 @@ import {
   fireEvent,
   within,
   waitFor,
+  act,
 } from "@testing-library/react";
 import App from "../App";
 import { ShotsProvider } from "../context/ShotsContext";
@@ -164,5 +165,43 @@ describe("App — editing from a chart", () => {
       within(details).getByRole("button", { name: "Add injection pain" }),
     );
     expect(screen.getByRole("radio", { name: "None" })).toHaveFocus();
+  });
+});
+
+describe("App — scrubbing the timing chart is not a back swipe", () => {
+  // useSwipeBack listens on window for a quick left-to-right touch, which is
+  // exactly what scrubbing the chart rightwards looks like. Without excluding
+  // the chart, dragging through your shots took you to Home.
+  const touch = (x: number, y: number, target: EventTarget) =>
+    ({ clientX: x, clientY: y, target }) as unknown as Touch;
+  const fire = (type: string, touches: Touch[], changed: Touch[] = touches) => {
+    const e = new Event(type) as TouchEvent;
+    Object.assign(e, { touches, changedTouches: changed });
+    act(() => {
+      window.dispatchEvent(e);
+    });
+  };
+  const swipeRight = (target: EventTarget) => {
+    fire("touchstart", [touch(40, 400, target)]);
+    fire("touchend", [], [touch(240, 405, target)]);
+  };
+
+  it("stays on Trends when the swipe starts on the chart", () => {
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    goTo("History");
+    swipeRight(screen.getByRole("slider"));
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("still goes Home when the same swipe starts off the chart", () => {
+    // The control: proves the gesture above was one that would have fired.
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    goTo("History");
+    swipeRight(screen.getByText("3 shots logged."));
+    expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
   });
 });

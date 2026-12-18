@@ -126,11 +126,14 @@ export function timingPoints(shots: readonly ShotEntry[]): TimingPoint[] {
 export function timingHeadline(points: readonly TimingPoint[]): string {
   const total = points.length;
   const on = points.filter((p) => p.daysFrom === 0).length;
-  if (on === total) {
-    return total === 1
-      ? "All 1 shot was taken on the planned day."
-      : `All ${total} shots were taken on the planned day.`;
+  // One shot gets its own sentence: "All 1 shot" and "None of your 1 shots"
+  // are what the general shapes say at n = 1, and neither is English.
+  if (total === 1) {
+    return on === 1
+      ? "Your shot was taken on the planned day."
+      : "Your shot wasn't taken on the planned day.";
   }
+  if (on === total) return `All ${total} shots were taken on the planned day.`;
   if (on === 0) return `None of your ${total} shots were taken on the planned day.`;
   return `${on} of ${total} shots were taken on the planned day.`;
 }

@@ -109,7 +109,7 @@ describe("timing", () => {
     const on = (d: string) => shot(d, { plannedFor: d });
     const late = shot("2026-12-10", { plannedFor: "2026-12-09" });
     expect(timingHeadline(timingPoints([on("2026-12-01")]))).toBe(
-      "All 1 shot was taken on the planned day.",
+      "Your shot was taken on the planned day.",
     );
     expect(
       timingHeadline(timingPoints([on("2026-12-01"), on("2026-12-08")])),
@@ -118,7 +118,10 @@ describe("timing", () => {
       "1 of 2 shots were taken on the planned day.",
     );
     expect(timingHeadline(timingPoints([late]))).toBe(
-      "None of your 1 shots were taken on the planned day.",
+      "Your shot wasn't taken on the planned day.",
+    );
+    expect(timingHeadline(timingPoints([late, late]))).toBe(
+      "None of your 2 shots were taken on the planned day.",
     );
   });
 

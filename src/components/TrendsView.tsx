@@ -106,7 +106,13 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
               {shotsLoggedSentence(inRange.length, inForce)}
             </p>
           </section>
-          {tracking ? (
+          {inRange.length === 0 ? (
+            // Shots exist, just none this recent. Neither chart's own empty
+            // line fits: both promise something a future shot will bring.
+            <section className="trends__card">
+              <p className="trends__empty">No shots in this time range.</p>
+            </section>
+          ) : tracking ? (
             <TimingCard
               shots={inRange}
               rolling={effectiveScheduleMode(profile) === "rolling"}
