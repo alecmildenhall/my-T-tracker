@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useRef,
   useCallback,
+  useLayoutEffect,
 } from "react";
 import {
   OFF_DAYS_PATTERNS,
@@ -57,6 +58,7 @@ import {
   takenDateRange,
 } from "../utils/civilDate";
 import { newId } from "../utils/id";
+import type { ShotField } from "./ShotDetailsSheet";
 import { SuggestionChips } from "./SuggestionChips";
 import { handOffFocus } from "../utils/focus";
 import { sortShots } from "../utils/shotQuery";
@@ -313,6 +315,12 @@ interface ShotFormProps {
    *  dismissal keeps or discards. A ref rather than a change callback: the parent
    *  asks, instead of being told and having to remember why. */
   liveDraftRef?: React.RefObject<ShotDraft | null>;
+  /** Open on this field rather than at the top — "Add" on a chart's shot sheet
+   *  lands where the blank is. The form writes the element into
+   *  `focusFieldRef` before the dialog hands focus over, falling back to the
+   *  heading when the field is not asked here (so never to the ✕). */
+  focusField?: ShotField;
+  focusFieldRef?: React.RefObject<HTMLElement | null>;
 }
 
 /**
@@ -414,6 +422,8 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   draft,
   liveDraftRef,
   headingRef: externalHeadingRef,
+  focusField,
+  focusFieldRef,
 }) => {
   // Values that genuinely stay the same shot-to-shot start pre-filled from the
   // last shot, so their field is already filled and their chip already selected.
@@ -1112,6 +1122,28 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   // sheet's <h2>, scrolling to the top away from the question just answered.
   // The pain and off-days Clear controls both return focus to their own group.
   const firstLumpChipRef = useRef<HTMLInputElement>(null);
+  const doseInputRef = useRef<HTMLInputElement>(null);
+  const siteInputRef = useRef<HTMLInputElement>(null);
+  // Tell the dialog where to land BEFORE it looks: a layout effect here runs
+  // ahead of Modal's passive one. The first answer of a group, not the group,
+  // because a radio is what can hold focus. A field this shot does not ask
+  // (soreness on a shot two days old) falls back to the heading, the sheet's
+  // usual landing, rather than to whatever happens to be first — the ✕.
+  useLayoutEffect(() => {
+    if (!focusFieldRef) return;
+    const byField: Record<ShotField, React.RefObject<HTMLElement | null>> = {
+      dose: doseInputRef,
+      site: siteInputRef,
+      pain: firstPainChipRef,
+      offDays: firstOffDaysChipRef,
+      soreness: firstSorenessChipRef,
+      lump: firstLumpChipRef,
+      bleeding: { current: firstOptionalChipRefs.current.bleeding ?? null },
+      cramping: { current: firstOptionalChipRefs.current.cramping ?? null },
+    };
+    focusFieldRef.current =
+      (focusField ? byField[focusField].current : null) ?? headingRef.current;
+  }, [focusField, focusFieldRef, headingRef]);
   /**
    * What these two fields show untouched: whatever the subject shot already has
    * on record, so an existing answer is visible and changeable rather than
@@ -1889,6 +1921,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             <label>
               Dose (mg)
               <input
+                ref={doseInputRef}
                 type="number"
                 min={0}
                 // "any", not 1: fractional doses are ordinary (62.5mg, 12.5mg when
@@ -1932,6 +1965,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             <label>
               Injection site
               <input
+                ref={siteInputRef}
                 type="text"
                 value={injectionSite}
                 onChange={(e) => setInjectionSite(e.target.value)}
@@ -2182,7 +2216,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                     accessible name computed as "...felt off?The 13 days..." —
                     measured. The span is `display: block`, so nothing shows the
                     join on screen and only the NAME is wrong. */}
-                Any days you felt off?{" "}
+                Any days your mood or energy felt off?{" "}
                 {/* The recall window, named rather than assumed. Never "this week":
                 cadence here runs from 3 to 14 days, so a fixed word would be
                 wrong for most people. It says which shot you are answering
@@ -2274,7 +2308,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
 
 
         {/* The opt-in questions, only while switched on in Settings. Right after
-            "Any days you felt off?" because they ask about the same stretch of
+            "Any days your mood or energy felt off?" because they ask about the same stretch of
             days, and before "Your previous shot", which is about the site.
 
             One field: the same shape as off days, the window inside the legend.

@@ -19,7 +19,7 @@ import {
 } from "../types/shot";
 import { painLabel } from "./painLabel";
 import { offDaysLabel } from "./offDaysLabel";
-import { sorenessLabel } from "./soreness";
+import { sorenessShortLabel } from "./soreness";
 import type { Profile } from "../types/profile";
 import { OPTIONAL_FIELDS, isFieldOn, type OptionalFieldDef } from "./optionalFields";
 
@@ -46,11 +46,11 @@ export const OFF_DAYS_BANDS: { id: OffDaysPattern; label: string }[] =
   OFF_DAYS_PATTERNS.map((id) => ({ id, label: offDaysLabel(id) }));
 
 /** The soreness facet's options, derived from the same enum for the same
- *  reason — and labelled with `sorenessLabel`, the STANDALONE wording, because
- *  in a filter there is no question above the control to supply the frame.
- *  "Several days" alone is several days of what. */
+ *  reason — and labelled with `sorenessShortLabel`, the log sheet's own words,
+ *  because the filter is labelled with the log sheet's question ("How long was
+ *  it sore?"), which supplies the frame the short answers need. */
 export const SORENESS_BANDS: { id: SorenessDuration; label: string }[] =
-  SORENESS_DURATIONS.map((id) => ({ id, label: sorenessLabel(id) }));
+  SORENESS_DURATIONS.map((id) => ({ id, label: sorenessShortLabel(id) }));
 
 /** The lump facet's two answers. Not derived from an enum because there isn't
  *  one — the value is a boolean — so the mapping between what the <select>

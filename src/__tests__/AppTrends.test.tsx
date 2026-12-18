@@ -1,0 +1,283 @@
+// The History tab's Trends segment, as App wires it: which segment you land on,
+// how Home reaches it, and that editing a shot from a chart opens the real log
+// sheet and brings you back to the chart.
+import { describe, it, expect, beforeEach } from "vitest";
+import {
+  render,
+  screen,
+  fireEvent,
+  within,
+  waitFor,
+  act,
+} from "@testing-library/react";
+import App from "../App";
+import { ShotsProvider } from "../context/ShotsContext";
+import { ProfileProvider } from "../context/ProfileContext";
+import { StorageHealthProvider } from "../context/StorageHealthContext";
+import type { ShotEntry } from "../types/shot";
+import { STORAGE_KEYS } from "../storageKeys";
+import { addDaysCivil } from "../utils/schedule";
+import { todayLocalISO } from "../utils/datetime";
+import { expectFocusSettled } from "../test/focus";
+
+const renderApp = () =>
+  render(
+    <StorageHealthProvider>
+      <ShotsProvider>
+        <ProfileProvider>
+          <App />
+        </ProfileProvider>
+      </ShotsProvider>
+    </StorageHealthProvider>,
+  );
+
+const seedShots = (shots: ShotEntry[]) =>
+  localStorage.setItem(STORAGE_KEYS.shots, JSON.stringify(shots));
+const seedRolling = () =>
+  localStorage.setItem(
+    STORAGE_KEYS.profile,
+    JSON.stringify({ intervalDays: 7, scheduleMode: "rolling" }),
+  );
+
+const goTo = (tab: "Home" | "History" | "Settings") =>
+  fireEvent.click(
+    within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
+  );
+
+const segment = (name: "Trends" | "History") =>
+  screen.getByRole("tab", { name });
+
+const sheetGone = () =>
+  waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), {
+    timeout: 3000,
+  });
+
+// Relative to the real today, so the 6-month default range always holds them.
+const today = todayLocalISO();
+const ago = (n: number) => addDaysCivil(today, -n);
+const shots: ShotEntry[] = [
+  { id: "a", date: ago(21) },
+  { id: "b", date: ago(14), plannedFor: ago(14), offDays: "none" },
+  { id: "c", date: ago(5), plannedFor: ago(7), offDays: "right-before" },
+];
+
+beforeEach(() => localStorage.clear());
+
+describe("App — History tab segments", () => {
+  it("opens the History tab on Trends", () => {
+    seedShots(shots);
+    renderApp();
+    goTo("History");
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("3 shots logged.")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Search notes/)).not.toBeInTheDocument();
+  });
+
+  it("switches to the list with the History segment", () => {
+    seedShots(shots);
+    renderApp();
+    goTo("History");
+    fireEvent.click(segment("History"));
+    expect(segment("History")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByPlaceholderText(/Search notes/)).toBeInTheDocument();
+  });
+
+  it("moves between the segments with the arrow keys, as tabs do", () => {
+    seedShots(shots);
+    renderApp();
+    goTo("History");
+    segment("Trends").focus();
+    fireEvent.keyDown(segment("Trends"), { key: "ArrowRight" });
+    expect(segment("History")).toHaveFocus();
+    expect(segment("History")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("'See all' on the Home teaser opens the list, not the charts", () => {
+    seedShots(shots);
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /See all/ }));
+    expect(segment("History")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByPlaceholderText(/Search notes/)).toBeInTheDocument();
+  });
+});
+
+describe("App — Home's shots-logged card", () => {
+  it("is not shown before the first shot", () => {
+    renderApp();
+    expect(screen.queryByRole("button", { name: /shots? logged/ })).not.toBeInTheDocument();
+  });
+
+  it("counts every shot and opens Trends", () => {
+    seedShots(shots);
+    renderApp();
+    goTo("History");
+    fireEvent.click(segment("History"));
+    goTo("Home");
+    fireEvent.click(screen.getByRole("button", { name: /^3 shots logged\./ }));
+    expect(screen.getByRole("heading", { name: "History" })).toBeInTheDocument();
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("App — editing from a chart", () => {
+  const openSeeThisShot = () => {
+    goTo("History");
+    const s = screen.getByRole("slider", { name: /timing/i });
+    fireEvent.keyDown(s, { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    return screen.getByRole("dialog");
+  };
+
+  it("opens the full log sheet and comes back to Trends when it closes", async () => {
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    const details = openSeeThisShot();
+    fireEvent.click(
+      within(details).getByRole("button", { name: "Edit this shot" }),
+    );
+    const sheet = screen.getByRole("dialog", { name: "Edit shot" });
+    // The real form, not a cut-down copy of it.
+    expect(within(sheet).getByLabelText(/Notes/)).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel editing" }));
+    await sheetGone();
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+    await expectFocusSettled("after the editor opened from Trends closes");
+    expect(screen.getByRole("button", { name: "See this shot" })).toHaveFocus();
+  });
+
+  it("lands on the field that was added", () => {
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    const details = openSeeThisShot();
+    fireEvent.click(within(details).getByRole("button", { name: "Add dose" }));
+    expect(screen.getByRole("spinbutton", { name: /Dose/ })).toHaveFocus();
+  });
+
+  it("lands on the first answer of a question that was added", () => {
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    const details = openSeeThisShot();
+    fireEvent.click(
+      within(details).getByRole("button", { name: "Add injection pain" }),
+    );
+    expect(screen.getByRole("radio", { name: "None" })).toHaveFocus();
+  });
+});
+
+describe("App — scrubbing the timing chart is not a back swipe", () => {
+  // useSwipeBack listens on window for a quick left-to-right touch, which is
+  // exactly what scrubbing the chart rightwards looks like. Without excluding
+  // the chart, dragging through your shots took you to Home.
+  const touch = (x: number, y: number, target: EventTarget) =>
+    ({ clientX: x, clientY: y, target }) as unknown as Touch;
+  const fire = (type: string, touches: Touch[], changed: Touch[] = touches) => {
+    const e = new Event(type) as TouchEvent;
+    Object.assign(e, { touches, changedTouches: changed });
+    act(() => {
+      window.dispatchEvent(e);
+    });
+  };
+  const swipeRight = (target: EventTarget) => {
+    fire("touchstart", [touch(40, 400, target)]);
+    fire("touchend", [], [touch(240, 405, target)]);
+  };
+
+  it("stays on Trends when the swipe starts on the chart", () => {
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    goTo("History");
+    swipeRight(screen.getByRole("slider"));
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("still goes Home when the same swipe starts off the chart", () => {
+    // The control: proves the gesture above was one that would have fired.
+    seedShots(shots);
+    seedRolling();
+    renderApp();
+    goTo("History");
+    swipeRight(screen.getByText("3 shots logged."));
+    expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
+  });
+});
+
+describe("App — the opt-in fields on See this shot", () => {
+  // The details sheet lists the log form's questions, so a field that is on
+  // belongs there too, named as the user named it, with Add landing on it.
+  const seedProfile = (p: object) =>
+    localStorage.setItem(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ intervalDays: 7, scheduleMode: "rolling", ...p }),
+    );
+  const openLatest = () => {
+    goTo("History");
+    const s = screen.getByRole("slider", { name: /timing/i });
+    fireEvent.keyDown(s, { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    return screen.getByRole("dialog");
+  };
+  const withAnswers: ShotEntry[] = [
+    { id: "a", date: ago(14), plannedFor: ago(14) },
+    {
+      id: "b",
+      date: ago(7),
+      plannedFor: ago(7),
+      bleeding: "light",
+    },
+  ];
+
+  it("shows each field that is on, by its chosen name, with a blank as not answered", () => {
+    seedShots(withAnswers);
+    seedProfile({ bleedingOn: true, bleedingName: "Period", crampingOn: true });
+    renderApp();
+    const d = openLatest();
+    const row = (term: string) =>
+      within(d).getByText(term, { selector: "dt" }).parentElement!;
+    expect(within(row("Period")).getByText("Light")).toBeInTheDocument();
+    expect(within(row("Cramping")).getByText("Not answered")).toBeInTheDocument();
+  });
+
+  it("shows nothing for a field that is off, even with an answer stored", () => {
+    seedShots(withAnswers);
+    seedProfile({});
+    renderApp();
+    const d = openLatest();
+    expect(within(d).queryByText("Bleeding")).toBeNull();
+    expect(within(d).queryByText("Light")).toBeNull();
+    expect(within(d).queryByText("Cramping")).toBeNull();
+  });
+
+  it("lands on the field's first answer when it is added", () => {
+    seedShots(withAnswers);
+    seedProfile({ crampingOn: true, crampingName: "Aches" });
+    renderApp();
+    const d = openLatest();
+    fireEvent.click(within(d).getByRole("button", { name: "Add aches" }));
+    const sheet = screen.getByRole("dialog", { name: "Edit shot" });
+    const aches = within(sheet).getByRole("group", { name: /^Aches/ });
+    expect(within(aches).getByRole("radio", { name: "None" })).toHaveFocus();
+  });
+
+  it("offers no Add after a same-day previous shot, where the sheet does not ask", () => {
+    seedShots([
+      { id: "a", date: ago(7), plannedFor: ago(7) },
+      { id: "b", date: ago(7) },
+    ]);
+    seedProfile({ bleedingOn: true });
+    renderApp();
+    goTo("History");
+    fireEvent.click(screen.getByRole("tab", { name: "Trends" }));
+    // Either shot may be the one opened; neither is asked about here when it
+    // is the later of the two, and the earlier one has no previous shot.
+    const s = screen.getByRole("slider", { name: /timing/i });
+    fireEvent.keyDown(s, { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    const d = screen.getByRole("dialog");
+    expect(within(d).queryByRole("button", { name: "Add bleeding" })).toBeNull();
+  });
+});
