@@ -221,3 +221,79 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
   });
 });
+
+describe("App — the opt-in fields on See this shot", () => {
+  // The details sheet lists the log form's questions, so a field that is on
+  // belongs there too, named as the user named it, with Add landing on it.
+  const seedProfile = (p: object) =>
+    localStorage.setItem(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ intervalDays: 7, scheduleMode: "rolling", ...p }),
+    );
+  const openLatest = () => {
+    goTo("History");
+    const s = screen.getByRole("slider", { name: /timing/i });
+    fireEvent.keyDown(s, { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    return screen.getByRole("dialog");
+  };
+  const withAnswers: ShotEntry[] = [
+    { id: "a", date: ago(14), plannedFor: ago(14) },
+    {
+      id: "b",
+      date: ago(7),
+      plannedFor: ago(7),
+      bleeding: "light",
+    },
+  ];
+
+  it("shows each field that is on, with a blank as not answered", () => {
+    seedShots(withAnswers);
+    seedProfile({ bleedingOn: true, crampingOn: true });
+    renderApp();
+    const d = openLatest();
+    const row = (term: string) =>
+      within(d).getByText(term, { selector: "dt" }).parentElement!;
+    expect(within(row("Bleeding")).getByText("Light")).toBeInTheDocument();
+    expect(within(row("Cramping")).getByText("Not answered")).toBeInTheDocument();
+  });
+
+  it("shows nothing for a field that is off, even with an answer stored", () => {
+    seedShots(withAnswers);
+    seedProfile({});
+    renderApp();
+    const d = openLatest();
+    expect(within(d).queryByText("Bleeding")).toBeNull();
+    expect(within(d).queryByText("Light")).toBeNull();
+    expect(within(d).queryByText("Cramping")).toBeNull();
+  });
+
+  it("lands on the field's first answer when it is added", () => {
+    seedShots(withAnswers);
+    seedProfile({ crampingOn: true });
+    renderApp();
+    const d = openLatest();
+    fireEvent.click(within(d).getByRole("button", { name: "Add cramping" }));
+    const sheet = screen.getByRole("dialog", { name: "Edit shot" });
+    const cramping = within(sheet).getByRole("group", { name: /^Cramping/ });
+    expect(within(cramping).getByRole("radio", { name: "None" })).toHaveFocus();
+  });
+
+  it("offers no Add after a same-day previous shot, where the sheet does not ask", () => {
+    seedShots([
+      { id: "a", date: ago(7), plannedFor: ago(7) },
+      { id: "b", date: ago(7) },
+    ]);
+    seedProfile({ bleedingOn: true });
+    renderApp();
+    goTo("History");
+    fireEvent.click(screen.getByRole("tab", { name: "Trends" }));
+    // Either shot may be the one opened; neither is asked about here when it
+    // is the later of the two, and the earlier one has no previous shot.
+    const s = screen.getByRole("slider", { name: /timing/i });
+    fireEvent.keyDown(s, { key: "End" });
+    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    const d = screen.getByRole("dialog");
+    expect(within(d).queryByRole("button", { name: "Add bleeding" })).toBeNull();
+  });
+});

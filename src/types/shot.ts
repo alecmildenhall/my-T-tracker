@@ -125,6 +125,47 @@ export function isSorenessDuration(value: unknown): value is SorenessDuration {
   );
 }
 
+/**
+ * The two OPT-IN questions: bleeding and cramping since the previous shot.
+ *
+ * Both are off until the user turns them on in Settings (see
+ * `utils/optionalFields.ts`), because wrongly SHOWING them risks dysphoria and
+ * cannot be undone, while wrongly hiding them costs one switch. Turning one off
+ * hides it; it never deletes what was logged.
+ *
+ * Plain amounts, never "breakthrough" or any word that presumes no bleeding is
+ * the baseline: some people bleed regularly on T and that is their normal.
+ * Whether an answer is "expected" lives with the user, not in the model.
+ *
+ * `undefined` is NOT `"none"`, as with pain: one says nothing happened, the
+ * other says nobody answered.
+ */
+export const BLEEDING_AMOUNTS = ["none", "spotting", "light", "heavy"] as const;
+
+export type BleedingAmount = (typeof BLEEDING_AMOUNTS)[number];
+
+export function isBleedingAmount(value: unknown): value is BleedingAmount {
+  return (
+    typeof value === "string" &&
+    (BLEEDING_AMOUNTS as readonly string[]).includes(value)
+  );
+}
+
+/** Same four words as injection pain, deliberately — one scale to learn — but
+ *  its own type, because it is a different question and a chart must never be
+ *  able to mix the two up. Cramping on T often comes with no bleeding at all,
+ *  which is why it is a separate field and not a detail of bleeding. */
+export const CRAMPING_LEVELS = ["none", "mild", "moderate", "severe"] as const;
+
+export type CrampingLevel = (typeof CRAMPING_LEVELS)[number];
+
+export function isCrampingLevel(value: unknown): value is CrampingLevel {
+  return (
+    typeof value === "string" &&
+    (CRAMPING_LEVELS as readonly string[]).includes(value)
+  );
+}
+
 // Core model for a single HRT shot log.
 // Intentionally PII-free: only HRT-related fields.
 export interface ShotEntry {
@@ -148,6 +189,10 @@ export interface ShotEntry {
    *  would make every chart join two rows to learn where the sore one was. */
   afterSoreness?: SorenessDuration;
   afterLump?: boolean;
+  /** Opt-in, about the interval before this shot — the same window as
+   *  `offDays`. Kept when the question is switched off; see BLEEDING_AMOUNTS. */
+  bleeding?: BleedingAmount;
+  cramping?: CrampingLevel;
   notes?: string; // long-form notes
   /** The day this shot was meant to be, frozen at save time (YYYY-MM-DD).
    *

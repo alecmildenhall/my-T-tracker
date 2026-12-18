@@ -13,6 +13,7 @@ import { APP_NAME, APP_VERSION, FORMAT_VERSION } from "../appMeta";
 import type { Backup } from "./shotSchema";
 import { compareShotsChrono } from "./sortShots";
 import { pickProfileFields, pickShotFields } from "./backupDto";
+import { answerLabel, fieldsOn } from "./optionalFields";
 
 /** Oldest-first, matching how shots are stored and how a reader expects a log.
  *  Ties (same date, and time is optional) keep the order they were logged in:
@@ -48,7 +49,7 @@ export function toJson(shots: ShotEntry[], profile: Profile = {}): string {
   return JSON.stringify(buildBackup(shots, profile), null, 2);
 }
 
-const CSV_COLUMNS: Array<{
+type CsvColumn = {
   header: string;
   key: keyof ShotEntry;
   /** Optional gate on the raw stored value, for columns whose validity the
@@ -56,7 +57,9 @@ const CSV_COLUMNS: Array<{
   usable?: (value: unknown) => boolean;
   /** Optional rendering, for a stored value that is not readable on its own. */
   format?: (value: unknown) => string;
-}> = [
+};
+
+const CSV_COLUMNS: CsvColumn[] = [
   { header: "date", key: "date" },
   // Beside the date it belongs to, so a provider reading the CSV can see the
   // gap without arithmetic. Empty for shots logged before a cadence was set.
@@ -172,11 +175,36 @@ export function escapeCsvCell(value: string | number | undefined): string {
  * Flat CSV export, chronological. Prefixed with a UTF-8 BOM so Excel opens
  * non-ASCII notes in the right encoding. Rows use CRLF per RFC 4180.
  */
-export function toCsv(shots: ShotEntry[]): string {
-  const rows = [CSV_COLUMNS.map((c) => c.header).join(",")];
+/**
+ * The columns this user's CSV carries. The opt-in questions (bleeding,
+ * cramping) get a column only while switched on, placed before notes so notes
+ * stay last. Off means the file a provider reads says nothing about the subject,
+ * not even an empty column header naming it. The JSON backup is different on
+ * purpose: it keeps every answer, because it is the user's own copy and turning
+ * a switch off must never delete anything.
+ */
+function csvColumns(profile: Profile): CsvColumn[] {
+  const optional: CsvColumn[] = fieldsOn(profile).map((def) => ({
+    header: def.id,
+    key: def.shotKey,
+    usable: def.isAnswer,
+    format: (v) => answerLabel(def, v) ?? "",
+  }));
+  if (optional.length === 0) return CSV_COLUMNS;
+  const notes = CSV_COLUMNS.findIndex((c) => c.key === "notes");
+  return [
+    ...CSV_COLUMNS.slice(0, notes),
+    ...optional,
+    ...CSV_COLUMNS.slice(notes),
+  ];
+}
+
+export function toCsv(shots: ShotEntry[], profile: Profile = {}): string {
+  const columns = csvColumns(profile);
+  const rows = [columns.map((c) => c.header).join(",")];
   for (const shot of chronological(shots)) {
     rows.push(
-      CSV_COLUMNS.map((c) => {
+      columns.map((c) => {
         const value = shot[c.key];
         if (c.usable && value !== undefined && !c.usable(value)) return "";
         if (c.format && value !== undefined) return escapeCsvCell(c.format(value));

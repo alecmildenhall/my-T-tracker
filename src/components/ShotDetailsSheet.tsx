@@ -20,9 +20,22 @@ import {
   storedSoreness,
 } from "../utils/soreness";
 import { timingPhrase } from "../utils/trends";
+import type { Profile } from "../types/profile";
+import {
+  answerLabel,
+  fieldsOn,
+  type OptionalFieldId,
+} from "../utils/optionalFields";
 
 /** The fields "Add" can land on in the log sheet. */
-export type ShotField = "dose" | "site" | "pain" | "offDays" | "soreness" | "lump";
+export type ShotField =
+  | "dose"
+  | "site"
+  | "pain"
+  | "offDays"
+  | "soreness"
+  | "lump"
+  | OptionalFieldId;
 
 const HEADING_ID = "shot-details-title";
 
@@ -43,6 +56,9 @@ interface ShotDetailsSheetProps {
   shot: ShotEntry;
   shots: ShotEntry[];
   today: string;
+  /** Which opt-in fields are on. A field that
+   *  is off gets no row, even with an answer stored: off hides everywhere. */
+  profile?: Partial<Profile>;
   onClose: () => void;
   onEdit: (field?: ShotField) => void;
   /** The control that opened this sheet. Named rather than inferred from
@@ -57,6 +73,7 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
   shot,
   shots,
   today,
+  profile,
   onClose,
   onEdit,
   returnFocusRef,
@@ -134,6 +151,15 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
           : null,
       field: settled.lump ? "lump" : undefined,
     },
+    // The opt-in fields sit beside off days on the log sheet and ask about the
+    // same days, so they share its rule for when there is anything to ask.
+    ...fieldsOn(profile).map(
+      (def): Row => ({
+        label: def.name,
+        value: answerLabel(def, shot[def.shotKey]) ?? null,
+        field: offDaysAsked ? def.id : undefined,
+      }),
+    ),
     { label: "Notes", value: shot.notes ?? null },
   ];
 

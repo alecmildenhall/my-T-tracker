@@ -1161,6 +1161,19 @@ select {
 }
 
 
+/* Neutral chips: the opt-in questions (bleeding, cramping) and their name
+   choice in Settings. Pain's colour ramp says "more is worse", which is true of
+   pain and is not something the app gets to say about bleeding: some people
+   bleed regularly on T and that is their normal. So no ramp, and the selected
+   chip takes the app's ordinary accent, never a warning colour. */
+.pain-chip--neutral {
+  --pain: var(--text);
+}
+.pain-chip--neutral.pain-chip--on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 /* ---- "Any days you felt off?" ------------------------------------------
    Structurally the pain group, and deliberately NOT its colour ramp. Pain rises
    none → severe, so colour rising with it says something true. These four are a
@@ -3615,4 +3628,108 @@ select {
 .dose__dot.trends__dot--on,
 .dose__gap.trends__dot--on {
   stroke: var(--text);
+}
+
+
+/* ---- Opt-in fields: the log sheet --------------------------------------- */
+.optional-field {
+  display: flex;
+  flex-direction: column;
+}
+.optional-fields__span {
+  margin: -0.35rem 0 0;
+}
+
+/* ---- Opt-in fields: Settings ---------------------------------------------
+   A row per field with a switch, the name choice under it while on, and the
+   erase link. */
+.opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.opt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+.opt-row--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.opt-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.opt-row__name {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.opt-row__sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+/* 52x32 visible, inside a 44px-tall hit area via the row's padding; the button
+   itself is the switch, with `role="switch"` and `aria-checked`. */
+.opt-switch {
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  cursor: pointer;
+  padding: 0;
+}
+.opt-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease;
+}
+.opt-switch[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.opt-switch[aria-checked="true"]::after {
+  transform: translateX(20px);
+  background: #fff;
+}
+.opt-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .opt-switch::after {
+    transition: none;
+  }
+}
+.opt-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.opt-erase {
+  margin-top: -0.25rem;
+  align-self: flex-start;
+  color: var(--danger);
+  padding-inline: 0;
+  font-size: 0.8rem;
 }

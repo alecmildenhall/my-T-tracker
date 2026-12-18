@@ -20,6 +20,8 @@ import {
 import { painLabel } from "./painLabel";
 import { offDaysLabel } from "./offDaysLabel";
 import { sorenessShortLabel } from "./soreness";
+import type { Profile } from "../types/profile";
+import { OPTIONAL_FIELDS, isFieldOn, type OptionalFieldDef } from "./optionalFields";
 
 /** How many shots each "Load more" press reveals. */
 export const PAGE_SIZE = 20;
@@ -106,6 +108,8 @@ export function countActiveFacets(query: HistoryQuery): number {
     f.pain,
     f.offDays,
     f.afterSoreness,
+    f.bleeding,
+    f.cramping,
   ].filter((v) => v !== undefined && v !== "").length;
   // Counted separately, because `afterLump` is a BOOLEAN and the test above
   // would drop `false` — the answer "no lump" is an active facet, and a badge
@@ -159,4 +163,40 @@ export function withSorenessBand(
 export function withLumpBand(query: HistoryQuery, id: string): HistoryQuery {
   const band = LUMP_BANDS.find((b) => b.id === id);
   return { ...query, filter: { ...query.filter, afterLump: band?.value } };
+}
+
+/** The query with an opt-in field's answer applied (or cleared, for "Any").
+ *
+ *  Validated through the field's own guard, as the others are, so anything
+ *  unrecognised clears the facet rather than filtering on a value that does not
+ *  exist. One function for both fields, because they are one shape. */
+export function withOptionalBand(
+  query: HistoryQuery,
+  def: OptionalFieldDef,
+  id: string,
+): HistoryQuery {
+  const value = def.isAnswer(id) ? id : undefined;
+  return { ...query, filter: { ...query.filter, [def.shotKey]: value } };
+}
+
+/**
+ * The query with every switched-off field's facet removed.
+ *
+ * The filter lives in App memory across tab changes, so a facet set while a
+ * field was on survives the trip to Settings where it gets switched off. Left
+ * in, it would keep narrowing the list through a control that is no longer on
+ * screen, and the badge would count a filter nobody can see or clear. Turning a
+ * field off hides it everywhere, the filter included.
+ */
+export function withoutHiddenFacets(
+  query: HistoryQuery,
+  profile: Partial<Profile> | undefined,
+): HistoryQuery {
+  const hidden = OPTIONAL_FIELDS.filter(
+    (def) => !isFieldOn(def, profile) && query.filter[def.shotKey] !== undefined,
+  );
+  if (hidden.length === 0) return query;
+  const filter = { ...query.filter };
+  for (const def of hidden) delete filter[def.shotKey];
+  return { ...query, filter };
 }

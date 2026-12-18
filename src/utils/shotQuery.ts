@@ -18,7 +18,7 @@
 // You *filter* by fields, *search* by text, and a *query* wraps both. Each
 // function is pure (no storage, no dates-from-now) so the whole layer is unit-
 // testable; `today`-style ambient state never leaks in here.
-import type { OffDaysPattern, PainLevel, ShotEntry, SorenessDuration } from "../types/shot";
+import type { BleedingAmount, CrampingLevel, OffDaysPattern, PainLevel, ShotEntry, SorenessDuration } from "../types/shot";
 import type { CivilDate } from "./civilDate";
 import { normalizeValue } from "./suggestions";
 import { isBlank } from "./strings";
@@ -62,6 +62,10 @@ export interface ShotFilter {
    *  nobody answered matches neither. A truthiness test would collapse the
    *  first two and quietly filter nothing. */
   afterLump?: boolean;
+  /** The opt-in answers, matched exactly like pain: a shot with nothing
+   *  recorded never matches, because "not recorded" is not "none". */
+  bleeding?: BleedingAmount;
+  cramping?: CrampingLevel;
 }
 
 /**
@@ -147,6 +151,10 @@ export function filterShots(
     // "No" must match only shots actually answered "no lump", never the ones
     // nobody was asked about, whose field is absent.
     if (filter.afterLump !== undefined && shot.afterLump !== filter.afterLump)
+      return false;
+    if (filter.bleeding !== undefined && shot.bleeding !== filter.bleeding)
+      return false;
+    if (filter.cramping !== undefined && shot.cramping !== filter.cramping)
       return false;
     return true;
   });

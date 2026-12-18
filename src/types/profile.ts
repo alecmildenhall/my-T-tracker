@@ -101,4 +101,9 @@ export interface Profile {
    *  card still also disappears once any shot exists, so an import clears it
    *  for free and the flag is a second route, not the only one. */
   firstRunDone?: boolean;
+  /** Whether the opt-in bleeding and cramping questions are switched on. Off
+   *  (absent) by default — see BLEEDING_AMOUNTS in types/shot.ts. Turning one
+   *  off hides it everywhere and keeps every answer already logged. */
+  bleedingOn?: boolean;
+  crampingOn?: boolean;
 }

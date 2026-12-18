@@ -100,6 +100,10 @@ const REASON_BY_FIELD: Record<string, string> = {
   // the DTO allowlist rule exists to catch.
   afterSoreness: "its soreness answer couldn’t be read",
   afterLump: "its lump answer couldn’t be read",
+  // Neutral on purpose: this line can appear on a device where the person
+  // never switched these questions on, so it must not name the subject.
+  bleeding: "one of its optional answers couldn’t be read",
+  cramping: "one of its optional answers couldn’t be read",
 };
 
 const FALLBACK_REASON = "some of it couldn’t be read";

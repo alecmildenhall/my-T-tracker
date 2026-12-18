@@ -13,6 +13,10 @@ import {
   isOffDaysPattern,
   isPainLevel,
   isSorenessDuration,
+  isBleedingAmount,
+  isCrampingLevel,
+  type BleedingAmount,
+  type CrampingLevel,
   type OffDaysPattern,
   type PainLevel,
   type ShotEntry,
@@ -37,6 +41,11 @@ import {
 import { daysBetweenCivil } from "../utils/milestones";
 import type { PreviousShotAnswers } from "../hooks/useShots";
 import type { Profile } from "../types/profile";
+import {
+  fieldsOn,
+  type OptionalFieldDef,
+  type OptionalFieldId,
+} from "../utils/optionalFields";
 import { suggestionsFor } from "../utils/suggestions";
 import { formatDateForDisplay, todayLocalISO, nowHHMM } from "../utils/datetime";
 import {
@@ -166,6 +175,11 @@ export interface ShotDraft {
    *  and deletes the answer nobody went near. */
   afterSorenessBaseline: SorenessDuration | "";
   afterLumpBaseline: "" | "yes" | "no";
+  /** The opt-in answers. `""` is "nobody answered", which is not "none", the
+   *  same as pain. Carried even while a field is switched off, so a draft never
+   *  loses what was typed; whether it is SAVED depends on the switch. */
+  bleeding: BleedingAmount | "";
+  cramping: CrampingLevel | "";
   /**
    * WHICH shot the two answers above are about — `undefined` when the draft was
    * parked with no previous shot to ask about.
@@ -209,6 +223,8 @@ function freshDraft(): ShotDraft {
     // authoritative, and those are the ones that matter.
     afterSorenessBaseline: "",
     afterLumpBaseline: "",
+    bleeding: "",
+    cramping: "",
     // No subject until one is worked out on mount; a fresh form has answered
     // nothing, so there is nothing for it to be about yet.
     settledSubjectId: undefined,
@@ -273,7 +289,12 @@ interface ShotFormProps {
    *  no profile it simply plans nothing. */
   profile?: Pick<
     Profile,
-    "shotDays" | "intervalDays" | "scheduleAnchor" | "scheduleMode"
+    | "shotDays"
+    | "intervalDays"
+    | "scheduleAnchor"
+    | "scheduleMode"
+    | "bleedingOn"
+    | "crampingOn"
   >;
   /** Called once, after a successful save, when a schedule grid needed an
    *  anchor and none existed. The parent persists it. */
@@ -512,6 +533,10 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                   ? "yes"
                   : "no"
                 : "",
+            // Validated like pain: storage is lenient, so an unreadable value
+            // must not seed a phantom no chip matches.
+            bleeding: isBleedingAmount(initial.bleeding) ? initial.bleeding : "",
+            cramping: isCrampingLevel(initial.cramping) ? initial.cramping : "",
             // Editing asks about this shot itself, so it is its own subject.
             settledSubjectId: initial.id,
             notes: initial.notes ?? "",
@@ -1050,6 +1075,43 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   const offDaysShown =
     !sameDayWindow || isOffDaysPattern(editingShot?.offDays);
   if (!offDaysShown && offDays !== "") setOffDays("");
+
+  /*
+   * The opt-in answers (bleeding, cramping), one state for both, because they
+   * are one shape. Read through each field's guard on the way in: a draft parked
+   * by an older build may not carry the keys at all.
+   */
+  const [optionalAnswers, setOptionalAnswers] = useState<
+    Record<OptionalFieldId, string>
+  >(() => ({
+    bleeding: isBleedingAmount(start.bleeding) ? start.bleeding : "",
+    cramping: isCrampingLevel(start.cramping) ? start.cramping : "",
+  }));
+  const setOptionalAnswer = (id: OptionalFieldId, value: string) =>
+    setOptionalAnswers((prev) => ({ ...prev, [id]: value }));
+  /** Where each field's Clear hands focus when it removes itself. */
+  const firstOptionalChipRefs = useRef<
+    Partial<Record<OptionalFieldId, HTMLInputElement | null>>
+  >({});
+  const optionalOn = fieldsOn(profile);
+  /*
+   * Time-dependent exactly like off days, because they ask about the same
+   * window: hidden after a same-day previous shot, where there are no days for
+   * them to be about, and a pick made before the date moved is cleared rather
+   * than carried onto a different window (Alec's rule, 2026-12). An answer
+   * already on record keeps the question on screen, so it stays editable.
+   *
+   * Switched OFF is a different thing and clears nothing: off hides, it never
+   * deletes, so the value the form was seeded with is kept and saved back.
+   */
+  const optionalShown = optionalOn.filter(
+    (def) => !sameDayWindow || def.isAnswer(editingShot?.[def.shotKey]),
+  );
+  for (const def of optionalOn) {
+    if (!optionalShown.includes(def) && optionalAnswers[def.id] !== "") {
+      setOptionalAnswer(def.id, "");
+    }
+  }
   const firstSorenessChipRef = useRef<HTMLInputElement>(null);
   // The lump group needs its own, or Clear has nowhere to hand focus when that
   // is the only group rendered — below the three-day floor the duration group
@@ -1073,6 +1135,8 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       offDays: firstOffDaysChipRef,
       soreness: firstSorenessChipRef,
       lump: firstLumpChipRef,
+      bleeding: { current: firstOptionalChipRefs.current.bleeding ?? null },
+      cramping: { current: firstOptionalChipRefs.current.cramping ?? null },
     };
     focusFieldRef.current =
       (focusField ? byField[focusField].current : null) ?? headingRef.current;
@@ -1326,6 +1390,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     setInjectionSitePosition("");
     setPain("");
     setOffDays("");
+    setOptionalAnswers({ bleeding: "", cramping: "" });
     // The BASELINE, not "" — see the block that seeds these. Blanking them told
     // the save path the user had deliberately cleared the previous shot's
     // answers, so "Clear form" followed by Save DELETED answers nobody had
@@ -1458,6 +1523,18 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       return;
     }
 
+    function savedOptional<T extends string>(
+      id: OptionalFieldId,
+      guard: (v: unknown) => v is T,
+    ): T | undefined {
+      if (optionalOn.some((def) => def.id === id)) {
+        const v = optionalAnswers[id];
+        return guard(v) ? v : undefined;
+      }
+      const stored = editingShot?.[id];
+      return guard(stored) ? stored : undefined;
+    }
+
     const newShot: ShotEntry = {
       id: editingShot ? editingShot.id : newId(),
       // Store the parsed CivilDate, not the raw input, so the value written to
@@ -1472,6 +1549,13 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       carrierOil: carrierOil || undefined,
       pain: pain === "" ? undefined : pain,
       offDays: offDays || undefined,
+      // Saved from the form only while switched on. While OFF a new shot gets
+      // nothing (a parked draft cannot slip an answer in through a question
+      // nobody can see), and an edit writes back what the record already held,
+      // because `updateShot` replaces the entry wholesale and off must never
+      // delete.
+      bleeding: savedOptional("bleeding", isBleedingAmount),
+      cramping: savedOptional("cramping", isCrampingLevel),
       // ONLY in edit mode do these describe the shot in front of you. On a new
       // shot they are about the previous one and travel separately, below.
       // Written back unconditionally while editing — including when the block is
@@ -1596,6 +1680,12 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     afterLump,
     afterSorenessBaseline,
     afterLumpBaseline,
+    bleeding: isBleedingAmount(optionalAnswers.bleeding)
+      ? optionalAnswers.bleeding
+      : "",
+    cramping: isCrampingLevel(optionalAnswers.cramping)
+      ? optionalAnswers.cramping
+      : "",
     // The LAST KNOWN subject, not whatever is resolvable this instant — the
     // published half of the rule the mount path already follows. A blank date
     // resolves to no shot, so publishing `settledAsk.shotId` raw parked the
@@ -2212,6 +2302,102 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             )}
           </div>
           )}
+
+
+        {/* The opt-in questions, only while switched on in Settings. Right after
+            "Any days your mood or energy felt off?" because they ask about the same stretch of
+            days, and before "Your previous shot", which is about the site.
+
+            One field: the same shape as off days, the window inside the legend.
+            Both: grouped under one heading so the window is said once, with
+            each legend still carrying it for assistive tech, which meets the
+            fieldset rather than the heading.
+
+            Chips like pain's, but NEUTRAL: no colour ramp, so "Heavy" or
+            "Severe" never looks like an alarm. Each has its own Clear, because
+            "not answered" is a different fact from "None". */}
+        {optionalShown.length > 0 &&
+          (() => {
+            const grouped = optionalShown.length > 1;
+            const question = (def: OptionalFieldDef) => {
+              const name = def.name;
+              const value = optionalAnswers[def.id];
+              return (
+                <div className="field-cell optional-field" key={def.id}>
+                  <fieldset className="pain-field">
+                    <legend>
+                      {name}{" "}
+                      <span
+                        className={
+                          grouped
+                            ? "visually-hidden"
+                            : "off-days-field__span"
+                        }
+                      >
+                        {offDaysSpan}
+                      </span>
+                    </legend>
+                    <div className="pain-chips">
+                      {def.answers.map((a, i) => (
+                        <label
+                          key={a.value}
+                          className={`pain-chip pain-chip--neutral${
+                            value === a.value ? " pain-chip--on" : ""
+                          }`}
+                        >
+                          <input
+                            ref={(el) => {
+                              if (i === 0) firstOptionalChipRefs.current[def.id] = el;
+                            }}
+                            type="radio"
+                            name={def.id}
+                            value={a.value}
+                            checked={value === a.value}
+                            onChange={() => setOptionalAnswer(def.id, a.value)}
+                          />
+                          {a.label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {value !== "" && (
+                    <button
+                      type="button"
+                      className="link-button field-clear"
+                      // Named for what it clears, for
+                      // the reason pain's Clear gives.
+                      aria-label={`Clear ${name.toLowerCase()}`}
+                      onClick={() => {
+                        setOptionalAnswer(def.id, "");
+                        // Removes itself, so focus goes back to its own group
+                        // first, never to <body>.
+                        handOffFocus(
+                          { current: firstOptionalChipRefs.current[def.id] ?? null },
+                          headingRef,
+                        );
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              );
+            };
+            if (!grouped) return question(optionalShown[0]);
+            return (
+              <section className="prev-shot optional-fields">
+                <h3 className="prev-shot__title">Since your previous shot</h3>
+                {/* The dates, once. Left out when there is no previous shot,
+                    where the label would only repeat the heading. */}
+                {offDaysSpan !== "Since your previous shot" && (
+                  <p className="field-hint optional-fields__span">
+                    {offDaysSpan}
+                  </p>
+                )}
+                {optionalShown.map(question)}
+              </section>
+            );
+          })()}
 
         {/* Directly under "Any days you felt off?", because when logging they
             are two questions about the same stretch of time — the interval that

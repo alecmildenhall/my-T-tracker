@@ -148,7 +148,7 @@ export const DataManagement: React.FC<DataManagementProps> = ({
   const handleExportCsv = () => {
     if (
       !tryDownloadTextFile(
-        toCsv(shots),
+        toCsv(shots, profile),
         backupFilename("t-shot-export", "csv"),
         "text/csv",
       )

@@ -48,7 +48,14 @@ export type { ShotField } from "./ShotDetailsSheet";
 interface TrendsViewProps {
   shots: ShotEntry[];
   profile: Partial<
-    Pick<Profile, "shotDays" | "intervalDays" | "scheduleMode">
+    Pick<
+      Profile,
+      | "shotDays"
+      | "intervalDays"
+      | "scheduleMode"
+      | "bleedingOn"
+      | "crampingOn"
+    >
   >;
   /** Lifted to App, like History's filters: a trip to Home and back keeps it. */
   range: TrendsRange;
@@ -157,6 +164,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
           shot={openShot}
           shots={shots}
           today={today}
+          profile={profile}
           returnFocusRef={seeRef}
           fallbackFocusRef={rootRef}
           onClose={() => setOpenId(null)}
