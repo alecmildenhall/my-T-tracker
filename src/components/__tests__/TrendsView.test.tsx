@@ -53,6 +53,10 @@ const Harness = ({
 };
 
 const slider = () => screen.getByRole("slider", { name: /timing/i });
+/** A readout whose date is bold is split across elements; match its span's
+ *  whole text. */
+const readoutSpan = (text: string) =>
+  screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === text);
 
 describe("TrendsView — empty and short histories", () => {
   it("says the first shot will show up, with no range buttons, when nothing is logged", () => {
@@ -160,7 +164,11 @@ describe("TrendsView — timing", () => {
         "When your mood or energy felt off, it was most often in the days right before a shot.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("2 of 3 shots answered.")).toBeInTheDocument();
+    // The count of answered shots is gone (Alec, 2026-12-18): the bar lists
+    // what was answered, and nothing else.
+    expect(screen.queryByText(/shots answered/)).toBeNull();
+    expect(screen.getByText("Right before")).toBeInTheDocument();
+    expect(screen.getByText("Felt fine")).toBeInTheDocument();
   });
 
   it("leads with a plain sentence and keys the dots by mood and energy", () => {
@@ -174,11 +182,16 @@ describe("TrendsView — timing", () => {
     expect(
       screen.getByText("Mood or energy felt off before this shot"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Not answered")).toBeInTheDocument();
-    // Timing replaces the separate off-days chart rather than sitting beside it.
     expect(
-      screen.queryByText(/it was most often/),
-    ).not.toBeInTheDocument();
+      screen.getByText("Shot logged without mood or energy"),
+    ).toBeInTheDocument();
+    // The off-days bar now sits under the timing chart for a rhythm tracker
+    // too, since the dots can't say WHEN the off days fell (Alec, 2026-12-18).
+    expect(
+      screen.getByText(
+        "When your mood or energy felt off, it was most often in the days right before a shot.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("leaves the key out when no shot in view has the mood question answered", () => {
@@ -187,7 +200,9 @@ describe("TrendsView — timing", () => {
         shots={[{ id: "x", date: "2026-12-09", plannedFor: "2026-12-09" }]}
       />,
     );
-    expect(screen.queryByText("Not answered")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Shot logged without mood or energy"),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the axis readable when one shot was far from its planned day", () => {
@@ -218,15 +233,13 @@ describe("TrendsView — timing", () => {
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     // Nothing selected yet, so the first move lands on the newest shot.
     expect(s).toHaveAttribute("aria-valuenow", "3");
-    expect(
-      screen.getByText(`${fmt("2026-12-09")}: taken on the planned day.`, {
-        exact: false,
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("timing-readout").textContent).toMatch(
+      new RegExp(`^${fmt("2026-12-09")}: taken on the planned day\\.`),
+    );
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     expect(s).toHaveAttribute("aria-valuenow", "2");
     expect(s.getAttribute("aria-valuetext")).toMatch(
-      /taken 2 days later than planned, and your mood or energy felt off in the days right before it/,
+      /taken 2 days later than planned\. In the 9 days since your previous shot, mood or energy felt off in the last few days\./,
     );
     fireEvent.keyDown(s, { key: "Home" });
     expect(s).toHaveAttribute("aria-valuenow", "1");
@@ -475,7 +488,7 @@ describe("TrendsView — dose", () => {
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-11-18")}: no dose entered.`);
-    expect(screen.getByText(`${fmt("2026-11-18")}: no dose entered.`)).toBeInTheDocument();
+    expect(readoutSpan(`${fmt("2026-11-18")}: no dose entered.`)).toBeInTheDocument();
   });
 
   it("breaks the line at a shot with no dose rather than bridging it", () => {
@@ -582,7 +595,10 @@ describe("TrendsView — charts measure their card after appearing late", () => 
       expect(screen.queryByRole("slider", { name: /timing/i })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "All" }));
       expect(screen.getByRole("slider", { name: /dose/i })).toHaveAttribute("width", "600");
-      expect(screen.getByRole("slider", { name: /timing/i })).toHaveAttribute("width", "600");
+      // The timing slider wraps the dots (and any strips); the SVG is sized.
+      expect(
+        screen.getByRole("slider", { name: /timing/i }).querySelector("svg"),
+      ).toHaveAttribute("width", "600");
     } finally {
       Object.defineProperty(Element.prototype, "clientWidth", desc);
     }

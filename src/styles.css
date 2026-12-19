@@ -3063,6 +3063,8 @@ select {
   --felt-off: #e76624;
   /* Not answered is its own colour, never folded into "fine". */
   --not-answered: #64748b;
+  --bleeding-bar: #8473e6;
+  --cramping-bar: #00a888;
 }
 
 .segments {
@@ -3279,71 +3281,147 @@ select {
   color: var(--text-muted);
 }
 
+/* "See this shot" always sits on its own line under the readout's paragraph,
+   on every chart (Alec, 2026-12-18). */
 .trends__see {
+  display: block;
   font-size: 0.88rem;
   padding: 0.35rem 0;
 }
 
-.trends__rows {
-  list-style: none;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
+/* The date a readout leads with, bold so it stands out of the paragraph. */
+.trends__readout-date {
+  font-weight: 700;
+  color: #f1f5f9;
 }
 
-.trends__row {
+/* The timing card's headline and the picked shot's paragraph share one grid
+   cell, so swapping them never moves anything below. */
+.trends__swap {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.4em;
-  gap: 3px 8px;
-  align-items: center;
+  min-height: 5.6rem;
+}
+
+.trends__swap-item {
+  grid-area: 1 / 1;
+}
+
+.trends__swap-item.is-away {
+  visibility: hidden;
+}
+
+.trends__hint-line {
+  margin: 0.3rem 0 0;
   font-size: 0.88rem;
 }
 
-.trends__row-label {
-  grid-column: 1 / -1;
+.trends__readout--top {
+  min-height: 0;
+  margin: 0;
+}
+
+/* Holds "See this shot" under the timing chart, reserved so picking a shot
+   doesn't push the cards below down. */
+.trends__see-slot {
+  min-height: 2.3rem;
+  margin: 0.4rem 0 0;
+}
+
+.trends__svg {
+  display: block;
+}
+
+/* Bleeding and cramping strips. Mid-ramp colours, validated against the card
+   (dataviz validator, 2026-12-18). */
+.trends__strip-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: #cbd5e1;
+}
+
+.trends__baseline {
+  stroke: #475569;
+}
+
+.trends__fieldbar--bleeding {
+  fill: var(--bleeding-bar);
+}
+
+.trends__fieldbar--cramping {
+  fill: var(--cramping-bar);
+}
+
+.trends__fieldbar--on {
+  fill: #fff;
+}
+
+/* The mood and energy bar: one thin bar, top answer emphasised, the rest one
+   grey that passes 3:1 on the card, "Felt fine" the timing dots' blue. */
+.trends__segbar {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #e5e7eb;
+  gap: 2px;
+  height: 8px;
+  margin: 0.75rem 0 0;
 }
 
-.trends__strip {
-  display: inline-grid;
-  grid-template-columns: repeat(8, 4px);
-  gap: 1px;
-  flex: none;
+.trends__seg {
+  display: block;
+  min-width: 4px;
+  height: 100%;
 }
 
-.trends__strip i {
-  height: 10px;
-  background: #334155;
-  border-radius: 1px;
+.trends__segbar .trends__seg:first-child {
+  border-radius: 4px 0 0 4px;
 }
 
-.trends__strip i.is-on {
+.trends__segbar .trends__seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.trends__segbar .trends__seg:only-child {
+  border-radius: 4px;
+}
+
+.trends__seg--top {
   background: var(--felt-off);
 }
 
-.trends__bar-track {
-  display: block;
-  height: 12px;
-  background: var(--surface-subtle);
-  border-radius: 0 4px 4px 0;
+.trends__seg--rest {
+  background: #64748b;
 }
 
-.trends__bar {
-  display: block;
-  height: 100%;
-  min-width: 2px;
+.trends__seg--fine {
   background: var(--accent);
-  border-radius: 0 4px 4px 0;
 }
 
-.trends__row-value {
-  text-align: right;
+.trends__segkey {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: #e5e7eb;
+}
+
+.trends__segkey li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.trends__segswatch {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.trends__segcount {
   font-variant-numeric: tabular-nums;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
+  color: #cbd5e1;
 }
 
 .trends__basis {

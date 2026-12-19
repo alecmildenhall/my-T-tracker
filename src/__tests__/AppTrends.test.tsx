@@ -352,3 +352,61 @@ describe("App — the opt-in fields on See this shot", () => {
     expect(within(d).queryByRole("button", { name: "Add bleeding" })).toBeNull();
   });
 });
+
+describe("App — bleeding and cramping in Trends", () => {
+  const touch = (x: number, y: number, target: EventTarget) =>
+    ({ clientX: x, clientY: y, target }) as unknown as Touch;
+  const fire = (type: string, touches: Touch[], changed: Touch[] = touches) => {
+    const e = new Event(type) as TouchEvent;
+    Object.assign(e, { touches, changedTouches: changed });
+    act(() => {
+      window.dispatchEvent(e);
+    });
+  };
+  const swipeRight = (target: EventTarget) => {
+    fire("touchstart", [touch(40, 400, target)]);
+    fire("touchend", [], [touch(240, 405, target)]);
+  };
+  const fieldShots: ShotEntry[] = [
+    { id: "f1", date: ago(21), bleeding: "light", cramping: "mild" },
+    { id: "f2", date: ago(14), bleeding: "none", cramping: "severe" },
+    { id: "f3", date: ago(7), bleeding: "spotting" },
+  ];
+
+  it("stays on Trends when a swipe starts on the bleeding and cramping chart", () => {
+    seedShots(fieldShots);
+    localStorage.setItem(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ scheduleMode: "none", bleedingOn: true, crampingOn: true }),
+    );
+    renderApp();
+    goTo("Trends");
+    swipeRight(screen.getByRole("slider", { name: /bleeding and cramping/i }));
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+    // The control: the same swipe off the chart does go Home.
+    swipeRight(screen.getByText("3 shots logged."));
+    expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
+  });
+
+  it("stays on Trends when a swipe starts on the strips under the timing dots", () => {
+    seedShots(fieldShots.map((s) => ({ ...s, plannedFor: s.date })));
+    localStorage.setItem(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ intervalDays: 7, scheduleMode: "rolling", bleedingOn: true, crampingOn: true }),
+    );
+    renderApp();
+    goTo("Trends");
+    const bars = screen
+      .getByRole("slider", { name: /timing/i })
+      .querySelector('[data-strip="cramping"]') as Element;
+    expect(bars).not.toBeNull();
+    swipeRight(bars);
+    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("points to Trends from the optional fields section in Settings", () => {
+    renderApp();
+    goTo("Settings");
+    expect(screen.getByText(/Once answered, they show up in Trends\./)).toBeInTheDocument();
+  });
+});
