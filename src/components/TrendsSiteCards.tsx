@@ -17,9 +17,9 @@ import {
 /* ------------------------------------------- pain, lumps, soreness by site */
 
 // Empty and partial states name the chart that will appear and what to fill in
-// on the log form to get it, rather than a vague "this fills in".
+// when they log a shot to get it, rather than a vague "this fills in".
 const NO_SITE_HINT =
-  "Add the shot site on the log form to see a chart comparing pain, lumps and soreness at each shot site.";
+  "Add the shot site when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.";
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
@@ -32,8 +32,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         <section className="trends__card">
           <p className="trends__empty">
             A chart comparing pain, lumps and soreness at each shot site appears
-            here once you add the shot site and answer those questions on the
-            log form.
+            here once you add the shot site and answer those questions when you
+            log a shot.
           </p>
         </section>
       );
@@ -59,8 +59,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       <section className="trends__card">
         <p className="trends__empty">
           A chart comparing pain, lumps and soreness at each shot site appears
-          here once you answer the injection pain, soreness or lump questions on
-          the log form.
+          here once you answer the injection pain, soreness or lump questions
+          when you log a shot.
         </p>
       </section>
     );

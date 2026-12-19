@@ -400,8 +400,8 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
       <section className="trends__card">
         <p className="trends__empty">
           A chart of when your mood or energy felt off between shots appears
-          here once you answer “Any days your mood or energy felt off?” on the
-          log form.
+          here once you answer “Any days your mood or energy felt off?” when you
+          log a shot.
         </p>
       </section>
     );

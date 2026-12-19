@@ -121,7 +121,7 @@ describe("TrendsView — empty and short histories", () => {
     render(<Harness shots={[{ id: "x", date: "2026-12-09" }]} profile={notTracking} />);
     expect(
       screen.getByText(
-        "A chart of when your mood or energy felt off between shots appears here once you answer “Any days your mood or energy felt off?” on the log form.",
+        "A chart of when your mood or energy felt off between shots appears here once you answer “Any days your mood or energy felt off?” when you log a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -435,7 +435,7 @@ describe("TrendsView — shot sites", () => {
     expect(screen.getByText("1 of 2 shots left a lump.")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Add the shot site on the log form to see a chart comparing pain, lumps and soreness at each shot site.",
+        "Add the shot site when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
       ),
     ).toBeInTheDocument();
   });
@@ -444,7 +444,7 @@ describe("TrendsView — shot sites", () => {
     render(<Harness shots={[{ id: "a", date: "2026-12-01", injectionSite: "thigh" }]} profile={notTracking} />);
     expect(
       screen.getByText(
-        "A chart comparing pain, lumps and soreness at each shot site appears here once you answer the injection pain, soreness or lump questions on the log form.",
+        "A chart comparing pain, lumps and soreness at each shot site appears here once you answer the injection pain, soreness or lump questions when you log a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -453,7 +453,7 @@ describe("TrendsView — shot sites", () => {
     render(<Harness shots={[{ id: "a", date: "2026-12-01" }]} profile={notTracking} />);
     expect(
       screen.getByText(
-        "A chart comparing pain, lumps and soreness at each shot site appears here once you add the shot site and answer those questions on the log form.",
+        "A chart comparing pain, lumps and soreness at each shot site appears here once you add the shot site and answer those questions when you log a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -540,7 +540,7 @@ describe("TrendsView — dose", () => {
     render(<Harness shots={[{ id: "a", date: "2026-12-01", injectionSite: "thigh" }]} />);
     expect(
       screen.getByText(
-        "A chart of your dose over time appears here once you add the dose on the log form.",
+        "A chart of your dose over time appears here once you add the dose when you log a shot.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
