@@ -55,7 +55,8 @@ export function useWidth<T extends Element>(): [(el: T | null) => void, number] 
  *  before. `toX` maps an instant to a pixel.
  *
  *  When the span crosses a calendar year, a January tick names its year
- *  instead ("2026"), so "Jan" never repeats without saying which one. Shared
+ *  instead ("2026"), so "Jan" never repeats without saying which one, and a
+ *  crowded January is kept over the month before it. Shared
  *  by every chart with a time axis. */
 export function monthTicks(
   x0: number,
@@ -73,8 +74,22 @@ export function monthTicks(
     if (t > x1) break;
     if (t >= x0) {
       const x = toX(t);
+      const yearTick = multiYear && m === 0;
+      // A crowded January bumps the month before it rather than being
+      // skipped: otherwise, when ticks thin out to every few months, the
+      // Januaries can all fall between survivors and the axis never names
+      // a year ("Mar Jul Nov Mar"). Never bumps another year tick.
+      while (
+        yearTick &&
+        ticks.length > 0 &&
+        x - lastX < 34 &&
+        !/^\d+$/.test(ticks[ticks.length - 1].label)
+      ) {
+        ticks.pop();
+        lastX = ticks.length > 0 ? ticks[ticks.length - 1].x : -Infinity;
+      }
       if (x - lastX >= 34) {
-        ticks.push({ x, label: multiYear && m === 0 ? String(y) : MONTHS[m] });
+        ticks.push({ x, label: yearTick ? String(y) : MONTHS[m] });
         lastX = x;
       }
     }
