@@ -284,7 +284,7 @@ describe("HistoryView", () => {
     render(<Harness data={[]} />);
     expect(
       screen.getByText(
-        "A list of every shot you log, which you can search, filter and edit, appears here once you log your first shot. Your data stays on this device."
+        "A list of every shot you log, which you can search, filter and edit, appears here once you log your first shot."
       )
     ).toBeInTheDocument();
     // The status line must not claim "no matching shots" on first run — that
