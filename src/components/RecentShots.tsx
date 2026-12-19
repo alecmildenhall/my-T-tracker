@@ -105,7 +105,7 @@ export const RecentShots: React.FC<RecentShotsProps> = ({
 
       {recent.length === 0 ? (
         <p className="empty-state">
-          No shots logged yet. Your data stays on this device.
+          No shots logged yet.
         </p>
       ) : (
         <ul ref={listRef}>
