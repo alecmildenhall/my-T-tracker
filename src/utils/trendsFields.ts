@@ -207,11 +207,22 @@ export function stripLabel(def: OptionalFieldDef, tracking: boolean): string {
   return `${def.name} before ${tracking ? "this" : "each"} shot`;
 }
 
-/** "Cramping shows up…" / "Bleeding and cramping show up…" — a field that is
- *  on but has no answer in view. */
+const andList = (a: string[]) =>
+  a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+
+/** "Answer the cramping question when you log a shot to see cramping here." —
+ *  under a chart, for a field that is on but has no answer in view. Worded
+ *  like every other hint: what to do when you log a shot, then what you get. */
 export function waitingLine(defs: readonly OptionalFieldDef[]): string {
-  const names = defs.map((d, i) => (i === 0 ? d.name : d.name.toLowerCase())).join(" and ");
-  return defs.length > 1
-    ? `${names} show up here once you answer them when you log a shot.`
-    : `${names} shows up here once you answer it when you log a shot.`;
+  const names = andList(defs.map((d) => d.name.toLowerCase()));
+  const q = defs.length > 1 ? "questions" : "question";
+  return `Answer the ${names} ${q} when you log a shot to see ${names} here.`;
+}
+
+/** The fields card with nothing to draw: names the chart, like the other
+ *  empty cards. */
+export function emptyFieldsLine(defs: readonly OptionalFieldDef[]): string {
+  const names = andList(defs.map((d) => d.name.toLowerCase()));
+  const q = defs.length > 1 ? "questions" : "question";
+  return `A chart of your ${names} before each shot appears here once you answer the ${names} ${q} when you log a shot.`;
 }

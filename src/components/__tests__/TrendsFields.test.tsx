@@ -107,12 +107,12 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     expect(timing().getAttribute("aria-valuetext")).not.toMatch(/bleeding/i);
   });
 
-  it("draws no strip for a field with no answer in view, and says it fills in", () => {
+  it("draws no strip for a field with no answer in view, and hints what to answer", () => {
     const list = shots.map((s) => without(s, "cramping"));
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(strip(timing(), "cramping")).toBeNull();
     expect(
-      screen.getByText("Cramping shows up here once you answer it when you log a shot."),
+      screen.getByText("Answer the cramping question when you log a shot to see cramping here."),
     ).toBeInTheDocument();
   });
 
@@ -121,7 +121,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(
       screen.getByText(
-        "Bleeding and cramping show up here once you answer them when you log a shot.",
+        "Answer the bleeding and cramping questions when you log a shot to see bleeding and cramping here.",
       ),
     ).toBeInTheDocument();
   });
@@ -240,6 +240,21 @@ describe("Trends — the mood and energy columns", () => {
     expect(within(card).getByText("Tap a bar to see its count.")).toBeInTheDocument();
   });
 
+  it("hints what to answer under the timing chart when mood was never answered", () => {
+    const list = shots.map((s) => without(s, "offDays"));
+    render(<Harness list={list} profile={rolling} />);
+    expect(
+      screen.getByText(
+        "Answer “Any days your mood or energy felt off?” when you log a shot to see how your shot timing correlates with your mood and energy.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the mood hint once any shot in view answered it", () => {
+    render(<Harness profile={rolling} />);
+    expect(screen.queryByText(/to see how your shot timing correlates/)).toBeNull();
+  });
+
   it("is left out for a rhythm tracker when every answer was fine", () => {
     const list = shots.map((s) => ({ ...s, offDays: s.offDays ? ("none" as const) : undefined }));
     render(<Harness list={list} profile={rolling} />);
@@ -250,7 +265,8 @@ describe("Trends — the mood and energy columns", () => {
   it("is left out for a rhythm tracker when nothing was answered", () => {
     const list = shots.map((s) => without(s, "offDays"));
     render(<Harness list={list} profile={rolling} />);
-    expect(screen.queryByText(/Any days your mood or energy felt off/)).toBeNull();
+    // No empty mood card: the hint under the timing chart asks instead.
+    expect(screen.queryByText(/A chart of when your mood or energy felt off/)).toBeNull();
   });
 
   it("adds a 'Felt fine' column, last and blue, for someone with no timing chart", () => {
@@ -304,12 +320,24 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
   });
 
-  it("says it fills in when a field is on but never answered", () => {
+  it("names the chart and the question when a field is on but never answered", () => {
     const list = shots.map((s) => without(s, "cramping", "bleeding"));
     render(<Harness list={list} profile={{ ...none, crampingOn: true }} />);
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
     expect(
-      screen.getByText("Cramping shows up here once you answer it when you log a shot."),
+      screen.getByText(
+        "A chart of your cramping before each shot appears here once you answer the cramping question when you log a shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names both fields in the empty chart when neither was answered", () => {
+    const list = shots.map((s) => without(s, "cramping", "bleeding"));
+    render(<Harness list={list} profile={{ ...none, ...both }} />);
+    expect(
+      screen.getByText(
+        "A chart of your bleeding and cramping before each shot appears here once you answer the bleeding and cramping questions when you log a shot.",
+      ),
     ).toBeInTheDocument();
   });
 });

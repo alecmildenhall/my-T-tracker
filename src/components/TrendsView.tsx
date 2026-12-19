@@ -30,6 +30,7 @@ import {
   offDaysSegments,
   timingReadoutFull,
   waitingLine,
+  emptyFieldsLine,
 } from "../utils/trendsFields";
 import { fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
 import { ShotDetailsSheet, type ShotField } from "./ShotDetailsSheet";
@@ -488,7 +489,14 @@ const TimingCard: React.FC<{
           )}
         </div>
       </div>
-      {waiting.length > 0 && <p className="trends__empty">{waitingLine(waiting)}</p>}
+      {/* Hints under a chart match the site chart's: small and muted. */}
+      {!keyed && (
+        <p className="trends__basis">
+          Answer “Any days your mood or energy felt off?” when you log a shot to
+          see how your shot timing correlates with your mood and energy.
+        </p>
+      )}
+      {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
       {/* Reserved, so picking a shot doesn't push the cards below down. */}
       <p className="trends__see-slot">
         {selected && (
@@ -611,7 +619,7 @@ const FieldsCard: React.FC<{
   if (strips.length === 0) {
     return (
       <section className="trends__card">
-        <p className="trends__empty">{waitingLine(waiting)}</p>
+        <p className="trends__empty">{emptyFieldsLine(waiting)}</p>
       </section>
     );
   }
@@ -662,7 +670,7 @@ const FieldsCard: React.FC<{
           </g>
         </svg>
       </div>
-      {waiting.length > 0 && <p className="trends__empty">{waitingLine(waiting)}</p>}
+      {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
       <p className="trends__readout" data-testid="fields-readout">
         {selected ? (
           <>

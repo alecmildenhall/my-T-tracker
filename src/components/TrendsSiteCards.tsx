@@ -11,7 +11,9 @@ import {
   siteHeadline,
   siteOf,
   siteStats,
+  siteHint,
   sitesUsed,
+  SITE_MEASURES,
 } from "../utils/trendsSites";
 import { ReadoutText } from "./TrendsStrips";
 
@@ -22,8 +24,6 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // Empty and partial states name the chart that will appear and what to fill in
 // when they log a shot to get it, rather than a vague "this fills in".
-const NO_SITE_HINT =
-  "Add the shot site when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.";
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
@@ -52,7 +52,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             </p>
           );
         })}
-        <p className="trends__basis">{NO_SITE_HINT}</p>
+        <p className="trends__basis">
+          {siteHint(true, SITE_MEASURES.filter((m) => !ms.includes(m)))}
+        </p>
       </section>
     );
   }
@@ -84,6 +86,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     }
     return null;
   })();
+
+  const hint = siteHint(false, SITE_MEASURES.filter((m) => !ms.includes(m)));
 
   return (
     <section className="trends__card">
@@ -137,6 +141,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           ))}
         </div>
       </div>
+      {hint && <p className="trends__basis">{hint}</p>}
       <p className="trends__readout">
         {sel ? (
           <span>

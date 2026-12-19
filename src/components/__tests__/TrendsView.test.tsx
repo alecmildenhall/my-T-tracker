@@ -491,11 +491,47 @@ describe("TrendsView — shot sites", () => {
     render(<Harness shots={noSite} />);
     expect(screen.getByText("1 of 2 shots had moderate or severe pain.")).toBeInTheDocument();
     expect(screen.getByText("1 of 2 shots left a lump.")).toBeInTheDocument();
+    // Soreness was never answered, so the hint asks for it as well as the site.
+    expect(
+      screen.getByText(
+        "Add the shot site and answer the soreness question when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("asks only for the site when every site question has an answer", () => {
+    const noSite: ShotEntry[] = [
+      { id: "a", date: "2026-11-04", pain: "severe", afterLump: false, afterSoreness: "none" },
+    ];
+    render(<Harness shots={noSite} />);
     expect(
       screen.getByText(
         "Add the shot site when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("hints at a site question nobody answered, under the site chart", () => {
+    render(<Harness shots={sited.map((s) => ({ ...s, pain: undefined }))} />);
+    expect(
+      screen.getByText(
+        "Answer the injection pain question when you log a shot to see pain at each shot site too.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names every missing site question in one hint", () => {
+    render(<Harness shots={sited.map((s) => ({ ...s, afterLump: undefined, afterSoreness: undefined }))} />);
+    expect(
+      screen.getByText(
+        "Answer the lump and soreness questions when you log a shot to see lumps and soreness at each shot site too.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("has no site hint when every site question has an answer", () => {
+    render(<Harness shots={sited} />);
+    expect(screen.queryByText(/at each shot site too/)).toBeNull();
   });
 
   it("names the questions to answer when shots have a site but none of them were answered", () => {

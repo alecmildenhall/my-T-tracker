@@ -56,6 +56,8 @@ export interface SiteMeasure {
   label: string;
   /** "the most pain" — the noun in the headline. */
   noun: string;
+  /** "the injection pain question" — what a hint asks you to answer. */
+  question: string;
   colour: string;
   /** Whether this shot answered the question at all. */
   answered: (s: ShotEntry) => boolean;
@@ -71,6 +73,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "pain",
     label: "Moderate/severe pain",
     noun: "pain",
+    question: "injection pain",
     colour: "#338ced",
     answered: (s) => isPainLevel(s.pain),
     counts: (s) => s.pain === "moderate" || s.pain === "severe",
@@ -80,6 +83,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "lump",
     label: "Lump",
     noun: "lumps",
+    question: "lump",
     colour: "#e76624",
     answered: (s) => typeof s.afterLump === "boolean",
     counts: (s) => s.afterLump === true,
@@ -89,6 +93,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "sore",
     label: "Sore for days",
     noun: "soreness",
+    question: "soreness",
     colour: "#00a888",
     answered: (s) => isSorenessDuration(s.afterSoreness),
     counts: (s) =>
@@ -116,6 +121,31 @@ export function measuresAnswered(
   shots: readonly ShotEntry[],
 ): SiteMeasure[] {
   return SITE_MEASURES.filter((m) => shots.some(m.answered));
+}
+
+const hintList = (a: string[]) =>
+  a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+
+/**
+ * The hint under the site card, worded like every other hint: what to do when
+ * you log a shot, then what you get. Null when nothing is missing.
+ * "Add the shot site and answer the soreness question when you log a shot to
+ * see a chart comparing pain, lumps and soreness at each shot site."
+ * "Answer the injection pain question when you log a shot to see pain at each
+ * shot site too."
+ */
+export function siteHint(needsSite: boolean, missing: readonly SiteMeasure[]): string | null {
+  const ask = missing.length
+    ? `answer the ${hintList(missing.map((m) => m.question))} ${missing.length > 1 ? "questions" : "question"}`
+    : null;
+  if (needsSite) {
+    const todo = ask ? `Add the shot site and ${ask}` : "Add the shot site";
+    return `${todo} when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.`;
+  }
+  if (!ask) return null;
+  return `${ask.charAt(0).toUpperCase()}${ask.slice(1)} when you log a shot to see ${hintList(
+    missing.map((m) => m.noun),
+  )} at each shot site too.`;
 }
 
 /** "2 of 5 shots had moderate or severe pain." */
