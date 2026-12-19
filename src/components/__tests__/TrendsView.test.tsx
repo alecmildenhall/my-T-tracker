@@ -462,6 +462,9 @@ describe("TrendsView — shot sites", () => {
     for (const k of ["Moderate/severe pain", "Lump", "Sore for days"]) {
       expect(screen.getAllByText(k).length).toBeGreaterThan(0);
     }
+    // The scale's ends say what is counted, not a bare "All" and "None".
+    const card = screen.getByText(/had the most pain/).closest("section") as HTMLElement;
+    for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
     const bar = screen.getByRole("button", {
       name: "right glute, Moderate/severe pain: 2 of 3 shots",
     });

@@ -102,9 +102,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       </ul>
       <div className="sitebars">
         <div className="sitebars__axis" aria-hidden="true">
-          <span>All</span>
+          <span>All shots</span>
           <span>Half</span>
-          <span>None</span>
+          <span>No shots</span>
         </div>
         <div className="sitebars__plot">
           {bars.map(({ u, cols }) => (

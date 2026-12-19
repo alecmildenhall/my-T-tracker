@@ -552,9 +552,9 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
           {/* The same columns, scale and tap readout as the site chart. */}
           <div className="sitebars sitebars--answers">
             <div className="sitebars__axis" aria-hidden="true">
-              <span>All</span>
+              <span>All shots</span>
               <span>Half</span>
-              <span>None</span>
+              <span>No shots</span>
             </div>
             <div className="sitebars__plot">
               {segments.map((s) => {

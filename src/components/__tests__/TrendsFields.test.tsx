@@ -210,8 +210,8 @@ describe("Trends — the mood and energy columns", () => {
     }
     // No "Felt fine" column for a rhythm tracker: the timing dots show it.
     expect(within(card).queryByText("Felt fine")).toBeNull();
-    // The same None, Half, All scale as the site chart.
-    for (const t of ["All", "Half", "None"]) expect(within(card).getByText(t)).toBeInTheDocument();
+    // The same scale as the site chart, its ends saying what is counted.
+    for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
   });
 
   it("colors the most common answer orange and the rest grey, sized by share of shots", () => {

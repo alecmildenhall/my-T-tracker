@@ -3451,7 +3451,8 @@ select {
    each the share of that site's answered shots. */
 .sitebars {
   display: grid;
-  grid-template-columns: 2.6em minmax(0, 1fr);
+  /* Room for "All shots" and "No shots" on one line each. */
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px;
   margin-top: 0.75rem;
 }
@@ -3465,6 +3466,7 @@ select {
   font-size: 11px;
   color: var(--text-muted);
   text-align: right;
+  white-space: nowrap;
 }
 
 .sitebars__plot {
