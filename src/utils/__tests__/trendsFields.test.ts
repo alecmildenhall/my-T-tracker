@@ -215,10 +215,30 @@ describe("offDaysSegments", () => {
     ]);
   });
 
-  it("breaks a tie in the order of the interval, after before here-and-there", () => {
+  it("orders a tie by the interval, right after before here-and-there", () => {
     const segs = offDaysSegments(tally(["here-and-there", "right-after"]), false);
     expect(segs.map((s) => s.label)).toEqual(["Right after", "Here and there"]);
-    expect(segs[0].tone).toBe("top");
+  });
+
+  it("marks every answer tied for most common, not just the first", () => {
+    const segs = offDaysSegments(
+      tally(["here-and-there", "right-before", "right-before", "here-and-there", "most-of-the-time"]),
+      false,
+    );
+    expect(segs.map((s) => [s.label, s.tone])).toEqual([
+      ["Here and there", "top"],
+      ["Right before", "top"],
+      ["Most days", "rest"],
+    ]);
+  });
+
+  it("marks all of them when every answer is tied", () => {
+    const segs = offDaysSegments(tally(["right-after", "most-of-the-time", "none"]), true);
+    expect(segs.map((s) => [s.label, s.tone])).toEqual([
+      ["Right after", "top"],
+      ["Most days", "top"],
+      ["Felt fine", "fine"],
+    ]);
   });
 
   it("adds 'Felt fine' last only when asked to, for someone with no timing chart", () => {

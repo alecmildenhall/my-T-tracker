@@ -186,11 +186,14 @@ export function offDaysSegments(
     // Array sort is stable, so a tie keeps the interval's own order.
     .sort((a, b) => tally.counts[b] - tally.counts[a]);
   if (off.length === 0) return [];
-  const segs: OffDaysSegment[] = off.map((p, i) => ({
+  // Every answer tied for most common is orange, since the headline names
+  // them all; marking only the first would pick a winner the data doesn't.
+  const most = tally.counts[off[0]];
+  const segs: OffDaysSegment[] = off.map((p) => ({
     pattern: p,
     label: SEGMENT_LABEL[p],
     count: tally.counts[p],
-    tone: i === 0 ? "top" : "rest",
+    tone: tally.counts[p] === most ? "top" : "rest",
   }));
   if (includeFine && tally.counts.none > 0) {
     segs.push({ pattern: "none", label: SEGMENT_LABEL.none, count: tally.counts.none, tone: "fine" });
