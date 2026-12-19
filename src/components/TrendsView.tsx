@@ -78,6 +78,25 @@ interface TrendsViewProps {
   today?: string;
 }
 
+/**
+ * With nothing logged, one card for the whole page names the charts a first
+ * shot starts, rather than a stack of empty cards. Only charts this person
+ * would actually get: timing needs a rhythm, and an optional field only while
+ * it is on.
+ */
+function noShotsSentence(
+  tracking: boolean,
+  fields: readonly OptionalFieldDef[],
+): string {
+  const charts = [
+    ...(tracking ? ["shot timing"] : []),
+    "mood and energy",
+    ...fields.map((f) => f.name.toLowerCase()),
+    "pain and soreness by shot site",
+  ];
+  return `Charts of your ${charts.join(", ")}, and dose appear here once you log your first shot.`;
+}
+
 export const TrendsView: React.FC<TrendsViewProps> = ({
   shots,
   profile,
@@ -132,7 +151,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
       {shots.length === 0 ? (
         <section className="trends__card">
           <p className="trends__empty">
-            No shots logged yet. Your first one shows up here.
+            {noShotsSentence(tracking, onFields)}
           </p>
         </section>
       ) : (

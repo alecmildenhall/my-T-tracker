@@ -59,14 +59,47 @@ const readoutSpan = (text: string) =>
   screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === text);
 
 describe("TrendsView — empty and short histories", () => {
-  it("says the first shot will show up, with no range buttons, when nothing is logged", () => {
+  it("names the charts that appear, with no range buttons, when nothing is logged", () => {
     render(<Harness shots={[]} />);
     expect(
-      screen.getByText("No shots logged yet. Your first one shows up here."),
+      screen.getByText(
+        "Charts of your shot timing, mood and energy, pain and soreness by shot site, and dose appear here once you log your first shot.",
+      ),
     ).toBeInTheDocument();
+    // One card for the whole page, not one empty card per chart.
+    expect(document.querySelectorAll(".trends__card")).toHaveLength(1);
     expect(
       screen.queryByRole("group", { name: /time range/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("leaves shot timing out of the no-shots card when no rhythm is tracked", () => {
+    render(<Harness shots={[]} profile={notTracking} />);
+    expect(
+      screen.getByText(
+        "Charts of your mood and energy, pain and soreness by shot site, and dose appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names bleeding and cramping in the no-shots card only while they are on", () => {
+    render(
+      <Harness shots={[]} profile={{ ...weekly, bleedingOn: true, crampingOn: true }} />,
+    );
+    expect(
+      screen.getByText(
+        "Charts of your shot timing, mood and energy, bleeding, cramping, pain and soreness by shot site, and dose appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names only the optional field that is on in the no-shots card", () => {
+    render(<Harness shots={[]} profile={{ ...notTracking, crampingOn: true }} />);
+    expect(
+      screen.getByText(
+        "Charts of your mood and energy, cramping, pain and soreness by shot site, and dose appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("says the range is empty, rather than promising a future shot, when every shot is older than it", () => {
