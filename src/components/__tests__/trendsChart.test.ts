@@ -3,7 +3,7 @@ import { monthTicks } from "../trendsChart";
 
 const t = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 // A wide pixel scale, so no tick is skipped for crowding.
-const toX = (ms: number) => ms / 86_400_000;
+const toX = (ms: number) => (ms / 86_400_000) * 2;
 
 describe("monthTicks", () => {
   it("labels months by name inside one calendar year", () => {

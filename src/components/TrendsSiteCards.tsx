@@ -18,6 +18,7 @@ import {
 import { formatDateForDisplay } from "../utils/datetime";
 import { useScrub } from "./trendsChart";
 import type { OpenShot } from "./TrendsView";
+import { ReadoutText } from "./TrendsStrips";
 
 /* ---------------------------------------------------------------- rotation */
 
@@ -100,7 +101,7 @@ export const RotationCard: React.FC<{
       <p className="trends__readout">
         {selected ? (
           <>
-            <span>{readout(selected)}</span>{" "}
+            <span><ReadoutText text={readout(selected)} /></span>{" "}
             <button
               type="button"
               className="link-button trends__see"

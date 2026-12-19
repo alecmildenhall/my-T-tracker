@@ -14,6 +14,7 @@ import {
   useWidth,
 } from "./trendsChart";
 import type { OpenShot } from "./TrendsView";
+import { ReadoutText } from "./TrendsStrips";
 
 const GUTTER = 64;
 const PAD_R = 10;
@@ -172,7 +173,7 @@ export const DoseCard: React.FC<{
       <p className="trends__readout">
         {selected ? (
           <>
-            <span>{doseReadout(selected, today)}</span>{" "}
+            <span><ReadoutText text={doseReadout(selected, today)} /></span>{" "}
             <button
               type="button"
               className="link-button trends__see"

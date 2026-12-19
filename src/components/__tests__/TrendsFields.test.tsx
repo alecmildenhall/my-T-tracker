@@ -48,6 +48,13 @@ const Harness = ({
   );
 };
 
+/** A copy of a shot with some answers taken away (unanswered, not "none"). */
+const without = (s: ShotEntry, ...keys: (keyof ShotEntry)[]): ShotEntry => {
+  const copy = { ...s };
+  for (const k of keys) delete copy[k];
+  return copy;
+};
+
 const timing = () => screen.getByRole("slider", { name: /timing/i });
 const strip = (root: Element, id: string) =>
   root.querySelector(`[data-strip="${id}"]`);
@@ -101,7 +108,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
   });
 
   it("draws no strip for a field with no answer in view, and says it fills in", () => {
-    const list = shots.map(({ cramping: _c, ...s }) => s);
+    const list = shots.map((s) => without(s, "cramping"));
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(strip(timing(), "cramping")).toBeNull();
     expect(
@@ -110,7 +117,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
   });
 
   it("names both fields when neither has an answer yet", () => {
-    const list = shots.map(({ cramping: _c, bleeding: _b, ...s }) => s);
+    const list = shots.map((s) => without(s, "cramping", "bleeding"));
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(
       screen.getByText(
@@ -223,7 +230,7 @@ describe("Trends — the mood and energy bar", () => {
   });
 
   it("is left out for a rhythm tracker when nothing was answered", () => {
-    const list = shots.map(({ offDays: _o, ...s }) => s);
+    const list = shots.map((s) => without(s, "offDays"));
     render(<Harness list={list} profile={rolling} />);
     expect(screen.queryByText(/Any days your mood or energy felt off/)).toBeNull();
   });
@@ -280,7 +287,7 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
   });
 
   it("says it fills in when a field is on but never answered", () => {
-    const list = shots.map(({ cramping: _c, bleeding: _b, ...s }) => s);
+    const list = shots.map((s) => without(s, "cramping", "bleeding"));
     render(<Harness list={list} profile={{ ...none, crampingOn: true }} />);
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
     expect(
@@ -299,5 +306,45 @@ describe("Trends — every readout leads with its date in bold", () => {
     const dose = screen.getByRole("slider", { name: /dose/i });
     fireEvent.keyDown(dose, { key: "End" });
     expect(screen.getByText(`${fmt("2026-12-02")}:`).tagName).toBe("STRONG");
+  });
+});
+
+describe("Trends — strips edge cases", () => {
+  it("counts the days back to a previous shot OLDER than the range in view", () => {
+    // 6 months in view; the shot before Dec 3 was in May, outside it.
+    const list: ShotEntry[] = [
+      { id: "may", date: "2026-05-06" },
+      { id: "dec", date: "2026-12-03", plannedFor: "2026-12-03", offDays: "none", bleeding: "light" },
+      { id: "x", date: "2025-06-01" }, // makes "6 months" a range on offer
+    ];
+    const Six = () => {
+      const [range, setRange] = useState<TrendsRange>("6m");
+      return (
+        <TrendsView shots={list} profile={{ ...rolling, ...both }} today={TODAY}
+          range={range} onRangeChange={setRange} onEditShot={vi.fn()} />
+      );
+    };
+    render(<Six />);
+    fireEvent.keyDown(timing(), { key: "End" });
+    expect(timing().getAttribute("aria-valuetext")).toMatch(
+      /In the 211 days since your previous shot/,
+    );
+  });
+
+  it("draws thin square bars when two years of weekly shots crowd a phone", () => {
+    const many: ShotEntry[] = Array.from({ length: 104 }, (_, i) => {
+      const d = new Date(Date.UTC(2024, 11, 18 + i * 7)).toISOString().slice(0, 10);
+      return { id: `w${i}`, date: d, plannedFor: d, bleeding: "heavy" };
+    });
+    render(<Harness list={many} profile={{ ...rolling, bleedingOn: true }} />);
+    const bars = strip(timing(), "bleeding")!.querySelectorAll("[data-bar]");
+    expect(bars).toHaveLength(104);
+    expect([...bars].every((b) => b.tagName === "rect")).toBe(true);
+  });
+
+  it("rounds the top of a bar when there is room", () => {
+    render(<Harness profile={{ ...rolling, ...both }} />);
+    const bars = strip(timing(), "bleeding")!.querySelectorAll("[data-bar]");
+    expect([...bars].every((b) => b.tagName === "path")).toBe(true);
   });
 });

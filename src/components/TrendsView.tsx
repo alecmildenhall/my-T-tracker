@@ -10,7 +10,7 @@ import React, { useRef, useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
-import { formatDateForDisplay, todayLocalISO } from "../utils/datetime";
+import { todayLocalISO } from "../utils/datetime";
 import {
   availableRanges,
   effectiveRange,
@@ -21,21 +21,28 @@ import {
   shotsLoggedSentence,
   timingHeadline,
   timingPoints,
-  timingReadout,
   type TimingPoint,
   type TrendsRange,
 } from "../utils/trends";
-import { offDaysLabel, offDaysStrip } from "../utils/offDaysLabel";
-import { OFF_DAYS_PATTERNS } from "../types/shot";
+import {
+  answeredFields,
+  fieldsReadout,
+  offDaysSegments,
+  timingReadoutFull,
+  waitingLine,
+} from "../utils/trendsFields";
+import { fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
 import { ShotDetailsSheet, type ShotField } from "./ShotDetailsSheet";
 import {
   DAY,
   at,
   monthTicks,
   pickNearest,
+  stripsHeight,
   useScrub,
   useWidth,
 } from "./trendsChart";
+import { ReadoutText, StripRows } from "./TrendsStrips";
 import { RotationCard, SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 
@@ -91,6 +98,9 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
   const inForce = effectiveRange(range, shots, today);
   const inRange = shotsInRange(shots, inForce, today);
   const tracking = effectiveScheduleMode(profile) !== "none";
+  // Off hides a field everywhere, answers and all: only the fields switched
+  // on are drawn or read out.
+  const onFields = fieldsOn(profile);
   const openShot = openId ? shots.find((s) => s.id === openId) ?? null : null;
 
   return (
@@ -139,15 +149,31 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
               <p className="trends__empty">No shots in this time range.</p>
             </section>
           ) : tracking ? (
-            <TimingCard
-              shots={inRange}
-              rolling={effectiveScheduleMode(profile) === "rolling"}
-              totalShots={shots.length}
-              today={today}
-              onOpen={openShotFrom}
-            />
+            <>
+              <TimingCard
+                shots={inRange}
+                allShots={shots}
+                fields={onFields}
+                rolling={effectiveScheduleMode(profile) === "rolling"}
+                totalShots={shots.length}
+                today={today}
+                onOpen={openShotFrom}
+              />
+              {/* Under the timing chart, so a rhythm tracker also sees WHEN
+                  the off days fell — the one thing the dots can't say. */}
+              <OffDaysCard shots={inRange} tracking />
+            </>
           ) : (
-            <OffDaysCard shots={inRange} />
+            <>
+              <OffDaysCard shots={inRange} tracking={false} />
+              <FieldsCard
+                shots={inRange}
+                allShots={shots}
+                fields={onFields}
+                today={today}
+                onOpen={openShotFrom}
+              />
+            </>
           )}
           {inRange.length > 0 && (
             <>
@@ -188,7 +214,8 @@ const GUTTER = 54; // room for the two-line axis labels
 const PAD_R = 8;
 const PAD_T = 12;
 const PAD_B = 24;
-
+/** Space between the dots and the strips under them. */
+const STRIPS_GAP = 6;
 
 const DOT_FINE = "var(--accent)";
 const DOT_OFF = "var(--felt-off)";
@@ -203,11 +230,16 @@ function dotColour(p: TimingPoint, keyed: boolean): string {
 
 const TimingCard: React.FC<{
   shots: ShotEntry[];
+  /** Every shot logged, for "the days since your previous shot", which may
+   *  be older than the range in view. */
+  allShots: readonly ShotEntry[];
+  /** The opt-in fields switched on. */
+  fields: readonly OptionalFieldDef[];
   rolling: boolean;
   totalShots: number;
   today: string;
   onOpen: OpenShot;
-}> = ({ shots, rolling, totalShots, today, onOpen }) => {
+}> = ({ shots, allShots, fields, rolling, totalShots, today, onOpen }) => {
   const points = timingPoints(shots);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const { index, props: scrubProps } = useScrub(points.map((p) => p.shot.id));
@@ -223,6 +255,12 @@ const TimingCard: React.FC<{
       </section>
     );
   }
+
+  const pointShots = points.map((p) => p.shot);
+  // A field with no answer among these dots gets no strip of empty lines,
+  // just a short line saying it fills in.
+  const strips = answeredFields(pointShots, fields);
+  const waiting = fields.filter((f) => !strips.includes(f));
 
   const keyed = points.some((p) => feltOff(p.shot) !== null);
   const W = width;
@@ -240,7 +278,7 @@ const TimingCard: React.FC<{
 
   const selected = index >= 0 ? points[index] : null;
   const readout = (p: TimingPoint) =>
-    `${formatDateForDisplay(p.shot.date, today)}: ${timingReadout(p)}.`;
+    timingReadoutFull(p, fields, allShots, today);
 
   const xs = points.map((p) => X(p.shot.date));
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
@@ -276,10 +314,36 @@ const TimingCard: React.FC<{
   const order = selected
     ? [...points.filter((p) => p !== selected), selected]
     : points;
+  const stripsH = stripsHeight(strips.length);
 
   return (
     <section className="trends__card">
-      <p className="trends__headline">{timingHeadline(points)}</p>
+      {/* The picked shot's paragraph takes the headline's place, in the same
+          grid cell, so your finger never covers it and nothing below moves.
+          The key stays put: a legend never disappears (Alec, 2026-12-18). */}
+      <div className="trends__swap">
+        <div
+          className={selected ? "trends__swap-item is-away" : "trends__swap-item"}
+          aria-hidden={selected ? true : undefined}
+        >
+          <p className="trends__headline">{timingHeadline(points)}</p>
+          <p className="trends__hint-line">
+            <span className="trends__hint">
+              Tap or drag along the chart to see a shot.
+            </span>
+          </p>
+        </div>
+        <div
+          className={selected ? "trends__swap-item" : "trends__swap-item is-away"}
+          aria-live="polite"
+        >
+          {selected && (
+            <p className="trends__readout trends__readout--top" data-testid="timing-readout">
+              <ReadoutText text={readout(selected)} />
+            </p>
+          )}
+        </div>
+      </div>
       {keyed && (
         <ul className="trends__key">
           <li>
@@ -295,7 +359,7 @@ const TimingCard: React.FC<{
               className="trends__swatch"
               style={{ background: DOT_UNANSWERED }}
             />
-            Not answered
+            Shot logged without mood or energy
           </li>
         </ul>
       )}
@@ -303,87 +367,107 @@ const TimingCard: React.FC<{
         {/* A slider, because that is what scrubbing is: one value — which shot
             — moved along an axis. It gives arrow keys, Home and End a meaning
             assistive tech already announces, and its valuetext carries the same
-            sentence the readout shows. */}
-        <svg
+            sentence the readout shows. ONE slider round the dots and the strips
+            under them, so a drag along either moves the same cursor. */}
+        <div
           className="trends__chart"
-          width={W}
-          height={CHART_H}
-          viewBox={`0 0 ${W} ${CHART_H}`}
           {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
           aria-label="Shot timing. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={points.length}
           aria-valuenow={selected ? index + 1 : points.length}
-          aria-valuetext={
-            selected ? readout(selected) : "No shot selected"
-          }
+          aria-valuetext={selected ? readout(selected) : "No shot selected"}
         >
-          {gridDays.map((d) => (
-            <line
-              key={d}
-              x1={GUTTER}
-              x2={W - PAD_R}
-              y1={Y(d)}
-              y2={Y(d)}
-              className={d === 0 ? "trends__grid trends__grid--zero" : "trends__grid"}
-            />
-          ))}
-          {axisLabel(0, "Planned", "day", true)}
-          {axisLabel(step, dayWord(step), "later", false)}
-          {axisLabel(-step, dayWord(step), "earlier", false)}
-          {ticks.map((t) => (
-            <text
-              key={t.x}
-              x={t.x}
-              y={CHART_H - 6}
-              textAnchor="middle"
-              className="trends__axis"
-            >
-              {t.label}
-            </text>
-          ))}
-          {selected && (
-            <line
-              x1={X(selected.shot.date)}
-              x2={X(selected.shot.date)}
-              y1={PAD_T - 4}
-              y2={CHART_H - PAD_B + 2}
-              className="trends__cursor"
-            />
-          )}
-          {order.map((p) => {
-            const isSel = p === selected;
-            const rr = isSel ? Math.max(r + 1.5, 5) : r;
-            return (
-              <circle
-                key={p.shot.id}
-                cx={X(p.shot.date)}
-                cy={Y(Math.max(-ext, Math.min(ext, p.daysFrom)))}
-                r={rr + sw / 2}
-                fill={dotColour(p, keyed)}
-                strokeWidth={sw}
-                className={isSel ? "trends__dot trends__dot--on" : "trends__dot"}
+          <svg
+            className="trends__svg"
+            width={W}
+            height={CHART_H}
+            viewBox={`0 0 ${W} ${CHART_H}`}
+          >
+            {gridDays.map((d) => (
+              <line
+                key={d}
+                x1={GUTTER}
+                x2={W - PAD_R}
+                y1={Y(d)}
+                y2={Y(d)}
+                className={d === 0 ? "trends__grid trends__grid--zero" : "trends__grid"}
               />
-            );
-          })}
-        </svg>
-      </div>
-      <p className="trends__readout">
-        {selected ? (
-          <>
-            <span>{readout(selected)}</span>{" "}
-            <button
-              type="button"
-              className="link-button trends__see"
-              onClick={(e) => onOpen(selected.shot.id, e.currentTarget)}
+            ))}
+            {axisLabel(0, "Planned", "day", true)}
+            {axisLabel(step, dayWord(step), "later", false)}
+            {axisLabel(-step, dayWord(step), "earlier", false)}
+            {ticks.map((t) => (
+              <text
+                key={t.x}
+                x={t.x}
+                y={CHART_H - 6}
+                textAnchor="middle"
+                className="trends__axis"
+              >
+                {t.label}
+              </text>
+            ))}
+            {selected && (
+              <line
+                x1={X(selected.shot.date)}
+                x2={X(selected.shot.date)}
+                y1={PAD_T - 4}
+                y2={CHART_H - PAD_B + 2}
+                className="trends__cursor"
+              />
+            )}
+            {order.map((p) => {
+              const isSel = p === selected;
+              const rr = isSel ? Math.max(r + 1.5, 5) : r;
+              return (
+                <circle
+                  key={p.shot.id}
+                  cx={X(p.shot.date)}
+                  cy={Y(Math.max(-ext, Math.min(ext, p.daysFrom)))}
+                  r={rr + sw / 2}
+                  fill={dotColour(p, keyed)}
+                  strokeWidth={sw}
+                  className={isSel ? "trends__dot trends__dot--on" : "trends__dot"}
+                />
+              );
+            })}
+          </svg>
+          {strips.length > 0 && (
+            <svg
+              className="trends__svg"
+              style={{ marginTop: STRIPS_GAP }}
+              width={W}
+              height={stripsH}
+              viewBox={`0 0 ${W} ${stripsH}`}
             >
-              See this shot
-            </button>
-          </>
-        ) : (
-          <span className="trends__hint">
-            Tap or drag along the chart to see a shot.
-          </span>
+              <StripRows
+                fields={strips}
+                shots={pointShots}
+                xs={xs}
+                width={W}
+                gutter={GUTTER}
+                padRight={PAD_R}
+                ticks={ticks}
+                cursorX={selected ? X(selected.shot.date) : null}
+                selectedId={selected ? selected.shot.id : null}
+                tracking
+              />
+            </svg>
+          )}
+        </div>
+      </div>
+      {waiting.length > 0 && <p className="trends__empty">{waitingLine(waiting)}</p>}
+      {/* Reserved, so picking a shot doesn't push the cards below down. */}
+      <p className="trends__see-slot">
+        {selected && (
+          <button
+            type="button"
+            className="link-button trends__see"
+            onClick={(e) => onOpen(selected.shot.id, e.currentTarget)}
+          >
+            See this shot
+          </button>
         )}
       </p>
     </section>
@@ -392,10 +476,20 @@ const TimingCard: React.FC<{
 
 /* ---------------------------------------------------------------- off days */
 
-const OFF_ROW_LABEL = offDaysLabel;
-
-const OffDaysCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
+/**
+ * When mood or energy felt off, as one thin bar split by answer with the
+ * counts listed under it — the same size for two weeks or two years of data.
+ * Only answers given; with a rhythm, "felt fine" is left out (the dots show
+ * it) and so is the whole card when nothing was off. Without one, this is the
+ * only place mood shows, so "Felt fine" stays.
+ */
+const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
+  shots,
+  tracking,
+}) => {
   const tally = offDaysTally(shots);
+  const segments = offDaysSegments(tally, !tracking);
+  if (tracking && segments.length === 0) return null;
   if (tally.answered === 0) {
     return (
       <section className="trends__card">
@@ -406,38 +500,136 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
       </section>
     );
   }
-  const max = Math.max(1, ...Object.values(tally.counts));
   return (
     <section className="trends__card">
       <p className="trends__headline">{offDaysHeadline(tally)}</p>
-      <ul className="trends__rows">
-        {OFF_DAYS_PATTERNS.map((p) => {
-          const n = tally.counts[p];
-          return (
-            <li key={p} className="trends__row">
-              <span className="trends__row-label">
-                <span className="trends__strip" aria-hidden="true">
-                  {offDaysStrip(p).map((on, i) => (
-                    <i key={i} className={on ? "is-on" : undefined} />
-                  ))}
-                </span>
-                {OFF_ROW_LABEL(p)}
-              </span>
-              <span className="trends__bar-track" aria-hidden="true">
+      {segments.length > 0 && (
+        <>
+          <div className="trends__segbar" aria-hidden="true">
+            {segments.map((s) => (
+              <span
+                key={s.pattern}
+                data-segment={s.pattern}
+                data-tone={s.tone}
+                className={`trends__seg trends__seg--${s.tone}`}
+                style={{ flexGrow: s.count }}
+              />
+            ))}
+          </div>
+          <ul className="trends__segkey">
+            {segments.map((s) => (
+              <li key={s.pattern}>
                 <span
-                  className="trends__bar"
-                  style={{ width: `${(n / max) * 100}%` }}
+                  className={`trends__segswatch trends__seg--${s.tone}`}
+                  aria-hidden="true"
                 />
-              </span>
-              <span className="trends__row-value">
-                {n} {n === 1 ? "time" : "times"}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="trends__basis">
-        {tally.answered} of {shots.length} shots answered.
+                <span>{s.label}</span>
+                <span className="trends__segcount">
+                  {s.count} {s.count === 1 ? "time" : "times"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+};
+
+/* ------------------------------------------------- fields, without a rhythm */
+
+const FIELDS_PAD_T = 4;
+
+/**
+ * Bleeding and cramping by shot, for someone not tracking a rhythm: the same
+ * strips as under the timing dots, one column per shot, on a card of their own.
+ */
+const FieldsCard: React.FC<{
+  shots: ShotEntry[];
+  allShots: readonly ShotEntry[];
+  fields: readonly OptionalFieldDef[];
+  today: string;
+  onOpen: OpenShot;
+}> = ({ shots, allShots, fields, today, onOpen }) => {
+  const [wrapRef, width] = useWidth<HTMLDivElement>();
+  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id));
+  if (fields.length === 0 || shots.length === 0) return null;
+  const strips = answeredFields(shots, fields);
+  const waiting = fields.filter((f) => !strips.includes(f));
+  if (strips.length === 0) {
+    return (
+      <section className="trends__card">
+        <p className="trends__empty">{waitingLine(waiting)}</p>
+      </section>
+    );
+  }
+
+  const W = width;
+  const x0 = at(shots[0].date);
+  const x1 = Math.max(at(today), at(shots[shots.length - 1].date));
+  const span = Math.max(x1 - x0, 7 * DAY);
+  const plotW = W - GUTTER - PAD_R - 8;
+  const X = (iso: string) => GUTTER + 8 + ((at(iso) - x0) / span) * plotW;
+  const xs = shots.map((s) => X(s.date));
+  const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
+  const H = stripsHeight(strips.length) + FIELDS_PAD_T;
+  const selected = index >= 0 ? shots[index] : null;
+  const readout = (s: ShotEntry) => fieldsReadout(s, strips, allShots, today);
+  const names = strips
+    .map((f, i) => (i === 0 ? f.name : f.name.toLowerCase()))
+    .join(" and ");
+
+  return (
+    <section className="trends__card">
+      <div ref={wrapRef} className="trends__plot">
+        <svg
+          className="trends__chart"
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
+          aria-label={`${names} by shot. Use the arrow keys to move between shots.`}
+          aria-valuemin={1}
+          aria-valuemax={shots.length}
+          aria-valuenow={selected ? index + 1 : shots.length}
+          aria-valuetext={selected ? readout(selected) : "No shot selected"}
+        >
+          <g transform={`translate(0 ${FIELDS_PAD_T})`}>
+            <StripRows
+              fields={strips}
+              shots={shots}
+              xs={xs}
+              width={W}
+              gutter={GUTTER}
+              padRight={PAD_R}
+              ticks={ticks}
+              cursorX={selected ? X(selected.date) : null}
+              selectedId={selected ? selected.id : null}
+              tracking={false}
+            />
+          </g>
+        </svg>
+      </div>
+      {waiting.length > 0 && <p className="trends__empty">{waitingLine(waiting)}</p>}
+      <p className="trends__readout" data-testid="fields-readout">
+        {selected ? (
+          <>
+            <span>
+              <ReadoutText text={readout(selected)} />
+            </span>{" "}
+            <button
+              type="button"
+              className="link-button trends__see"
+              onClick={(e) => onOpen(selected.id, e.currentTarget)}
+            >
+              See this shot
+            </button>
+          </>
+        ) : (
+          <span className="trends__hint">
+            Tap or drag along the chart to see a shot.
+          </span>
+        )}
       </p>
     </section>
   );
