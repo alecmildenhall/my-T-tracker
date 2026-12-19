@@ -183,7 +183,8 @@ export function offDaysSegments(
   const order = OFF_DAYS_PATTERNS.filter((p) => p !== "none");
   const off = order
     .filter((p) => tally.counts[p] > 0)
-    .sort((a, b) => tally.counts[b] - tally.counts[a] || order.indexOf(a) - order.indexOf(b));
+    // Array sort is stable, so a tie keeps the interval's own order.
+    .sort((a, b) => tally.counts[b] - tally.counts[a]);
   if (off.length === 0) return [];
   const segs: OffDaysSegment[] = off.map((p, i) => ({
     pattern: p,

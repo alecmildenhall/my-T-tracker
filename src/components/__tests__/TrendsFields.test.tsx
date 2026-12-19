@@ -340,6 +340,10 @@ describe("Trends — strips edge cases", () => {
     const bars = strip(timing(), "bleeding")!.querySelectorAll("[data-bar]");
     expect(bars).toHaveLength(104);
     expect([...bars].every((b) => b.tagName === "rect")).toBe(true);
+    // Thin, but filling most of each column so the pattern still reads.
+    const x = [...bars].map((b) => Number(b.getAttribute("x")));
+    const spacing = (x[x.length - 1] - x[0]) / (x.length - 1);
+    expect(Number(bars[0].getAttribute("width"))).toBeGreaterThanOrEqual(spacing * 0.69);
   });
 
   it("rounds the top of a bar when there is room", () => {
