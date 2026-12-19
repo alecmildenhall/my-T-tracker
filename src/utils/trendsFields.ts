@@ -152,7 +152,7 @@ export function fieldsReadout(
   return `${date}: ${lead.charAt(0).toLowerCase()}${lead.slice(1)}, you logged ${logged}.`;
 }
 
-export type SegmentTone = "top" | "rest" | "fine";
+export type SegmentTone = "top" | "rest";
 
 export interface OffDaysSegment {
   pattern: OffDaysPattern;
@@ -161,27 +161,24 @@ export interface OffDaysSegment {
   tone: SegmentTone;
 }
 
-const SEGMENT_LABEL: Record<OffDaysPattern, string> = {
+const SEGMENT_LABEL: Record<Exclude<OffDaysPattern, "none">, string> = {
   "right-after": "Right after",
   "here-and-there": "Here and there",
   "right-before": "Right before",
   "most-of-the-time": "Most days",
-  none: "Felt fine",
 };
 
 /**
  * The mood and energy columns: every off answer in the interval's order, the
- * most common emphasised (all of them on a tie). "Felt fine" joins last only
- * when asked — for someone with no timing chart, where this card is the only
- * place mood shows. Empty when no answer was off: there is nothing to compare.
+ * most common emphasised (all of them on a tie). Never a "Felt fine" column,
+ * with or without a rhythm (Alec, 2026-12-19): the chart compares when the
+ * off days fell, the same chart for everyone. Empty when no answer was off:
+ * there is nothing to compare.
  */
-export function offDaysSegments(
-  tally: OffDaysTally,
-  includeFine: boolean,
-): OffDaysSegment[] {
+export function offDaysSegments(tally: OffDaysTally): OffDaysSegment[] {
   // Fixed order through the interval, zeros included, so a column never moves
   // when the counts change (reordering confused Alec on the site chart).
-  const off = OFF_DAYS_PATTERNS.filter((p) => p !== "none");
+  const off = OFF_DAYS_PATTERNS.filter((p): p is Exclude<OffDaysPattern, "none"> => p !== "none");
   const most = Math.max(...off.map((p) => tally.counts[p]));
   if (most === 0) return [];
   // Every answer tied for most common is orange, since the headline names
@@ -192,9 +189,6 @@ export function offDaysSegments(
     count: tally.counts[p],
     tone: tally.counts[p] === most ? "top" : "rest",
   }));
-  if (includeFine && tally.counts.none > 0) {
-    segs.push({ pattern: "none", label: SEGMENT_LABEL.none, count: tally.counts.none, tone: "fine" });
-  }
   return segs;
 }
 

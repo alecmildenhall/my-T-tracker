@@ -3357,7 +3357,7 @@ select {
 
 /* The mood and energy columns: the site chart's columns, one per answer.
    The most common answer is orange, the rest one grey that passes 3:1 on the
-   card, "Felt fine" the timing dots' blue. */
+   card. */
 .sitebars__bar.sitebars__bar--wide {
   max-width: 36px;
 }
@@ -3378,10 +3378,6 @@ select {
 
 .sitebars__bar--rest {
   --c: #64748b;
-}
-
-.sitebars__bar--fine {
-  --c: var(--accent);
 }
 
 .trends__basis {

@@ -212,7 +212,8 @@ describe("TrendsView — timing", () => {
     // what was answered, and nothing else.
     expect(screen.queryByText(/shots answered/)).toBeNull();
     expect(screen.getByText("Right before")).toBeInTheDocument();
-    expect(screen.getByText("Felt fine")).toBeInTheDocument();
+    // Only the off answers are columns, with or without a rhythm.
+    expect(screen.queryByText("Felt fine")).toBeNull();
   });
 
   it("leads with a plain sentence and keys the dots by mood and energy", () => {

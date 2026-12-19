@@ -518,9 +518,9 @@ const TimingCard: React.FC<{
 /**
  * When mood or energy felt off, as one thin bar split by answer with the
  * counts listed under it — the same size for two weeks or two years of data.
- * Only answers given; with a rhythm, "felt fine" is left out (the dots show
- * it) and so is the whole card when nothing was off. Without one, this is the
- * only place mood shows, so "Felt fine" stays.
+ * Only off answers are columns, with or without a rhythm: "Felt fine" is
+ * left out (Alec, 2026-12-19), so the chart is the same for everyone. With a
+ * rhythm the whole card goes when nothing was off.
  */
 const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   shots,
@@ -528,7 +528,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
 }) => {
   const [picked, setPicked] = useState<OffDaysPattern | null>(null);
   const tally = offDaysTally(shots);
-  const segments = offDaysSegments(tally, !tracking);
+  const segments = offDaysSegments(tally);
   if (tracking && segments.length === 0) return null;
   if (tally.answered === 0) {
     return (

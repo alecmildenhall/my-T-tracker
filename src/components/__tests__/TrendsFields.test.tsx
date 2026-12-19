@@ -269,15 +269,15 @@ describe("Trends — the mood and energy columns", () => {
     expect(screen.queryByText(/A chart of when your mood or energy felt off/)).toBeNull();
   });
 
-  it("adds a 'Felt fine' column, last and blue, for someone with no timing chart", () => {
+  it("without a rhythm, shows the same columns as with one: no 'Felt fine', the biggest orange", () => {
     render(<Harness profile={none} />);
     expect(columns().map((c) => [c.getAttribute("aria-label"), c.getAttribute("data-tone")])).toEqual([
       ["Right after: 0 of 3 shots", "rest"],
       ["Here and there: 0 of 3 shots", "rest"],
       ["Right before: 1 of 3 shots", "top"],
       ["Most days: 0 of 3 shots", "rest"],
-      ["Felt fine: 2 of 3 shots", "fine"],
     ]);
+    expect(screen.queryByText("Felt fine")).toBeNull();
   });
 
   it("without a rhythm, says plainly when every answer was fine, with no columns", () => {
