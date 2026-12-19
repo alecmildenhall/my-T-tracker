@@ -823,22 +823,9 @@ const App: React.FC = () => {
                 The history-query reset went with it, and only made sense with
                 it: that existed because a filter set earlier could hide the
                 shot the sheet was opening over, which cannot happen on Home. */}
-            {shots.length > 0 && (
-              <button
-                type="button"
-                className="home-count"
-                onClick={() => {
-                  navigate("history");
-                  setHistorySegment("trends");
-                }}
-              >
-                {shots.length} {shots.length === 1 ? "shot" : "shots"} logged.
-                <span className="visually-hidden"> See your trends.</span>
-                <span className="home-count__chevron" aria-hidden="true">
-                  ›
-                </span>
-              </button>
-            )}
+            {/* No shot count on Home (decided 2026-12-18). It is seen on every
+                open whether wanted or not, and counting reframes the shot as
+                output. Trends opens with it, where you go to look at data. */}
             {lastSite && <p className="home-site">{lastSite}</p>}
             <RecentShots
               shots={shots}
