@@ -13,6 +13,18 @@ export const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+/** Bleeding and cramping strips: a label row, the plot, a month row. */
+export const STRIP_LABEL = 24;
+export const STRIP_PLOT = 42;
+export const STRIP_AXIS = 18;
+export const STRIP_GAP = 10;
+
+/** Height of `n` strips, labels and month rows included. */
+export function stripsHeight(n: number): number {
+  if (n <= 0) return 0;
+  return n * (STRIP_LABEL + STRIP_PLOT + STRIP_AXIS) + (n - 1) * STRIP_GAP + 2;
+}
+
 /** Tracks an element's width, for drawing an SVG in real pixels rather than a
  *  stretched viewBox — stretched text and dots read as a bug on a phone.
  *
@@ -40,7 +52,12 @@ export function useWidth<T extends Element>(): [(el: T | null) => void, number] 
 }
 
 /** Month labels between two instants, skipping any that would crowd the one
- *  before. `toX` maps an instant to a pixel. */
+ *  before. `toX` maps an instant to a pixel.
+ *
+ *  When the span crosses a calendar year, a January tick names its year
+ *  instead ("2026"), so "Jan" never repeats without saying which one, and a
+ *  crowded January is kept over the month before it. Shared
+ *  by every chart with a time axis. */
 export function monthTicks(
   x0: number,
   x1: number,
@@ -51,13 +68,28 @@ export function monthTicks(
   let y = start.getUTCFullYear();
   let m = start.getUTCMonth();
   let lastX = -Infinity;
+  const multiYear = y !== new Date(x1).getUTCFullYear();
   for (;;) {
     const t = Date.UTC(y, m, 1);
     if (t > x1) break;
     if (t >= x0) {
       const x = toX(t);
+      const yearTick = multiYear && m === 0;
+      // A crowded January bumps the month before it rather than being
+      // skipped: otherwise, when ticks thin out to every few months, the
+      // Januaries can all fall between survivors and the axis never names
+      // a year ("Mar Jul Nov Mar"). Never bumps another year tick.
+      while (
+        yearTick &&
+        ticks.length > 0 &&
+        x - lastX < 34 &&
+        !/^\d+$/.test(ticks[ticks.length - 1].label)
+      ) {
+        ticks.pop();
+        lastX = ticks.length > 0 ? ticks[ticks.length - 1].x : -Infinity;
+      }
       if (x - lastX >= 34) {
-        ticks.push({ x, label: MONTHS[m] });
+        ticks.push({ x, label: yearTick ? String(y) : MONTHS[m] });
         lastX = x;
       }
     }

@@ -138,13 +138,6 @@ export function timingHeadline(points: readonly TimingPoint[]): string {
   return `${on} of ${total} shots were taken on the planned day.`;
 }
 
-const OFF_WHEN_READOUT: Record<Exclude<OffDaysPattern, "none">, string> = {
-  "right-after": "right after the previous shot",
-  "here-and-there": "here and there",
-  "right-before": "in the days right before it",
-  "most-of-the-time": "most days",
-};
-
 /** "taken 2 days later than planned" — the difference, never the planned date. */
 export function timingPhrase(daysFrom: number): string {
   if (daysFrom === 0) return "taken on the planned day";
@@ -152,19 +145,6 @@ export function timingPhrase(daysFrom: number): string {
   return `taken ${n} ${n === 1 ? "day" : "days"} ${
     daysFrom > 0 ? "later" : "earlier"
   } than planned`;
-}
-
-/**
- * What a tapped dot says, after its date. Measures and never grades — "later",
- * not "late" — and leaves an unanswered mood question out rather than guessing.
- */
-export function timingReadout(point: TimingPoint): string {
-  const base = timingPhrase(point.daysFrom);
-  const off = feltOff(point.shot);
-  if (off === null) return base;
-  if (!off) return `${base}, and your mood and energy felt fine before it`;
-  const pattern = point.shot.offDays as Exclude<OffDaysPattern, "none">;
-  return `${base}, and your mood or energy felt off ${OFF_WHEN_READOUT[pattern]}`;
 }
 
 export interface OffDaysTally {

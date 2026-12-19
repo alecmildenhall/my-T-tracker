@@ -107,7 +107,7 @@ export const Settings: React.FC<SettingsProps> = ({
         <p className="settings-section__desc">
           Track bleeding and cramping alongside your shots. Each stays off
           until you turn it on, and turning one off hides it without deleting
-          anything.
+          anything. Once answered, they show up in Trends.
         </p>
         <OptionalFieldsSettings onErased={onOptionalErased} />
       </div>

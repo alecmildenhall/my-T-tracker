@@ -10,7 +10,6 @@ import {
   shotsLoggedSentence,
   timingHeadline,
   timingPoints,
-  timingReadout,
 } from "../trends";
 
 const TODAY = "2026-12-17";
@@ -125,28 +124,11 @@ describe("timing", () => {
     );
   });
 
-  it("reads a tapped shot as the difference only, never the planned date", () => {
-    const [p] = timingPoints([
-      shot("2026-12-10", { plannedFor: "2026-12-08", offDays: "right-before" }),
-    ]);
-    expect(timingReadout(p)).toBe(
-      "taken 2 days later than planned, and your mood or energy felt off in the days right before it",
-    );
-    expect(timingReadout(p)).not.toMatch(/Dec 8/);
-  });
-
-  it("says 'felt fine' rather than a negative, and leaves out an unanswered question", () => {
-    const [fine] = timingPoints([
-      shot("2026-12-07", { plannedFor: "2026-12-08", offDays: "none" }),
-    ]);
-    expect(timingReadout(fine)).toBe(
-      "taken 1 day earlier than planned, and your mood and energy felt fine before it",
-    );
-    const [silent] = timingPoints([
-      shot("2026-12-08", { plannedFor: "2026-12-08" }),
-    ]);
-    expect(timingReadout(silent)).toBe("taken on the planned day");
-  });
+  // The tapped-dot sentence moved to timingReadoutFull (utils/trendsFields),
+  // which now leads with the date and adds the days since the previous shot
+  // and bleeding/cramping. Its tests carry these same rules: the difference
+  // only, never the planned date; "felt fine" rather than a negative; and
+  // an unanswered mood question said out loud rather than guessed.
 });
 
 describe("off days", () => {
