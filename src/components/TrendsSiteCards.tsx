@@ -13,6 +13,10 @@ import {
   siteStats,
   sitesUsed,
 } from "../utils/trendsSites";
+import { ReadoutText } from "./TrendsStrips";
+
+/** "right glute" → "Right glute", to lead a readout like the charts' dates. */
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* ------------------------------------------- pain, lumps, soreness by site */
 
@@ -136,7 +140,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       <p className="trends__readout">
         {sel ? (
           <span>
-            {sel.u.label}: {measureSentence(sel.m, sel.st.yes, sel.st.total)}
+            <ReadoutText
+              text={`${capitalize(sel.u.label)}: ${measureSentence(sel.m, sel.st.yes, sel.st.total)}`}
+            />
           </span>
         ) : (
           <span className="trends__hint">Tap a bar to see its count.</span>

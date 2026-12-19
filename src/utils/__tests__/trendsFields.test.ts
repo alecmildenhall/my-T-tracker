@@ -203,21 +203,17 @@ describe("offDaysSegments", () => {
   const tally = (answers: ShotEntry["offDays"][]) =>
     offDaysTally(answers.map((offDays) => shot("2026-12-01", { offDays })));
 
-  it("lists only answers given, most common first, and marks the top one", () => {
+  it("lists every off answer in the interval's fixed order, zeros included, and marks the top one", () => {
     const segs = offDaysSegments(
       tally(["right-before", "right-before", "right-after", "none", "here-and-there", undefined]),
       false,
     );
     expect(segs.map((s) => [s.label, s.count, s.tone])).toEqual([
-      ["Right before", 2, "top"],
       ["Right after", 1, "rest"],
       ["Here and there", 1, "rest"],
+      ["Right before", 2, "top"],
+      ["Most days", 0, "rest"],
     ]);
-  });
-
-  it("orders a tie by the interval, right after before here-and-there", () => {
-    const segs = offDaysSegments(tally(["here-and-there", "right-after"]), false);
-    expect(segs.map((s) => s.label)).toEqual(["Right after", "Here and there"]);
   });
 
   it("marks every answer tied for most common, not just the first", () => {
@@ -226,25 +222,22 @@ describe("offDaysSegments", () => {
       false,
     );
     expect(segs.map((s) => [s.label, s.tone])).toEqual([
+      ["Right after", "rest"],
       ["Here and there", "top"],
       ["Right before", "top"],
       ["Most days", "rest"],
     ]);
   });
 
-  it("marks all of them when every answer is tied", () => {
-    const segs = offDaysSegments(tally(["right-after", "most-of-the-time", "none"]), true);
-    expect(segs.map((s) => [s.label, s.tone])).toEqual([
-      ["Right after", "top"],
-      ["Most days", "top"],
-      ["Felt fine", "fine"],
-    ]);
-  });
-
   it("adds 'Felt fine' last only when asked to, for someone with no timing chart", () => {
     const t = tally(["most-of-the-time", "none", "none"]);
-    expect(offDaysSegments(t, false).map((s) => s.label)).toEqual(["Most days"]);
+    expect(offDaysSegments(t, false).map((s) => s.label)).toEqual([
+      "Right after", "Here and there", "Right before", "Most days",
+    ]);
     expect(offDaysSegments(t, true).map((s) => [s.label, s.count, s.tone])).toEqual([
+      ["Right after", 0, "rest"],
+      ["Here and there", 0, "rest"],
+      ["Right before", 0, "rest"],
       ["Most days", 1, "top"],
       ["Felt fine", 2, "fine"],
     ]);

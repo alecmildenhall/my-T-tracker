@@ -170,25 +170,22 @@ const SEGMENT_LABEL: Record<OffDaysPattern, string> = {
 };
 
 /**
- * The mood and energy bar's parts: only the off answers given, most common
- * first (ties in the interval's own order), the first one emphasised. "Felt
- * fine" joins last only when asked — for someone with no timing chart, where
- * this card is the only place mood shows. Empty when no answer was off: a bar
- * of one part would be a chart of nothing.
+ * The mood and energy columns: every off answer in the interval's order, the
+ * most common emphasised (all of them on a tie). "Felt fine" joins last only
+ * when asked — for someone with no timing chart, where this card is the only
+ * place mood shows. Empty when no answer was off: there is nothing to compare.
  */
 export function offDaysSegments(
   tally: OffDaysTally,
   includeFine: boolean,
 ): OffDaysSegment[] {
-  const order = OFF_DAYS_PATTERNS.filter((p) => p !== "none");
-  const off = order
-    .filter((p) => tally.counts[p] > 0)
-    // Array sort is stable, so a tie keeps the interval's own order.
-    .sort((a, b) => tally.counts[b] - tally.counts[a]);
-  if (off.length === 0) return [];
+  // Fixed order through the interval, zeros included, so a column never moves
+  // when the counts change (reordering confused Alec on the site chart).
+  const off = OFF_DAYS_PATTERNS.filter((p) => p !== "none");
+  const most = Math.max(...off.map((p) => tally.counts[p]));
+  if (most === 0) return [];
   // Every answer tied for most common is orange, since the headline names
   // them all; marking only the first would pick a winner the data doesn't.
-  const most = tally.counts[off[0]];
   const segs: OffDaysSegment[] = off.map((p) => ({
     pattern: p,
     label: SEGMENT_LABEL[p],

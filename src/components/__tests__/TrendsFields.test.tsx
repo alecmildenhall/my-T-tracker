@@ -184,42 +184,60 @@ describe("Trends — the timing card's readout and key", () => {
   });
 });
 
-describe("Trends — the mood and energy bar", () => {
+describe("Trends — the mood and energy columns", () => {
   const offCard = () =>
     screen.queryByText(/When your mood or energy felt off/)?.closest("section") ?? null;
+  const columns = () =>
+    within(offCard() as HTMLElement).getAllByRole("button").filter((b) => b.hasAttribute("data-answer"));
+  const withMore: ShotEntry[] = [
+    ...shots,
+    { id: "s5", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "right-before" },
+    { id: "s6", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "here-and-there" },
+  ];
 
-  it("shows for a rhythm tracker too, listing only the off answers given, most common first", () => {
-    const list: ShotEntry[] = [
-      ...shots,
-      { id: "s5", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "right-before" },
-      { id: "s6", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "here-and-there" },
-    ];
-    render(<Harness list={list} profile={rolling} />);
-    const card = offCard();
-    expect(card).not.toBeNull();
-    const items = within(card as HTMLElement).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual([
-      "Right before2 times",
-      "Here and there1 time",
+  it("draws one tappable column per off answer, in the interval's fixed order, like the site chart", () => {
+    render(<Harness list={withMore} profile={rolling} />);
+    // Five shots answered the question: two right before, one here and there.
+    expect(columns().map((c) => c.getAttribute("aria-label"))).toEqual([
+      "Right after: 0 of 5 shots",
+      "Here and there: 1 of 5 shots",
+      "Right before: 2 of 5 shots",
+      "Most days: 0 of 5 shots",
     ]);
-    // No rows for answers nobody gave, no "felt fine" (the dots show it), no
-    // count of answered shots.
-    expect(within(card as HTMLElement).queryByText(/Felt fine|Most days|Right after/)).toBeNull();
-    expect(within(card as HTMLElement).queryByText(/answered/)).toBeNull();
+    const card = offCard() as HTMLElement;
+    for (const label of ["Right after", "Here and there", "Right before", "Most days"]) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    // No "Felt fine" column for a rhythm tracker: the timing dots show it.
+    expect(within(card).queryByText("Felt fine")).toBeNull();
+    // The same None, Half, All scale as the site chart.
+    for (const t of ["All", "Half", "None"]) expect(within(card).getByText(t)).toBeInTheDocument();
   });
 
-  it("draws one bar split by answer, the top one emphasised", () => {
-    const list: ShotEntry[] = [
-      ...shots,
-      { id: "s5", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "right-before" },
-      { id: "s6", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "here-and-there" },
-    ];
-    render(<Harness list={list} profile={rolling} />);
-    const segs = [...(offCard() as HTMLElement).querySelectorAll("[data-segment]")];
-    expect(segs.map((s) => [s.getAttribute("data-segment"), (s as HTMLElement).style.flexGrow, s.getAttribute("data-tone")])).toEqual([
-      ["right-before", "2", "top"],
-      ["here-and-there", "1", "rest"],
+  it("colors the most common answer orange and the rest grey, sized by share of shots", () => {
+    render(<Harness list={withMore} profile={rolling} />);
+    expect(columns().map((c) => [c.getAttribute("data-answer"), c.getAttribute("data-tone"), c.style.getPropertyValue("--h")])).toEqual([
+      ["right-after", "rest", "0%"],
+      ["here-and-there", "rest", "20%"],
+      ["right-before", "top", "40%"],
+      ["most-of-the-time", "rest", "0%"],
     ]);
+  });
+
+  it("says what a tapped column counts, its answer capitalized and bold like the other charts", () => {
+    render(<Harness list={withMore} profile={rolling} />);
+    const card = offCard() as HTMLElement;
+    expect(within(card).getByText("Tap a bar to see its count.")).toBeInTheDocument();
+    const col = within(card).getByRole("button", { name: "Right before: 2 of 5 shots" });
+    fireEvent.click(col);
+    expect(col).toHaveAttribute("aria-pressed", "true");
+    const readout = card.querySelector(".trends__readout") as HTMLElement;
+    expect(readout.textContent).toBe("Right before: 2 of 5 shots.");
+    expect(within(readout).getByText("Right before:").tagName).toBe("STRONG");
+    // Tapping it again lets go, as on the site chart.
+    fireEvent.click(col);
+    expect(col).toHaveAttribute("aria-pressed", "false");
+    expect(within(card).getByText("Tap a bar to see its count.")).toBeInTheDocument();
   });
 
   it("is left out for a rhythm tracker when every answer was fine", () => {
@@ -235,24 +253,24 @@ describe("Trends — the mood and energy bar", () => {
     expect(screen.queryByText(/Any days your mood or energy felt off/)).toBeNull();
   });
 
-  it("keeps 'Felt fine', last, for someone with no timing chart", () => {
+  it("adds a 'Felt fine' column, last and blue, for someone with no timing chart", () => {
     render(<Harness profile={none} />);
-    const items = within(offCard() as HTMLElement).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual([
-      "Right before1 time",
-      "Felt fine2 times",
+    expect(columns().map((c) => [c.getAttribute("aria-label"), c.getAttribute("data-tone")])).toEqual([
+      ["Right after: 0 of 3 shots", "rest"],
+      ["Here and there: 0 of 3 shots", "rest"],
+      ["Right before: 1 of 3 shots", "top"],
+      ["Most days: 0 of 3 shots", "rest"],
+      ["Felt fine: 2 of 3 shots", "fine"],
     ]);
-    const fine = (offCard() as HTMLElement).querySelector('[data-segment="none"]');
-    expect(fine).toHaveAttribute("data-tone", "fine");
   });
 
-  it("without a rhythm, says plainly when every answer was fine, with no one-segment bar", () => {
+  it("without a rhythm, says plainly when every answer was fine, with no columns", () => {
     const list = shots.map((s) => ({ ...s, offDays: "none" as const }));
     render(<Harness list={list} profile={none} />);
     expect(
       screen.getByText("Your mood and energy didn't feel off before any shot."),
     ).toBeInTheDocument();
-    expect(document.querySelector("[data-segment]")).toBeNull();
+    expect(document.querySelector("[data-answer]")).toBeNull();
   });
 });
 

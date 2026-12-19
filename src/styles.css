@@ -3355,73 +3355,33 @@ select {
   fill: #fff;
 }
 
-/* The mood and energy bar: one thin bar, top answer emphasised, the rest one
-   grey that passes 3:1 on the card, "Felt fine" the timing dots' blue. */
-.trends__segbar {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  margin: 0.75rem 0 0;
+/* The mood and energy columns: the site chart's columns, one per answer.
+   The most common answer is orange, the rest one grey that passes 3:1 on the
+   card, "Felt fine" the timing dots' blue. */
+.sitebars__bar.sitebars__bar--wide {
+  max-width: 36px;
 }
 
-.trends__seg {
-  display: block;
-  min-width: 4px;
-  height: 100%;
-}
-
-.trends__segbar .trends__seg:first-child {
-  border-radius: 4px 0 0 4px;
-}
-
-.trends__segbar .trends__seg:last-child {
-  border-radius: 0 4px 4px 0;
-}
-
-.trends__segbar .trends__seg:only-child {
-  border-radius: 4px;
-}
-
-.trends__seg--top {
-  background: var(--felt-off);
-}
-
-.trends__seg--rest {
-  background: #64748b;
-}
-
-.trends__seg--fine {
-  background: var(--accent);
-}
-
-.trends__segkey {
-  list-style: none;
-  margin: 0.6rem 0 0;
-  padding: 0;
-  display: grid;
+/* One column per answer, so the columns sit closer and a label never breaks
+   inside a word ("befo-re" at 320px). */
+.sitebars--answers .sitebars__plot {
   gap: 4px;
-  font-size: 0.88rem;
-  color: #e5e7eb;
 }
 
-.trends__segkey li {
-  display: grid;
-  grid-template-columns: 12px 1fr auto;
-  gap: 8px;
-  align-items: center;
+.sitebars--answers .sitebars__label {
+  overflow-wrap: normal;
 }
 
-.trends__segswatch {
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
+.sitebars__bar--top {
+  --c: var(--felt-off);
 }
 
-.trends__segcount {
-  font-variant-numeric: tabular-nums;
-  font-size: 0.84rem;
-  color: #cbd5e1;
+.sitebars__bar--rest {
+  --c: #64748b;
+}
+
+.sitebars__bar--fine {
+  --c: var(--accent);
 }
 
 .trends__basis {

@@ -63,7 +63,7 @@ describe("TrendsView — empty and short histories", () => {
     render(<Harness shots={[]} />);
     expect(
       screen.getByText(
-        "Charts of your shot timing, mood and energy, pain and soreness by shot site, and dose appear here once you log your first shot.",
+        "Charts showing how your shot timing correlates with your mood and energy, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
       ),
     ).toBeInTheDocument();
     // One card for the whole page, not one empty card per chart.
@@ -77,7 +77,7 @@ describe("TrendsView — empty and short histories", () => {
     render(<Harness shots={[]} profile={notTracking} />);
     expect(
       screen.getByText(
-        "Charts of your mood and energy, pain and soreness by shot site, and dose appear here once you log your first shot.",
+        "Charts showing when your mood or energy feels off between shots, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -88,7 +88,18 @@ describe("TrendsView — empty and short histories", () => {
     );
     expect(
       screen.getByText(
-        "Charts of your shot timing, mood and energy, bleeding, cramping, pain and soreness by shot site, and dose appear here once you log your first shot.",
+        "Charts showing how your shot timing correlates with your mood, energy, bleeding and cramping, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says bleeding and cramping change from shot to shot when no rhythm is tracked", () => {
+    render(
+      <Harness shots={[]} profile={{ ...notTracking, bleedingOn: true, crampingOn: true }} />,
+    );
+    expect(
+      screen.getByText(
+        "Charts showing when your mood or energy feels off between shots, how your bleeding and cramping change from shot to shot, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -97,7 +108,7 @@ describe("TrendsView — empty and short histories", () => {
     render(<Harness shots={[]} profile={{ ...notTracking, crampingOn: true }} />);
     expect(
       screen.getByText(
-        "Charts of your mood and energy, cramping, pain and soreness by shot site, and dose appear here once you log your first shot.",
+        "Charts showing when your mood or energy feels off between shots, how your cramping changes from shot to shot, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -456,9 +467,10 @@ describe("TrendsView — shot sites", () => {
     });
     fireEvent.click(bar);
     expect(bar).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByText("right glute: 2 of 3 shots had moderate or severe pain."),
-    ).toBeInTheDocument();
+    const readout = bar.closest("section")!.querySelector(".trends__readout") as HTMLElement;
+    expect(readout.textContent).toBe("Right glute: 2 of 3 shots had moderate or severe pain.");
+    // Led like every other chart's readout: capitalized, and bold.
+    expect(within(readout).getByText("Right glute:").tagName).toBe("STRONG");
   });
 
   it("draws no bar for a measure a site never answered", () => {

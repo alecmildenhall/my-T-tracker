@@ -7,7 +7,7 @@
 // interactive prototype before any of this was built; the strings live in
 // utils/trends.ts so they are pinned by unit tests.
 import React, { useRef, useState } from "react";
-import type { ShotEntry } from "../types/shot";
+import type { OffDaysPattern, ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
 import { todayLocalISO } from "../utils/datetime";
@@ -88,13 +88,26 @@ function noShotsSentence(
   tracking: boolean,
   fields: readonly OptionalFieldDef[],
 ): string {
-  const charts = [
-    ...(tracking ? ["shot timing"] : []),
-    "mood and energy",
-    ...fields.map((f) => f.name.toLowerCase()),
-    "pain and soreness by shot site",
-  ];
-  return `Charts of your ${charts.join(", ")}, and dose appear here once you log your first shot.`;
+  // Each chart is named by what it shows, not by its subject (Alec,
+  // 2026-12-18). With a rhythm the optional fields are strips under the
+  // timing dots, so they join the mood list; without one they get a card.
+  const names = fields.map((f) => f.name.toLowerCase());
+  const listed = (a: string[]) =>
+    a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+  const charts = tracking
+    ? [
+        `how your shot timing correlates with your ${
+          names.length ? listed(["mood", "energy", ...names]) : "mood and energy"
+        }`,
+      ]
+    : [
+        "when your mood or energy feels off between shots",
+        ...(names.length
+          ? [`how your ${listed(names)} ${names.length > 1 ? "change" : "changes"} from shot to shot`]
+          : []),
+      ];
+  charts.push("which shot sites have the most pain and soreness");
+  return `Charts showing ${charts.join(", ")}, and how your dose changes over time appear here once you log your first shot.`;
 }
 
 export const TrendsView: React.FC<TrendsViewProps> = ({
@@ -505,6 +518,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   shots,
   tracking,
 }) => {
+  const [picked, setPicked] = useState<OffDaysPattern | null>(null);
   const tally = offDaysTally(shots);
   const segments = offDaysSegments(tally, !tracking);
   if (tracking && segments.length === 0) return null;
@@ -519,36 +533,55 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
       </section>
     );
   }
+  const total = tally.answered;
+  const of = (n: number) => `${n} of ${total} ${total === 1 ? "shot" : "shots"}`;
+  const sel = segments.find((s) => s.pattern === picked) ?? null;
   return (
     <section className="trends__card">
       <p className="trends__headline">{offDaysHeadline(tally)}</p>
       {segments.length > 0 && (
         <>
-          <div className="trends__segbar" aria-hidden="true">
-            {segments.map((s) => (
-              <span
-                key={s.pattern}
-                data-segment={s.pattern}
-                data-tone={s.tone}
-                className={`trends__seg trends__seg--${s.tone}`}
-                style={{ flexGrow: s.count }}
-              />
-            ))}
+          {/* The same columns, scale and tap readout as the site chart. */}
+          <div className="sitebars sitebars--answers">
+            <div className="sitebars__axis" aria-hidden="true">
+              <span>All</span>
+              <span>Half</span>
+              <span>None</span>
+            </div>
+            <div className="sitebars__plot">
+              {segments.map((s) => {
+                const on = picked === s.pattern;
+                return (
+                  <div key={s.pattern} className="sitebars__group">
+                    <div className="sitebars__bars">
+                      <button
+                        type="button"
+                        data-answer={s.pattern}
+                        data-tone={s.tone}
+                        className={`sitebars__bar sitebars__bar--wide sitebars__bar--${s.tone}${
+                          on ? " is-selected" : ""
+                        }`}
+                        aria-pressed={on}
+                        aria-label={`${s.label}: ${of(s.count)}`}
+                        style={{ "--h": `${(s.count / total) * 100}%` } as React.CSSProperties}
+                        onClick={() => setPicked(on ? null : s.pattern)}
+                      />
+                    </div>
+                    <span className="sitebars__label">{s.label}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <ul className="trends__segkey">
-            {segments.map((s) => (
-              <li key={s.pattern}>
-                <span
-                  className={`trends__segswatch trends__seg--${s.tone}`}
-                  aria-hidden="true"
-                />
-                <span>{s.label}</span>
-                <span className="trends__segcount">
-                  {s.count} {s.count === 1 ? "time" : "times"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p className="trends__readout">
+            {sel ? (
+              <span>
+                <ReadoutText text={`${sel.label}: ${of(sel.count)}.`} />
+              </span>
+            ) : (
+              <span className="trends__hint">Tap a bar to see its count.</span>
+            )}
+          </p>
         </>
       )}
     </section>
