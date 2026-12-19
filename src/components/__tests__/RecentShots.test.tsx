@@ -129,7 +129,9 @@ describe("RecentShots", () => {
     expect(
       screen.queryByRole("button", { name: /See all/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/No shots logged yet/)).toBeInTheDocument();
+    expect(screen.getByText("No shots logged yet.")).toBeInTheDocument();
+    // The footer already says the data stays on this device (Alec, 2026-12-19).
+    expect(screen.queryByText(/stays on this device/)).toBeNull();
 
     rerender(
       <RecentShots

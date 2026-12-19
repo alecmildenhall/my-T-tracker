@@ -203,36 +203,43 @@ describe("offDaysSegments", () => {
   const tally = (answers: ShotEntry["offDays"][]) =>
     offDaysTally(answers.map((offDays) => shot("2026-12-01", { offDays })));
 
-  it("lists only answers given, most common first, and marks the top one", () => {
+  it("lists every off answer in the interval's fixed order, zeros included, and marks the top one", () => {
     const segs = offDaysSegments(
       tally(["right-before", "right-before", "right-after", "none", "here-and-there", undefined]),
-      false,
     );
     expect(segs.map((s) => [s.label, s.count, s.tone])).toEqual([
-      ["Right before", 2, "top"],
       ["Right after", 1, "rest"],
       ["Here and there", 1, "rest"],
+      ["Right before", 2, "top"],
+      ["Most days", 0, "rest"],
     ]);
   });
 
-  it("breaks a tie in the order of the interval, after before here-and-there", () => {
-    const segs = offDaysSegments(tally(["here-and-there", "right-after"]), false);
-    expect(segs.map((s) => s.label)).toEqual(["Right after", "Here and there"]);
-    expect(segs[0].tone).toBe("top");
+  it("marks every answer tied for most common, not just the first", () => {
+    const segs = offDaysSegments(
+      tally(["here-and-there", "right-before", "right-before", "here-and-there", "most-of-the-time"]),
+    );
+    expect(segs.map((s) => [s.label, s.tone])).toEqual([
+      ["Right after", "rest"],
+      ["Here and there", "top"],
+      ["Right before", "top"],
+      ["Most days", "rest"],
+    ]);
   });
 
-  it("adds 'Felt fine' last only when asked to, for someone with no timing chart", () => {
+  it("never adds a 'Felt fine' column, so the chart only compares off answers (Alec, 2026-12-19)", () => {
     const t = tally(["most-of-the-time", "none", "none"]);
-    expect(offDaysSegments(t, false).map((s) => s.label)).toEqual(["Most days"]);
-    expect(offDaysSegments(t, true).map((s) => [s.label, s.count, s.tone])).toEqual([
+    expect(offDaysSegments(t).map((s) => [s.label, s.count, s.tone])).toEqual([
+      ["Right after", 0, "rest"],
+      ["Here and there", 0, "rest"],
+      ["Right before", 0, "rest"],
       ["Most days", 1, "top"],
-      ["Felt fine", 2, "fine"],
     ]);
   });
 
   it("is empty when no answer was off", () => {
-    expect(offDaysSegments(tally(["none", "none"]), true)).toEqual([]);
-    expect(offDaysSegments(tally([]), true)).toEqual([]);
+    expect(offDaysSegments(tally(["none", "none"]))).toEqual([]);
+    expect(offDaysSegments(tally([]))).toEqual([]);
   });
 });
 

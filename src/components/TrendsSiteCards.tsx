@@ -1,129 +1,29 @@
 // src/components/TrendsSiteCards.tsx
-// Two Trends cards about where shots went: the rotation grid (which site,
-// shot by shot) and pain, lumps and soreness compared site by site. Wording
-// lives in utils/trendsSites.ts, settled in the prototype.
+// The Trends card comparing pain, lumps and soreness site by site. Wording
+// lives in utils/trendsSites.ts, settled in the prototype. The rotation grid
+// that used to sit beside it was cut to one line on Home ("Your last shot was
+// in your right glute."), to keep Trends from piling up charts.
 import React, { useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import {
-  lastSiteSentence,
   measureSentence,
   measuresAnswered,
-  rotationCaption,
-  rotationShots,
   siteHeadline,
   siteOf,
   siteStats,
+  siteHint,
   sitesUsed,
+  SITE_MEASURES,
 } from "../utils/trendsSites";
-import { formatDateForDisplay } from "../utils/datetime";
-import { useScrub } from "./trendsChart";
-import type { OpenShot } from "./TrendsView";
 import { ReadoutText } from "./TrendsStrips";
 
-/* ---------------------------------------------------------------- rotation */
-
-export const RotationCard: React.FC<{
-  shots: ShotEntry[];
-  today: string;
-  onOpen: OpenShot;
-}> = ({ shots, today, onOpen }) => {
-  const recent = rotationShots(shots);
-  const used = sitesUsed(shots);
-  const { index, props: scrubProps } = useScrub(recent.map((s) => s.id));
-  const pickColumn = (clientX: number, el: Element) => {
-      // Columns, not cells: at 320px a column of twelve is ~8px wide, far too
-      // small to tap, so the whole grid is one slider you drag along.
-      const cells = el.querySelector(".rotation__cells");
-      const rect = cells?.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return null;
-      const i = Math.floor(((clientX - rect.left) / rect.width) * recent.length);
-      return Math.max(0, Math.min(recent.length - 1, i));
-  };
-  const sentence = lastSiteSentence(shots, today);
-  if (!sentence || recent.length === 0) return null;
-
-  const caption = rotationCaption(recent.length);
-  const selected = index >= 0 ? recent[index] : null;
-  const readout = (s: ShotEntry) =>
-    `${formatDateForDisplay(s.date, today)}: ${siteOf(s)!.label}.`;
-  const lastOn = (key: string) => {
-    for (let i = shots.length - 1; i >= 0; i--) {
-      if (siteOf(shots[i])?.key === key) return shots[i].date;
-    }
-    return null;
-  };
-
-  return (
-    <section className="trends__card">
-      <p className="trends__headline">{sentence}</p>
-      <p className="trends__caption">{caption}</p>
-      <div
-        className="rotation"
-        {...scrubProps(pickColumn)}
-        aria-label="Shot sites. Use the arrow keys to move between shots."
-        aria-valuemin={1}
-        aria-valuemax={recent.length}
-        aria-valuenow={selected ? index + 1 : recent.length}
-        aria-valuetext={selected ? readout(selected) : "No shot selected"}
-      >
-        {used.map((u) => {
-          const last = lastOn(u.key);
-          return (
-            <div key={u.key} className="rotation__row" aria-hidden="true">
-              <span className="rotation__label">{u.label}</span>
-              <span
-                className="rotation__cells"
-                style={{
-                  gridTemplateColumns: `repeat(${recent.length}, minmax(0, 1fr))`,
-                }}
-              >
-                {recent.map((s, i) => {
-                  const here = siteOf(s)?.key === u.key;
-                  const cls = [
-                    "rotation__cell",
-                    here && "is-on",
-                    here && i === recent.length - 1 && "is-newest",
-                    here && i === index && "is-selected",
-                    i === index && "is-column",
-                  ]
-                    .filter(Boolean)
-                    .join(" ");
-                  return <i key={s.id} className={cls} />;
-                })}
-              </span>
-              <span className="rotation__last">
-                {last ? `last ${formatDateForDisplay(last, today)}` : ""}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <p className="trends__readout">
-        {selected ? (
-          <>
-            <span><ReadoutText text={readout(selected)} /></span>{" "}
-            <button
-              type="button"
-              className="link-button trends__see"
-              onClick={(e) => onOpen(selected.id, e.currentTarget)}
-            >
-              See this shot
-            </button>
-          </>
-        ) : (
-          <span className="trends__hint">
-            Tap or drag along the grid to see a shot.
-          </span>
-        )}
-      </p>
-    </section>
-  );
-};
+/** "right glute" → "Right glute", to lead a readout like the charts' dates. */
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* ------------------------------------------- pain, lumps, soreness by site */
 
-const NO_SITE_HINT =
-  "Add the shot site when you log, and this shows pain, lumps and soreness for each shot site.";
+// Empty and partial states name the chart that will appear and what to fill in
+// when they log a shot to get it, rather than a vague "this fills in".
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
@@ -135,7 +35,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       return (
         <section className="trends__card">
           <p className="trends__empty">
-            Add the shot site when you log a shot, and this fills in.
+            A chart comparing pain, lumps and soreness at each shot site appears
+            here once you add the shot site and answer those questions when you
+            log a shot.
           </p>
         </section>
       );
@@ -150,7 +52,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             </p>
           );
         })}
-        <p className="trends__basis">{NO_SITE_HINT}</p>
+        <p className="trends__basis">
+          {siteHint(true, SITE_MEASURES.filter((m) => !ms.includes(m)))}
+        </p>
       </section>
     );
   }
@@ -160,8 +64,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     return (
       <section className="trends__card">
         <p className="trends__empty">
-          Answer injection pain, soreness or the lump question when you log a
-          shot, and this fills in.
+          A chart comparing pain, lumps and soreness at each shot site appears
+          here once you answer the injection pain, soreness or lump questions
+          when you log a shot.
         </p>
       </section>
     );
@@ -182,6 +87,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     return null;
   })();
 
+  const hint = siteHint(false, SITE_MEASURES.filter((m) => !ms.includes(m)));
+
   return (
     <section className="trends__card">
       <p className="trends__headline">{siteHeadline(sited)}</p>
@@ -195,9 +102,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       </ul>
       <div className="sitebars">
         <div className="sitebars__axis" aria-hidden="true">
-          <span>All</span>
+          <span>All shots</span>
           <span>Half</span>
-          <span>None</span>
+          <span>No shots</span>
         </div>
         <div className="sitebars__plot">
           {bars.map(({ u, cols }) => (
@@ -234,10 +141,13 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           ))}
         </div>
       </div>
+      {hint && <p className="trends__basis">{hint}</p>}
       <p className="trends__readout">
         {sel ? (
           <span>
-            {sel.u.label}: {measureSentence(sel.m, sel.st.yes, sel.st.total)}
+            <ReadoutText
+              text={`${capitalize(sel.u.label)}: ${measureSentence(sel.m, sel.st.yes, sel.st.total)}`}
+            />
           </span>
         ) : (
           <span className="trends__hint">Tap a bar to see its count.</span>

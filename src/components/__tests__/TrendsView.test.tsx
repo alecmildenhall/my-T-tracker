@@ -59,14 +59,58 @@ const readoutSpan = (text: string) =>
   screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === text);
 
 describe("TrendsView — empty and short histories", () => {
-  it("says the first shot will show up, with no range buttons, when nothing is logged", () => {
+  it("names the charts that appear, with no range buttons, when nothing is logged", () => {
     render(<Harness shots={[]} />);
     expect(
-      screen.getByText("No shots logged yet. Your first one shows up here."),
+      screen.getByText(
+        "Charts showing how your shot timing correlates with your mood and energy, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
+      ),
     ).toBeInTheDocument();
+    // One card for the whole page, not one empty card per chart.
+    expect(document.querySelectorAll(".trends__card")).toHaveLength(1);
     expect(
       screen.queryByRole("group", { name: /time range/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("leaves shot timing out of the no-shots card when no rhythm is tracked", () => {
+    render(<Harness shots={[]} profile={notTracking} />);
+    expect(
+      screen.getByText(
+        "Charts showing when your mood or energy feels off between shots, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names bleeding and cramping in the no-shots card only while they are on", () => {
+    render(
+      <Harness shots={[]} profile={{ ...weekly, bleedingOn: true, crampingOn: true }} />,
+    );
+    expect(
+      screen.getByText(
+        "Charts showing how your shot timing correlates with your mood, energy, bleeding and cramping, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says bleeding and cramping change from shot to shot when no rhythm is tracked", () => {
+    render(
+      <Harness shots={[]} profile={{ ...notTracking, bleedingOn: true, crampingOn: true }} />,
+    );
+    expect(
+      screen.getByText(
+        "Charts showing when your mood or energy feels off between shots, how your bleeding and cramping change from shot to shot, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names only the optional field that is on in the no-shots card", () => {
+    render(<Harness shots={[]} profile={{ ...notTracking, crampingOn: true }} />);
+    expect(
+      screen.getByText(
+        "Charts showing when your mood or energy feels off between shots, how your cramping changes from shot to shot, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("says the range is empty, rather than promising a future shot, when every shot is older than it", () => {
@@ -81,7 +125,7 @@ describe("TrendsView — empty and short histories", () => {
       const { unmount } = render(<Harness shots={old} profile={profile} />);
       expect(screen.getByText("0 shots logged in the last 6 months.")).toBeInTheDocument();
       expect(screen.getByText("No shots in this time range.")).toBeInTheDocument();
-      expect(screen.queryByText(/Shows up from|fills in/)).toBeNull();
+      expect(screen.queryByText(/appears here/)).toBeNull();
       expect(screen.queryByRole("slider")).toBeNull();
       unmount();
     }
@@ -106,10 +150,28 @@ describe("TrendsView — empty and short histories", () => {
     );
     expect(
       screen.getByText(
-        "Shows up from your second shot, once there is one to count from.",
+        "A chart of how close each shot was to its planned day appears here once you log your second shot.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+  });
+
+  it("says what the timing chart will draw when no shot has a planned day yet", () => {
+    render(<Harness shots={[{ id: "x", date: "2026-12-09" }]} />);
+    expect(
+      screen.getByText(
+        "A chart of how close each shot was to its planned day appears here from the next shot you log.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says what the off-days chart will draw, and where to answer, before anyone has", () => {
+    render(<Harness shots={[{ id: "x", date: "2026-12-09" }]} profile={notTracking} />);
+    expect(
+      screen.getByText(
+        "A chart of when your mood or energy felt off between shots appears here once you answer “Any days your mood or energy felt off?” when you log a shot.",
+      ),
+    ).toBeInTheDocument();
   });
 });
 
@@ -150,7 +212,8 @@ describe("TrendsView — timing", () => {
     // what was answered, and nothing else.
     expect(screen.queryByText(/shots answered/)).toBeNull();
     expect(screen.getByText("Right before")).toBeInTheDocument();
-    expect(screen.getByText("Felt fine")).toBeInTheDocument();
+    // Only the off answers are columns, with or without a rhythm.
+    expect(screen.queryByText("Felt fine")).toBeNull();
   });
 
   it("leads with a plain sentence and keys the dots by mood and energy", () => {
@@ -383,31 +446,11 @@ const sited: ShotEntry[] = [
 const doseSlider = () => screen.getByRole("slider", { name: /dose/i });
 
 describe("TrendsView — shot sites", () => {
-  it("leads the rotation card with the last site and captions the grid", () => {
+  it("has no rotation grid: the last shot site lives on Home instead", () => {
     render(<Harness shots={sited} />);
-    expect(
-      screen.getByText(`Your last shot site was the right glute, on ${fmt("2026-12-02")}.`),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Your last 4 shots, newest on the right."),
-    ).toBeInTheDocument();
-    // A slider, like the other charts: at 320px twelve columns are ~8px wide,
-    // too small to tap one by one, so you scrub along them instead.
-    const grid = screen.getByRole("slider", { name: /shot sites/i });
-    expect(grid).toHaveAttribute("aria-valuemax", "4");
-  });
-
-  it("reads a scrubbed rotation column and opens that shot", () => {
-    render(<Harness shots={sited} />);
-    const grid = screen.getByRole("slider", { name: /shot sites/i });
-    fireEvent.keyDown(grid, { key: "End" });
-    fireEvent.keyDown(grid, { key: "ArrowLeft" });
-    expect(grid).toHaveAttribute("aria-valuetext", `${fmt("2026-11-25")}: left glute.`);
-    expect(readoutSpan(`${fmt("2026-11-25")}: left glute.`)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
-    expect(
-      screen.getByRole("dialog", { name: `Shot on ${fmt("2026-11-25")}` }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: /shot sites/i })).toBeNull();
+    expect(screen.queryByText(/newest on the right/)).toBeNull();
+    expect(screen.queryByText(/last shot/i)).toBeNull();
   });
 
   it("compares pain, lumps and soreness by site, led by a sentence", () => {
@@ -420,14 +463,18 @@ describe("TrendsView — shot sites", () => {
     for (const k of ["Moderate/severe pain", "Lump", "Sore for days"]) {
       expect(screen.getAllByText(k).length).toBeGreaterThan(0);
     }
+    // The scale's ends say what is counted, not a bare "All" and "None".
+    const card = screen.getByText(/had the most pain/).closest("section") as HTMLElement;
+    for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
     const bar = screen.getByRole("button", {
       name: "right glute, Moderate/severe pain: 2 of 3 shots",
     });
     fireEvent.click(bar);
     expect(bar).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByText("right glute: 2 of 3 shots had moderate or severe pain."),
-    ).toBeInTheDocument();
+    const readout = bar.closest("section")!.querySelector(".trends__readout") as HTMLElement;
+    expect(readout.textContent).toBe("Right glute: 2 of 3 shots had moderate or severe pain.");
+    // Led like every other chart's readout: capitalized, and bold.
+    expect(within(readout).getByText("Right glute:").tagName).toBe("STRONG");
   });
 
   it("draws no bar for a measure a site never answered", () => {
@@ -448,18 +495,64 @@ describe("TrendsView — shot sites", () => {
     render(<Harness shots={noSite} />);
     expect(screen.getByText("1 of 2 shots had moderate or severe pain.")).toBeInTheDocument();
     expect(screen.getByText("1 of 2 shots left a lump.")).toBeInTheDocument();
+    // Soreness was never answered, so the hint asks for it as well as the site.
     expect(
       screen.getByText(
-        "Add the shot site when you log, and this shows pain, lumps and soreness for each shot site.",
+        "Add the shot site and answer the soreness question when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Your last shot site/)).toBeNull();
   });
 
-  it("says it fills in when nothing it uses has been answered", () => {
+  it("asks only for the site when every site question has an answer", () => {
+    const noSite: ShotEntry[] = [
+      { id: "a", date: "2026-11-04", pain: "severe", afterLump: false, afterSoreness: "none" },
+    ];
+    render(<Harness shots={noSite} />);
+    expect(
+      screen.getByText(
+        "Add the shot site when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("hints at a site question nobody answered, under the site chart", () => {
+    render(<Harness shots={sited.map((s) => ({ ...s, pain: undefined }))} />);
+    expect(
+      screen.getByText(
+        "Answer the injection pain question when you log a shot to see pain at each shot site too.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names every missing site question in one hint", () => {
+    render(<Harness shots={sited.map((s) => ({ ...s, afterLump: undefined, afterSoreness: undefined }))} />);
+    expect(
+      screen.getByText(
+        "Answer the lump and soreness questions when you log a shot to see lumps and soreness at each shot site too.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("has no site hint when every site question has an answer", () => {
+    render(<Harness shots={sited} />);
+    expect(screen.queryByText(/at each shot site too/)).toBeNull();
+  });
+
+  it("names the questions to answer when shots have a site but none of them were answered", () => {
+    render(<Harness shots={[{ id: "a", date: "2026-12-01", injectionSite: "thigh" }]} profile={notTracking} />);
+    expect(
+      screen.getByText(
+        "A chart comparing pain, lumps and soreness at each shot site appears here once you answer the injection pain, soreness or lump questions when you log a shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says what the site chart will draw when nothing it uses has been answered", () => {
     render(<Harness shots={[{ id: "a", date: "2026-12-01" }]} profile={notTracking} />);
     expect(
-      screen.getByText("Add the shot site when you log a shot, and this fills in."),
+      screen.getByText(
+        "A chart comparing pain, lumps and soreness at each shot site appears here once you add the shot site and answer those questions when you log a shot.",
+      ),
     ).toBeInTheDocument();
   });
 });
@@ -541,10 +634,12 @@ describe("TrendsView — dose", () => {
     expect(see).toHaveFocus();
   });
 
-  it("says it fills in when no dose was entered", () => {
+  it("says what the dose chart will draw when no dose was entered", () => {
     render(<Harness shots={[{ id: "a", date: "2026-12-01", injectionSite: "thigh" }]} />);
     expect(
-      screen.getByText("Add the dose when you log a shot, and this fills in."),
+      screen.getByText(
+        "A chart of your dose over time appears here once you add the dose when you log a shot.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
   });
@@ -556,8 +651,7 @@ describe("TrendsView — card order", () => {
     const text = container.textContent ?? "";
     const i = (s: string) => text.indexOf(s);
     expect(i("shots logged")).toBeLessThan(i("taken on the planned day"));
-    expect(i("taken on the planned day")).toBeLessThan(i("Your last shot site"));
-    expect(i("Your last shot site")).toBeLessThan(i("had the most"));
+    expect(i("taken on the planned day")).toBeLessThan(i("had the most"));
     expect(i("had the most")).toBeLessThan(i("Your current dose"));
   });
 });

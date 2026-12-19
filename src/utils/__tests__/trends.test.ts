@@ -156,6 +156,32 @@ describe("off days", () => {
     );
   });
 
+  it("names both answers when two tie for most common", () => {
+    const t = offDaysTally([
+      shot("2026-12-01", { offDays: "right-before" }),
+      shot("2026-12-02", { offDays: "here-and-there" }),
+      shot("2026-12-03", { offDays: "right-before" }),
+      shot("2026-12-04", { offDays: "here-and-there" }),
+      shot("2026-12-05", { offDays: "most-of-the-time" }),
+    ]);
+    expect(offDaysHeadline(t)).toBe(
+      "When your mood or energy felt off, it was equally often on scattered days and in the days right before a shot.",
+    );
+  });
+
+  it("names every answer in a three-way tie, in the interval's order", () => {
+    const t = offDaysTally([
+      shot("2026-12-01", { offDays: "most-of-the-time" }),
+      shot("2026-12-02", { offDays: "right-before" }),
+      shot("2026-12-03", { offDays: "right-after" }),
+      shot("2026-12-04", { offDays: "none" }),
+      shot("2026-12-05", { offDays: "none" }),
+    ]);
+    expect(offDaysHeadline(t)).toBe(
+      "When your mood or energy felt off, it was equally often in the days right after a shot, in the days right before a shot, and on most days.",
+    );
+  });
+
   it("has a sentence for never feeling off", () => {
     const t = offDaysTally([shot("2026-12-01", { offDays: "none" })]);
     expect(offDaysHeadline(t)).toBe(

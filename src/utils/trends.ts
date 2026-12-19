@@ -172,17 +172,33 @@ const OFF_WHEN_HEADLINE: Record<Exclude<OffDaysPattern, "none">, string> = {
   "most-of-the-time": "on most days",
 };
 
+/** The same places, short enough to list: "here and there" would put a comma
+ *  inside a list that already uses commas between its items. */
+const OFF_WHEN_LISTED: Record<Exclude<OffDaysPattern, "none">, string> = {
+  ...OFF_WHEN_HEADLINE,
+  "here-and-there": "on scattered days",
+};
+
 /**
  * The off-days chart's headline: the most common OFF pattern, never "Not
- * really" — that answer is the absence the sentence is about. Ties go to the
- * pattern listed first, which runs through the interval in time order.
+ * really" — that answer is the absence the sentence is about. A tie names
+ * every tied pattern, in the interval's time order, so the sentence never
+ * picks a winner the counts don't support. The bar colors each of them.
  */
 export function offDaysHeadline(tally: OffDaysTally): string {
-  let best: Exclude<OffDaysPattern, "none"> | null = null;
-  for (const p of OFF_DAYS_PATTERNS) {
-    if (p === "none" || tally.counts[p] === 0) continue;
-    if (best === null || tally.counts[p] > tally.counts[best]) best = p;
+  const off = OFF_DAYS_PATTERNS.filter(
+    (p): p is Exclude<OffDaysPattern, "none"> => p !== "none" && tally.counts[p] > 0,
+  );
+  if (off.length === 0) return "Your mood and energy didn't feel off before any shot.";
+  const most = Math.max(...off.map((p) => tally.counts[p]));
+  const top = off.filter((p) => tally.counts[p] === most);
+  if (top.length === 1) {
+    return `When your mood or energy felt off, it was most often ${OFF_WHEN_HEADLINE[top[0]]}.`;
   }
-  if (best === null) return "Your mood and energy didn't feel off before any shot.";
-  return `When your mood or energy felt off, it was most often ${OFF_WHEN_HEADLINE[best]}.`;
+  const parts = top.map((p) => OFF_WHEN_LISTED[p]);
+  const list =
+    parts.length === 2
+      ? `${parts[0]} and ${parts[1]}`
+      : `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+  return `When your mood or energy felt off, it was equally often ${list}.`;
 }

@@ -283,7 +283,9 @@ describe("HistoryView", () => {
   it("shows the empty-log message when nothing has been logged", () => {
     render(<Harness data={[]} />);
     expect(
-      screen.getByText(/No shots logged yet\. Your data stays on this device\./)
+      screen.getByText(
+        "A list of every shot you log, which you can search, filter and edit, appears here once you log your first shot."
+      )
     ).toBeInTheDocument();
     // The status line must not claim "no matching shots" on first run — that
     // implies a filter is on when none is.
