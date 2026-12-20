@@ -163,19 +163,24 @@ describe("theme tokens", () => {
       }
     });
 
-    it("draws the Trends / History segments' outline visibly (3:1)", () => {
-      // Alec found the outline too faint to see the two tabs on a phone. Read
-      // the color the .segments rule actually draws its border with, and check
-      // it stands out from both what is inside it and the page around it.
-      const rule = css.match(/\n\.segments\s*\{([^}]*)\}/);
-      expect(rule, ".segments rule").not.toBeNull();
-      const border = rule![1].match(/border:[^;]*var\((--[\w-]+)\)/);
-      const fill = rule![1].match(/background:\s*var\((--[\w-]+)\)/);
-      expect(border && fill, "border and background tokens").toBeTruthy();
+    it("draws the Trends / History segments with the cards' pencil edge, visibly (3:1)", () => {
+      // Alec found the outline too faint, then asked for the same hand-drawn
+      // edge the cards have. Find the rule that paints .segments::before and
+      // check it is the rough pencil line, in a color that stands out from
+      // what is inside it and the page around it.
+      const fill = css.match(/\n\.segments\s*\{[^}]*background:\s*var\((--[\w-]+)\)/);
+      expect(fill, ".segments background").not.toBeNull();
+      const edge = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((m) =>
+        m[1].split(",").some((sel) => sel.trim() === ".segments::before"),
+      );
+      expect(edge, ".segments::before rule").toBeTruthy();
+      expect(edge![2]).toMatch(/filter:\s*url\(#rough\)/);
+      const border = edge![2].match(/border:[^;]*var\((--[\w-]+)\)/);
+      expect(border, "edge border token").not.toBeNull();
       for (const s of [fill![1], "--bg", "--bg-card"]) {
         expect(
           contrast(hex(theme, border![1]), hex(theme, s)),
-          `segments outline on ${s}`,
+          `segments edge on ${s}`,
         ).toBeGreaterThanOrEqual(3);
       }
     });

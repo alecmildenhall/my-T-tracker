@@ -3181,7 +3181,7 @@ select {
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--bg-card-soft);
-  border: 1px solid var(--border-control);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 3px;
 }
@@ -3905,6 +3905,7 @@ select {
 .settings-section,
 .trends__card,
 .shot-list-item,
+.segments,
 .dialog {
   position: relative;
   border-color: transparent;
@@ -3914,6 +3915,7 @@ select {
 .settings-section::before,
 .trends__card::before,
 .shot-list-item::before,
+.segments::before,
 .dialog::before {
   content: "";
   position: absolute;
