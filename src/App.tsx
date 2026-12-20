@@ -64,8 +64,7 @@ const App: React.FC = () => {
     // Leaving Home is a deliberate action, so the acknowledgement has done its
     // job: the greeting or milestone comes back. This also retires the wash,
     // which matters because Home UNMOUNTS when you leave it — a wash still armed
-    // would replay from the start on every return, the same nuisance the
-    // milestone celebration avoids by firing once on the crossing.
+    // would replay from the start on every return.
     setAcknowledgedId(null);
     setWashId(null);
     setView(next);
