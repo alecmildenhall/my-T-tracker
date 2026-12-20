@@ -1,10 +1,11 @@
 // src/utils/trendsSites.ts
 // Selectors and sentences for the second set of Trends charts: where shots
-// went (rotation), how each site settled (pain, lumps, soreness), and dose.
+// went (the last site, shown on Home), how each site settled (pain, lumps, soreness), and dose.
 // Pure and unit-tested, like utils/trends.ts, so the wording is pinned.
 import type { ShotEntry } from "../types/shot";
 import { isPainLevel, isSorenessDuration } from "../types/shot";
 import { formatDateForDisplay } from "./datetime";
+import { sortShots } from "./shotQuery";
 
 /* ------------------------------------------------------------------ sites */
 
@@ -38,41 +39,13 @@ export function sitesUsed(shots: readonly ShotEntry[]): SiteRef[] {
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
-const MIN_ROTATION = 4;
-const MAX_ROTATION = 12;
-
-/** The recent shots the rotation grid shows, oldest first: two per site used,
- *  between 4 and 12, and never more than there are. */
-export function rotationShots(shots: readonly ShotEntry[]): ShotEntry[] {
-  const sited = shots.filter((s) => siteOf(s) !== null);
-  const n = Math.min(
-    MAX_ROTATION,
-    Math.max(MIN_ROTATION, 2 * sitesUsed(sited).length),
-  );
-  return sited.slice(-n);
-}
-
-export function rotationCaption(count: number): string {
-  return count === 1
-    ? "Your last shot."
-    : `Your last ${count} shots, newest on the right.`;
-}
-
-/** "Your last shot site was the right thigh, on Dec 9." Null with no site. */
-export function lastSiteSentence(
-  shots: readonly ShotEntry[],
-  today: string,
-): string | null {
-  for (let i = shots.length - 1; i >= 0; i--) {
-    const ref = siteOf(shots[i]);
-    if (ref) {
-      return `Your last shot site was the ${ref.label}, on ${formatDateForDisplay(
-        shots[i].date,
-        today,
-      )}.`;
-    }
-  }
-  return null;
+/** "Your last shot was in your right thigh." for Home: the most recent shot
+ *  by date and time, and null when THAT shot has no site — an older shot's
+ *  site is not offered in its place, since the line is about the last shot. */
+export function lastShotSiteSentence(shots: readonly ShotEntry[]): string | null {
+  const latest = sortShots([...shots], "newest")[0];
+  const ref = latest ? siteOf(latest) : null;
+  return ref ? `Your last shot was in your ${ref.label}.` : null;
 }
 
 /* --------------------------------------------- pain, lumps, soreness by site */
@@ -83,6 +56,8 @@ export interface SiteMeasure {
   label: string;
   /** "the most pain" — the noun in the headline. */
   noun: string;
+  /** "the injection pain question" — what a hint asks you to answer. */
+  question: string;
   colour: string;
   /** Whether this shot answered the question at all. */
   answered: (s: ShotEntry) => boolean;
@@ -98,6 +73,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "pain",
     label: "Moderate/severe pain",
     noun: "pain",
+    question: "injection pain",
     colour: "#338ced",
     answered: (s) => isPainLevel(s.pain),
     counts: (s) => s.pain === "moderate" || s.pain === "severe",
@@ -107,6 +83,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "lump",
     label: "Lump",
     noun: "lumps",
+    question: "lump",
     colour: "#e76624",
     answered: (s) => typeof s.afterLump === "boolean",
     counts: (s) => s.afterLump === true,
@@ -116,6 +93,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "sore",
     label: "Sore for days",
     noun: "soreness",
+    question: "soreness",
     colour: "#00a888",
     answered: (s) => isSorenessDuration(s.afterSoreness),
     counts: (s) =>
@@ -143,6 +121,31 @@ export function measuresAnswered(
   shots: readonly ShotEntry[],
 ): SiteMeasure[] {
   return SITE_MEASURES.filter((m) => shots.some(m.answered));
+}
+
+const hintList = (a: string[]) =>
+  a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+
+/**
+ * The hint under the site card, worded like every other hint: what to do when
+ * you log a shot, then what you get. Null when nothing is missing.
+ * "Add the shot site and answer the soreness question when you log a shot to
+ * see a chart comparing pain, lumps and soreness at each shot site."
+ * "Answer the injection pain question when you log a shot to see pain at each
+ * shot site too."
+ */
+export function siteHint(needsSite: boolean, missing: readonly SiteMeasure[]): string | null {
+  const ask = missing.length
+    ? `answer the ${hintList(missing.map((m) => m.question))} ${missing.length > 1 ? "questions" : "question"}`
+    : null;
+  if (needsSite) {
+    const todo = ask ? `Add the shot site and ${ask}` : "Add the shot site";
+    return `${todo} when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.`;
+  }
+  if (!ask) return null;
+  return `${ask.charAt(0).toUpperCase()}${ask.slice(1)} when you log a shot to see ${hintList(
+    missing.map((m) => m.noun),
+  )} at each shot site too.`;
 }
 
 /** "2 of 5 shots had moderate or severe pain." */

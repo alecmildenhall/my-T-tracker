@@ -40,7 +40,8 @@ export const DoseCard: React.FC<{
     return (
       <section className="trends__card">
         <p className="trends__empty">
-          Add the dose when you log a shot, and this fills in.
+          A chart of your dose over time appears here once you add the dose when
+          you log a shot.
         </p>
       </section>
     );

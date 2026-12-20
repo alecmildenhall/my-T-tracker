@@ -546,7 +546,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       {page.total === 0 ? (
         <p className="empty-state">
           {shots.length === 0
-            ? "No shots logged yet. Your data stays on this device."
+            ? "Once you log your first shot, your shots appear here, where you can search, filter and edit them."
             : "No shots match these filters. Try clearing one."}
         </p>
       ) : (

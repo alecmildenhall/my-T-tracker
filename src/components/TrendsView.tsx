@@ -7,7 +7,7 @@
 // interactive prototype before any of this was built; the strings live in
 // utils/trends.ts so they are pinned by unit tests.
 import React, { useRef, useState } from "react";
-import type { ShotEntry } from "../types/shot";
+import type { OffDaysPattern, ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
 import { todayLocalISO } from "../utils/datetime";
@@ -30,6 +30,7 @@ import {
   offDaysSegments,
   timingReadoutFull,
   waitingLine,
+  emptyFieldsLine,
 } from "../utils/trendsFields";
 import { fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
 import { ShotDetailsSheet, type ShotField } from "./ShotDetailsSheet";
@@ -43,7 +44,7 @@ import {
   useWidth,
 } from "./trendsChart";
 import { ReadoutText, StripRows } from "./TrendsStrips";
-import { RotationCard, SiteCompareCard } from "./TrendsSiteCards";
+import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 
 /** Open a shot's sheet; `from` is the "See this shot" button that asked, so
@@ -77,6 +78,15 @@ interface TrendsViewProps {
   /** Pinned in tests; the real app asks the clock. */
   today?: string;
 }
+
+/**
+ * With nothing logged, one card for the whole page says charts appear, rather
+ * than a stack of empty cards. One sentence for everyone, saying what the
+ * charts are for rather than listing them (Alec, 2026-12-19): the list was
+ * long, and the charts explain themselves once there are shots.
+ */
+const NO_SHOTS_SENTENCE =
+  "Once you log your first shot, charts here help you spot patterns in how your T shots make you feel and how they feel to take.";
 
 export const TrendsView: React.FC<TrendsViewProps> = ({
   shots,
@@ -132,7 +142,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
       {shots.length === 0 ? (
         <section className="trends__card">
           <p className="trends__empty">
-            No shots logged yet. Your first one shows up here.
+            {NO_SHOTS_SENTENCE}
           </p>
         </section>
       ) : (
@@ -177,7 +187,6 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
           )}
           {inRange.length > 0 && (
             <>
-              <RotationCard shots={inRange} today={today} onOpen={openShotFrom} />
               <SiteCompareCard shots={inRange} />
               <DoseCard shots={inRange} today={today} onOpen={openShotFrom} />
             </>
@@ -249,8 +258,8 @@ const TimingCard: React.FC<{
       <section className="trends__card">
         <p className="trends__empty">
           {rolling && totalShots < 2
-            ? "Shows up from your second shot, once there is one to count from."
-            : "Shows up from the next shot you log."}
+            ? "A chart of how close each shot was to its planned day appears here once you log your second shot."
+            : "A chart of how close each shot was to its planned day appears here from the next shot you log."}
         </p>
       </section>
     );
@@ -457,7 +466,14 @@ const TimingCard: React.FC<{
           )}
         </div>
       </div>
-      {waiting.length > 0 && <p className="trends__empty">{waitingLine(waiting)}</p>}
+      {/* Hints under a chart match the site chart's: small and muted. */}
+      {!keyed && (
+        <p className="trends__basis">
+          Answer “Any days your mood or energy felt off?” when you log a shot to
+          see how your shot timing correlates with your mood and energy.
+        </p>
+      )}
+      {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
       {/* Reserved, so picking a shot doesn't push the cards below down. */}
       <p className="trends__see-slot">
         {selected && (
@@ -479,57 +495,78 @@ const TimingCard: React.FC<{
 /**
  * When mood or energy felt off, as one thin bar split by answer with the
  * counts listed under it — the same size for two weeks or two years of data.
- * Only answers given; with a rhythm, "felt fine" is left out (the dots show
- * it) and so is the whole card when nothing was off. Without one, this is the
- * only place mood shows, so "Felt fine" stays.
+ * Only off answers are columns, with or without a rhythm: "Felt fine" is
+ * left out (Alec, 2026-12-19), so the chart is the same for everyone. With a
+ * rhythm the whole card goes when nothing was off.
  */
 const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   shots,
   tracking,
 }) => {
+  const [picked, setPicked] = useState<OffDaysPattern | null>(null);
   const tally = offDaysTally(shots);
-  const segments = offDaysSegments(tally, !tracking);
+  const segments = offDaysSegments(tally);
   if (tracking && segments.length === 0) return null;
   if (tally.answered === 0) {
     return (
       <section className="trends__card">
         <p className="trends__empty">
-          Answer “Any days your mood or energy felt off?” when you log a shot,
-          and this fills in.
+          A chart of when your mood or energy felt off between shots appears
+          here once you answer “Any days your mood or energy felt off?” when you
+          log a shot.
         </p>
       </section>
     );
   }
+  const total = tally.answered;
+  const of = (n: number) => `${n} of ${total} ${total === 1 ? "shot" : "shots"}`;
+  const sel = segments.find((s) => s.pattern === picked) ?? null;
   return (
     <section className="trends__card">
       <p className="trends__headline">{offDaysHeadline(tally)}</p>
       {segments.length > 0 && (
         <>
-          <div className="trends__segbar" aria-hidden="true">
-            {segments.map((s) => (
-              <span
-                key={s.pattern}
-                data-segment={s.pattern}
-                data-tone={s.tone}
-                className={`trends__seg trends__seg--${s.tone}`}
-                style={{ flexGrow: s.count }}
-              />
-            ))}
+          {/* The same columns, scale and tap readout as the site chart. */}
+          <div className="sitebars sitebars--answers">
+            <div className="sitebars__axis" aria-hidden="true">
+              <span>All shots</span>
+              <span>Half</span>
+              <span>No shots</span>
+            </div>
+            <div className="sitebars__plot">
+              {segments.map((s) => {
+                const on = picked === s.pattern;
+                return (
+                  <div key={s.pattern} className="sitebars__group">
+                    <div className="sitebars__bars">
+                      <button
+                        type="button"
+                        data-answer={s.pattern}
+                        data-tone={s.tone}
+                        className={`sitebars__bar sitebars__bar--wide sitebars__bar--${s.tone}${
+                          on ? " is-selected" : ""
+                        }`}
+                        aria-pressed={on}
+                        aria-label={`${s.label}: ${of(s.count)}`}
+                        style={{ "--h": `${(s.count / total) * 100}%` } as React.CSSProperties}
+                        onClick={() => setPicked(on ? null : s.pattern)}
+                      />
+                    </div>
+                    <span className="sitebars__label">{s.label}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <ul className="trends__segkey">
-            {segments.map((s) => (
-              <li key={s.pattern}>
-                <span
-                  className={`trends__segswatch trends__seg--${s.tone}`}
-                  aria-hidden="true"
-                />
-                <span>{s.label}</span>
-                <span className="trends__segcount">
-                  {s.count} {s.count === 1 ? "time" : "times"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p className="trends__readout">
+            {sel ? (
+              <span>
+                <ReadoutText text={`${sel.label}: ${of(sel.count)}.`} />
+              </span>
+            ) : (
+              <span className="trends__hint">Tap a bar to see its count.</span>
+            )}
+          </p>
         </>
       )}
     </section>
@@ -559,7 +596,7 @@ const FieldsCard: React.FC<{
   if (strips.length === 0) {
     return (
       <section className="trends__card">
-        <p className="trends__empty">{waitingLine(waiting)}</p>
+        <p className="trends__empty">{emptyFieldsLine(waiting)}</p>
       </section>
     );
   }
@@ -610,7 +647,7 @@ const FieldsCard: React.FC<{
           </g>
         </svg>
       </div>
-      {waiting.length > 0 && <p className="trends__empty">{waitingLine(waiting)}</p>}
+      {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
       <p className="trends__readout" data-testid="fields-readout">
         {selected ? (
           <>

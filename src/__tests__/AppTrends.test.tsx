@@ -101,21 +101,44 @@ describe("App — History tab segments", () => {
   });
 });
 
-describe("App — Home's shots-logged card", () => {
-  it("is not shown before the first shot", () => {
-    renderApp();
-    expect(screen.queryByRole("button", { name: /shots? logged/ })).not.toBeInTheDocument();
-  });
-
-  it("counts every shot and opens Trends", () => {
+describe("App — Home has no shot count", () => {
+  // Decided 2026-12-18: a count on the first screen is seen on every open,
+  // and counting reframes the shot as output. It lives on Trends, where you
+  // go on purpose to look at your data.
+  it("shows no shot count on Home, and keeps it on Trends", () => {
     seedShots(shots);
     renderApp();
+    expect(screen.queryByText(/shots? logged/)).toBeNull();
     goTo("Trends");
-    fireEvent.click(segment("History"));
-    goTo("Home");
-    fireEvent.click(screen.getByRole("button", { name: /^3 shots logged\./ }));
-    expect(screen.getByRole("heading", { level: 1, name: "Trends" })).toBeInTheDocument();
-    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("3 shots logged.")).toBeInTheDocument();
+  });
+});
+
+describe("App — last shot site on Home", () => {
+  it("names the site of the most recent shot", () => {
+    seedShots([
+      { id: "a", date: ago(14), injectionSitePosition: "left", injectionSite: "glute" },
+      { id: "b", date: ago(7), injectionSitePosition: "right", injectionSite: "glute" },
+    ]);
+    renderApp();
+    expect(screen.getByText("Your last shot was in your right glute.")).toBeInTheDocument();
+  });
+
+  it("shows nothing when the most recent shot has no site", () => {
+    seedShots([
+      { id: "a", date: ago(14), injectionSitePosition: "left", injectionSite: "glute" },
+      { id: "b", date: ago(7) },
+    ]);
+    renderApp();
+    expect(screen.getByRole("button", { name: /Log a shot/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Your last shot was in/)).toBeNull();
+  });
+
+  it("is not on the Trends tab", () => {
+    seedShots([{ id: "a", date: ago(7), injectionSite: "thigh" }]);
+    renderApp();
+    goTo("Trends");
+    expect(screen.queryByText(/Your last shot was in/)).toBeNull();
   });
 });
 
@@ -227,7 +250,7 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
   });
 
-  it("stays on Trends when the swipe starts on the dose chart or the site grid", () => {
+  it("stays on Trends when the swipe starts on the dose chart", () => {
     // Alec asked for this one by name: every chart you drag along is exempt.
     seedShots([
       { id: "d1", date: ago(21), injectionSite: "glute", injectionSitePosition: "left", doseMg: 50 },
@@ -238,8 +261,6 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     renderApp();
     goTo("Trends");
     swipeRight(screen.getByRole("slider", { name: /dose/i }));
-    expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
-    swipeRight(screen.getByRole("slider", { name: /shot sites/i }));
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
   });
 

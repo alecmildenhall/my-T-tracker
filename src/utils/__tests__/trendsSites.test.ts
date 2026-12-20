@@ -4,10 +4,8 @@ import {
   SITE_MEASURES,
   doseHeadline,
   doseReadout,
-  lastSiteSentence,
+  lastShotSiteSentence,
   measureSentence,
-  rotationCaption,
-  rotationShots,
   siteHeadline,
   siteOf,
   siteStats,
@@ -57,7 +55,7 @@ describe("sitesUsed", () => {
   });
 });
 
-describe("the rotation card", () => {
+describe("the last shot site, on Home", () => {
   const four = [
     at("2026-11-18", "left", "glute"),
     at("2026-11-25", "right", "glute"),
@@ -65,33 +63,27 @@ describe("the rotation card", () => {
     at("2026-12-09", "right", "thigh"),
   ];
 
-  it("names the last site and its date in a sentence", () => {
-    expect(lastSiteSentence(four, TODAY)).toBe(
-      "Your last shot site was the right thigh, on Dec 9.",
-    );
+  it("names the site of the most recent shot", () => {
+    expect(lastShotSiteSentence(four)).toBe("Your last shot was in your right thigh.");
   });
 
-  it("shows 4 to 12 recent shots, two per site used", () => {
-    const many = Array.from({ length: 30 }, (_, i) =>
-      at(`2026-0${1 + Math.floor(i / 5)}-${String(1 + (i % 5) * 5).padStart(2, "0")}`, i % 2 ? "left" : "right", "glute"),
-    );
-    expect(rotationShots(many)).toHaveLength(4); // 2 sites x 2
-    expect(rotationShots(four)).toHaveLength(4);
-    const six = [...four, at("2026-12-10", "left", "arm"), at("2026-12-11", "right", "arm"),
-      at("2026-12-12", "left", "stomach"), at("2026-12-13", "right", "stomach"),
-      at("2026-12-14", "left", "hip"), at("2026-12-15", "right", "hip"), at("2026-12-16", "left", "calf")];
-    expect(rotationShots(six)).toHaveLength(11); // every sited shot, under the cap of 12
-    expect(rotationShots([...six, at("2026-12-17", "right", "calf")])).toHaveLength(12);
+  it("reads the most recent shot by date and time, not by the order logged", () => {
+    const backdated = [four[3], four[0]]; // the Nov 18 shot was logged last
+    expect(lastShotSiteSentence(backdated)).toBe("Your last shot was in your right thigh.");
+    const sameDay = [
+      at("2026-12-09", "left", "arm", { time: "20:00" }),
+      at("2026-12-09", "right", "arm", { time: "08:00" }),
+    ];
+    expect(lastShotSiteSentence(sameDay)).toBe("Your last shot was in your left arm.");
   });
 
-  it("skips shots with no site, and keeps them oldest first", () => {
-    const mixed = [four[0], shot("2026-11-20"), four[1]];
-    expect(rotationShots(mixed).map((s) => s.date)).toEqual(["2026-11-18", "2026-11-25"]);
-  });
-
-  it("captions the grid plainly, in the singular for one shot", () => {
-    expect(rotationCaption(4)).toBe("Your last 4 shots, newest on the right.");
-    expect(rotationCaption(1)).toBe("Your last shot.");
+  it("says nothing when the most recent shot has no site, even if an older one does", () => {
+    // Not "the last site you used": only the last shot.
+    expect(lastShotSiteSentence([...four, shot("2026-12-16")])).toBeNull();
+    expect(
+      lastShotSiteSentence([...four, shot("2026-12-16", { injectionSitePosition: "left" })]),
+    ).toBeNull();
+    expect(lastShotSiteSentence([])).toBeNull();
   });
 });
 

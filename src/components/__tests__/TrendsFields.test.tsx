@@ -107,12 +107,12 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     expect(timing().getAttribute("aria-valuetext")).not.toMatch(/bleeding/i);
   });
 
-  it("draws no strip for a field with no answer in view, and says it fills in", () => {
+  it("draws no strip for a field with no answer in view, and hints what to answer", () => {
     const list = shots.map((s) => without(s, "cramping"));
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(strip(timing(), "cramping")).toBeNull();
     expect(
-      screen.getByText("Cramping shows up here once you answer it when you log a shot."),
+      screen.getByText("Answer the cramping question when you log a shot to see cramping here."),
     ).toBeInTheDocument();
   });
 
@@ -121,7 +121,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(
       screen.getByText(
-        "Bleeding and cramping show up here once you answer them when you log a shot.",
+        "Answer the bleeding and cramping questions when you log a shot to see bleeding and cramping here.",
       ),
     ).toBeInTheDocument();
   });
@@ -184,42 +184,75 @@ describe("Trends — the timing card's readout and key", () => {
   });
 });
 
-describe("Trends — the mood and energy bar", () => {
+describe("Trends — the mood and energy columns", () => {
   const offCard = () =>
     screen.queryByText(/When your mood or energy felt off/)?.closest("section") ?? null;
+  const columns = () =>
+    within(offCard() as HTMLElement).getAllByRole("button").filter((b) => b.hasAttribute("data-answer"));
+  const withMore: ShotEntry[] = [
+    ...shots,
+    { id: "s5", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "right-before" },
+    { id: "s6", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "here-and-there" },
+  ];
 
-  it("shows for a rhythm tracker too, listing only the off answers given, most common first", () => {
-    const list: ShotEntry[] = [
-      ...shots,
-      { id: "s5", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "right-before" },
-      { id: "s6", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "here-and-there" },
-    ];
-    render(<Harness list={list} profile={rolling} />);
-    const card = offCard();
-    expect(card).not.toBeNull();
-    const items = within(card as HTMLElement).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual([
-      "Right before2 times",
-      "Here and there1 time",
+  it("draws one tappable column per off answer, in the interval's fixed order, like the site chart", () => {
+    render(<Harness list={withMore} profile={rolling} />);
+    // Five shots answered the question: two right before, one here and there.
+    expect(columns().map((c) => c.getAttribute("aria-label"))).toEqual([
+      "Right after: 0 of 5 shots",
+      "Here and there: 1 of 5 shots",
+      "Right before: 2 of 5 shots",
+      "Most days: 0 of 5 shots",
     ]);
-    // No rows for answers nobody gave, no "felt fine" (the dots show it), no
-    // count of answered shots.
-    expect(within(card as HTMLElement).queryByText(/Felt fine|Most days|Right after/)).toBeNull();
-    expect(within(card as HTMLElement).queryByText(/answered/)).toBeNull();
+    const card = offCard() as HTMLElement;
+    for (const label of ["Right after", "Here and there", "Right before", "Most days"]) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    // No "Felt fine" column for a rhythm tracker: the timing dots show it.
+    expect(within(card).queryByText("Felt fine")).toBeNull();
+    // The same scale as the site chart, its ends saying what is counted.
+    for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
   });
 
-  it("draws one bar split by answer, the top one emphasised", () => {
-    const list: ShotEntry[] = [
-      ...shots,
-      { id: "s5", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "right-before" },
-      { id: "s6", date: "2026-12-16", plannedFor: "2026-12-17", offDays: "here-and-there" },
-    ];
-    render(<Harness list={list} profile={rolling} />);
-    const segs = [...(offCard() as HTMLElement).querySelectorAll("[data-segment]")];
-    expect(segs.map((s) => [s.getAttribute("data-segment"), (s as HTMLElement).style.flexGrow, s.getAttribute("data-tone")])).toEqual([
-      ["right-before", "2", "top"],
-      ["here-and-there", "1", "rest"],
+  it("colors the most common answer orange and the rest grey, sized by share of shots", () => {
+    render(<Harness list={withMore} profile={rolling} />);
+    expect(columns().map((c) => [c.getAttribute("data-answer"), c.getAttribute("data-tone"), c.style.getPropertyValue("--h")])).toEqual([
+      ["right-after", "rest", "0%"],
+      ["here-and-there", "rest", "20%"],
+      ["right-before", "top", "40%"],
+      ["most-of-the-time", "rest", "0%"],
     ]);
+  });
+
+  it("says what a tapped column counts, its answer capitalized and bold like the other charts", () => {
+    render(<Harness list={withMore} profile={rolling} />);
+    const card = offCard() as HTMLElement;
+    expect(within(card).getByText("Tap a bar to see its count.")).toBeInTheDocument();
+    const col = within(card).getByRole("button", { name: "Right before: 2 of 5 shots" });
+    fireEvent.click(col);
+    expect(col).toHaveAttribute("aria-pressed", "true");
+    const readout = card.querySelector(".trends__readout") as HTMLElement;
+    expect(readout.textContent).toBe("Right before: 2 of 5 shots.");
+    expect(within(readout).getByText("Right before:").tagName).toBe("STRONG");
+    // Tapping it again lets go, as on the site chart.
+    fireEvent.click(col);
+    expect(col).toHaveAttribute("aria-pressed", "false");
+    expect(within(card).getByText("Tap a bar to see its count.")).toBeInTheDocument();
+  });
+
+  it("hints what to answer under the timing chart when mood was never answered", () => {
+    const list = shots.map((s) => without(s, "offDays"));
+    render(<Harness list={list} profile={rolling} />);
+    expect(
+      screen.getByText(
+        "Answer “Any days your mood or energy felt off?” when you log a shot to see how your shot timing correlates with your mood and energy.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the mood hint once any shot in view answered it", () => {
+    render(<Harness profile={rolling} />);
+    expect(screen.queryByText(/to see how your shot timing correlates/)).toBeNull();
   });
 
   it("is left out for a rhythm tracker when every answer was fine", () => {
@@ -232,27 +265,28 @@ describe("Trends — the mood and energy bar", () => {
   it("is left out for a rhythm tracker when nothing was answered", () => {
     const list = shots.map((s) => without(s, "offDays"));
     render(<Harness list={list} profile={rolling} />);
-    expect(screen.queryByText(/Any days your mood or energy felt off/)).toBeNull();
+    // No empty mood card: the hint under the timing chart asks instead.
+    expect(screen.queryByText(/A chart of when your mood or energy felt off/)).toBeNull();
   });
 
-  it("keeps 'Felt fine', last, for someone with no timing chart", () => {
+  it("without a rhythm, shows the same columns as with one: no 'Felt fine', the biggest orange", () => {
     render(<Harness profile={none} />);
-    const items = within(offCard() as HTMLElement).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual([
-      "Right before1 time",
-      "Felt fine2 times",
+    expect(columns().map((c) => [c.getAttribute("aria-label"), c.getAttribute("data-tone")])).toEqual([
+      ["Right after: 0 of 3 shots", "rest"],
+      ["Here and there: 0 of 3 shots", "rest"],
+      ["Right before: 1 of 3 shots", "top"],
+      ["Most days: 0 of 3 shots", "rest"],
     ]);
-    const fine = (offCard() as HTMLElement).querySelector('[data-segment="none"]');
-    expect(fine).toHaveAttribute("data-tone", "fine");
+    expect(screen.queryByText("Felt fine")).toBeNull();
   });
 
-  it("without a rhythm, says plainly when every answer was fine, with no one-segment bar", () => {
+  it("without a rhythm, says plainly when every answer was fine, with no columns", () => {
     const list = shots.map((s) => ({ ...s, offDays: "none" as const }));
     render(<Harness list={list} profile={none} />);
     expect(
       screen.getByText("Your mood and energy didn't feel off before any shot."),
     ).toBeInTheDocument();
-    expect(document.querySelector("[data-segment]")).toBeNull();
+    expect(document.querySelector("[data-answer]")).toBeNull();
   });
 });
 
@@ -286,12 +320,24 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
   });
 
-  it("says it fills in when a field is on but never answered", () => {
+  it("names the chart and the question when a field is on but never answered", () => {
     const list = shots.map((s) => without(s, "cramping", "bleeding"));
     render(<Harness list={list} profile={{ ...none, crampingOn: true }} />);
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
     expect(
-      screen.getByText("Cramping shows up here once you answer it when you log a shot."),
+      screen.getByText(
+        "A chart of your cramping before each shot appears here once you answer the cramping question when you log a shot.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names both fields in the empty chart when neither was answered", () => {
+    const list = shots.map((s) => without(s, "cramping", "bleeding"));
+    render(<Harness list={list} profile={{ ...none, ...both }} />);
+    expect(
+      screen.getByText(
+        "A chart of your bleeding and cramping before each shot appears here once you answer the bleeding and cramping questions when you log a shot.",
+      ),
     ).toBeInTheDocument();
   });
 });
