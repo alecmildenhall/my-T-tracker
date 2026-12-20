@@ -31,7 +31,8 @@ const SHEET_HEADING_ID = "shot-sheet-title";
  *  imports that card. */
 export { CONFIRM_MS } from "./utils/timing";
 import { CONFIRM_MS } from "./utils/timing";
-import { lastShotSiteSentence } from "./utils/trendsSites";
+import { lastShotSentence } from "./utils/trendsSites";
+import { todayLocalISO } from "./utils/datetime";
 
 const VIEW_TITLES: Record<View, string> = {
   home: "T-Shot Tracker",
@@ -43,9 +44,10 @@ const App: React.FC = () => {
   const { shots, addShot, updateShot, deleteShot } = useShotsContext();
   const { profile, setScheduleAnchor, updateProfile } = useProfileContext();
   const exportBackup = useBackupExport();
-  // Home's one line about sites: where the most recent shot went, so you can
-  // pick the next one. Replaced the Trends rotation grid (decided 2026-12-18).
-  const lastSite = lastShotSiteSentence(shots);
+  // Home's one line about the last shot: when, and where, so you can pick the
+  // next site. Replaced the Trends rotation grid (decided 2026-12-18); the
+  // date joined it on 2026-12-20.
+  const lastShot = lastShotSentence(shots, todayLocalISO());
   const [editingShot, setEditingShot] = useState<ShotEntry | null>(null);
   // The log form is a sheet rather than an always-open panel on Home, so the
   // greeting, the primary action, and the recent teaser all fit above the fold.
@@ -769,6 +771,9 @@ const App: React.FC = () => {
                 }}
               />
             )}
+            {/* Under the greeting and above Log a shot, so it is read
+                before logging (Alec, 2026-12-20). */}
+            {lastShot && <p className="home-site">{lastShot}</p>}
             <button
               ref={logCtaRef}
               type="button"
@@ -801,7 +806,6 @@ const App: React.FC = () => {
             {/* No shot count on Home (decided 2026-12-18). It is seen on every
                 open whether wanted or not, and counting reframes the shot as
                 output. Trends opens with it, where you go to look at data. */}
-            {lastSite && <p className="home-site">{lastSite}</p>}
             <RecentShots
               shots={shots}
               onSeeAll={() => {

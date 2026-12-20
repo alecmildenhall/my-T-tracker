@@ -11,7 +11,6 @@ import {
 } from "../types/shot";
 import type { OptionalFieldDef } from "./optionalFields";
 import { formatDateForDisplay } from "./datetime";
-import { previousShotBefore } from "./schedule";
 import { feltOff, timingPhrase, type OffDaysTally, type TimingPoint } from "./trends";
 
 /** A field's answer as a rung: 0 for None, 1–3 as it rises. */
@@ -65,91 +64,68 @@ export function loggedPhrase(
   return items.map((i) => i.text).join(" and ");
 }
 
-const DAY = 86_400_000;
-const days = (from: string, to: string) =>
-  Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY,
-  );
+const shotsWord = (n: number) => (n === 1 ? "shot" : "shots");
 
 /**
- * What "before this shot" covers, in days: "In the 7 days since your previous
- * shot". The previous shot is the one logged right before it in the WHOLE log
- * (date, then time, then log order — the rule the log sheet asks by), so a
- * range that starts later does not shorten it. "Before this shot" when none
- * is logged; `null` for the second shot of a day, which asks nothing about the
- * days before.
+ * A picked dot on the timing chart: "Dec 13: taken 4 days later than planned.
+ * Mood or energy felt off before it." Measures and never grades ("later", not
+ * "late"), gives the difference and never the planned date, and says so when
+ * mood and energy weren't answered, which is what a grey dot means.
  */
-export function sinceLead(shot: ShotEntry, all: readonly ShotEntry[]): string | null {
-  const list = all.some((s) => s.id === shot.id) ? [...all] : [...all, shot];
-  const prev = previousShotBefore(shot.date, list, shot.id);
-  if (!prev) return "Before this shot";
-  const n = days(prev.date, shot.date);
-  if (!(n > 0)) return null;
-  return n === 1
-    ? "In the day since your previous shot"
-    : `In the ${n} days since your previous shot`;
-}
-
-const OFF_WHEN: Record<Exclude<OffDaysPattern, "none">, string> = {
-  "right-after": "right after the previous shot",
-  "here-and-there": "here and there",
-  "right-before": "in the last few days",
-  "most-of-the-time": "most days",
-};
-
-/**
- * A picked dot on the timing chart, as one paragraph: "Dec 13: taken 4 days
- * later than planned. In the 11 days since your previous shot, mood and
- * energy felt fine, with heavy bleeding and moderate cramping."
- *
- * Measures and never grades ("later", not "late"), gives the difference and
- * never the planned date, and says so when mood and energy weren't answered —
- * the grey dot means a shot was logged without them.
- */
-export function timingReadoutFull(
-  point: TimingPoint,
-  defs: readonly OptionalFieldDef[],
-  all: readonly ShotEntry[],
-  today: string,
-): string {
-  const shot = point.shot;
-  const off = feltOff(shot);
+export function timingCallout(point: TimingPoint, today: string): string {
+  const off = feltOff(point.shot);
   const mood =
     off === null
-      ? null
+      ? "Mood and energy weren't answered."
       : off
-        ? `mood or energy felt off ${OFF_WHEN[shot.offDays as Exclude<OffDaysPattern, "none">]}`
-        : "mood and energy felt fine";
-  const logged = loggedPhrase(shot, defs);
-  const lead = sinceLead(shot, all);
-  let before = "";
-  if (lead && mood && logged) before = ` ${lead}, ${mood}, with ${logged}.`;
-  else if (lead && mood) before = ` ${lead}, ${mood}.`;
-  else if (lead && logged) before = ` ${lead}, you logged ${logged}.`;
-  const missing = off === null ? " Mood and energy weren't answered." : "";
-  return `${formatDateForDisplay(shot.date, today)}: ${timingPhrase(point.daysFrom)}.${before}${missing}`;
+        ? "Mood or energy felt off before it."
+        : "Mood and energy felt fine before it.";
+  return `${formatDateForDisplay(point.shot.date, today)}: ${timingPhrase(point.daysFrom)}. ${mood}`;
 }
 
 /**
- * A picked shot on the bleeding and cramping card (no rhythm): "Dec 13: in
- * the 11 days since your previous shot, you logged light bleeding." Names the
- * fields that went unanswered rather than leaving a blank.
+ * A picked shot on the bleeding and cramping card (no rhythm): "Dec 13: light
+ * bleeding and mild cramping." Names the fields that went unanswered rather
+ * than leaving a blank.
  */
-export function fieldsReadout(
+export function fieldsCallout(
   shot: ShotEntry,
   defs: readonly OptionalFieldDef[],
-  all: readonly ShotEntry[],
   today: string,
 ): string {
   const date = formatDateForDisplay(shot.date, today);
   const logged = loggedPhrase(shot, defs);
-  if (logged === null) {
-    const names = defs.map((d) => d.name.toLowerCase()).join(" and ");
-    return `${date}: ${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered for this shot.`;
+  if (logged !== null) return `${date}: ${logged}.`;
+  const names = defs.map((d) => d.name.toLowerCase()).join(" and ");
+  return `${date}: ${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
+}
+
+/**
+ * The sentence above a strip, leading with the field (Alec, 2026-12-20: never
+ * "You logged"): "Bleeding logged before 14 of 26 shots, mostly spotting."
+ * Counts only the shots that answered it; names the most common answer only
+ * when one answer leads. `null` when nobody answered it.
+ */
+export function fieldSummary(
+  shots: readonly ShotEntry[],
+  def: OptionalFieldDef,
+): string | null {
+  const levels = shots
+    .map((s) => fieldLevel(s, def))
+    .filter((l): l is FieldLevel => l !== null);
+  if (levels.length === 0) return null;
+  const n = levels.length;
+  const logged = levels.filter((l) => l > 0);
+  if (logged.length === 0) {
+    const of = n === 1 ? "1 shot" : `any of ${n} shots`;
+    return `No ${def.name.toLowerCase()} logged before ${of}.`;
   }
-  const lead = sinceLead(shot, all);
-  if (!lead) return `${date}: you logged ${logged} before this shot.`;
-  return `${date}: ${lead.charAt(0).toLowerCase()}${lead.slice(1)}, you logged ${logged}.`;
+  const counts = [1, 2, 3].map((lv) => logged.filter((l) => l === lv).length);
+  const most = Math.max(...counts);
+  const leaders = counts.flatMap((c, i) => (c === most ? [i + 1] : []));
+  const mostly =
+    leaders.length === 1 ? `, mostly ${def.answers[leaders[0]].label.toLowerCase()}` : "";
+  return `${def.name} logged before ${logged.length} of ${n} ${shotsWord(n)}${mostly}.`;
 }
 
 export type SegmentTone = "top" | "rest";
@@ -197,8 +173,8 @@ export function offDaysSegments(tally: OffDaysTally): OffDaysSegment[] {
  * clear (Alec kept it); on the card without a rhythm there is no picked shot
  * to point at, so each bar is "each shot".
  */
-export function stripLabel(def: OptionalFieldDef, tracking: boolean): string {
-  return `${def.name} before ${tracking ? "this" : "each"} shot`;
+export function stripLabel(def: OptionalFieldDef): string {
+  return `${def.name} before each shot`;
 }
 
 const andList = (a: string[]) =>

@@ -323,7 +323,7 @@ describe("TrendsView — callouts", () => {
     fireEvent.pointerDown(within(timingCard()).getByText("2 of 3 shots were taken on the planned day."));
     expect(screen.queryByRole("button", { name: /See this shot$/ })).toBeNull();
     expect(within(timingCard()).getByText(TIMING_HINT)).toBeInTheDocument();
-    expect(slider()).not.toHaveAttribute("aria-valuenow");
+    expect(slider()).toHaveAttribute("aria-valuetext", "No shot selected");
     // Outside the card: closes too.
     fireEvent.keyDown(slider(), { key: "End" });
     fireEvent.pointerDown(document.body);
@@ -549,8 +549,8 @@ describe("TrendsView — shot sites", () => {
     const group = within(card).getByRole("button", { name: right });
     fireEvent.click(group);
     expect(group).toHaveAttribute("aria-pressed", "true");
-    const callout = within(card).getByTestId("site-callout");
-    expect(callout.querySelector(".pin")!.textContent).toBe(right);
+    const callout = within(card).getByTestId("site-callout").querySelector(".pin") as HTMLElement;
+    expect(callout.textContent).toBe(right);
     // Led like every other chart's callout: capitalized, and bold.
     expect(within(callout).getByText("Right glute:").tagName).toBe("STRONG");
     // Tapping it again keeps it: only a tap off the chart closes a callout.
@@ -565,11 +565,12 @@ describe("TrendsView — shot sites", () => {
     ];
     render(<Harness shots={partial} />);
     const glute = screen.getByRole("button", {
-      name: "Glute: moderate/severe pain 1 of 1 shot, lump not answered, sore for days not answered.",
+      // Soreness nobody answered is not a column at all, so it isn't named.
+      name: "Glute: moderate/severe pain 1 of 1 shot, lump not answered.",
     });
     expect(
       screen.getByRole("button", {
-        name: "Thigh: moderate/severe pain not answered, lump 1 of 1 shot, sore for days not answered.",
+        name: "Thigh: moderate/severe pain not answered, lump 1 of 1 shot.",
       }),
     ).toBeInTheDocument();
     // Pain, then lump: the glute's lump column is an empty stub, not a bar.
@@ -652,7 +653,8 @@ describe("TrendsView — dose", () => {
   it("leads with the current dose and the latest change", () => {
     render(<Harness shots={sited} />);
     expect(
-      screen.getByText(`Dose changed from 50\u00a0mg to 60\u00a0mg on ${fmt("2026-11-25")}.`),
+      // Testing Library folds the non-breaking spaces into plain ones.
+      screen.getByText(`Dose changed from 50 mg to 60 mg on ${fmt("2026-11-25")}.`),
     ).toBeInTheDocument();
   });
 
@@ -693,7 +695,7 @@ describe("TrendsView — dose", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Dose has stayed at 50\u00a0mg.")).toBeInTheDocument();
+    expect(screen.getByText("Dose has stayed at 50 mg.")).toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
   });
 

@@ -193,7 +193,7 @@ describe("Trends — the timing card's readout and key", () => {
 
 describe("Trends — the mood and energy columns", () => {
   const offCard = () =>
-    screen.queryByText(/^Mood or energy felt off/)?.closest("section") ?? null;
+    screen.queryByText(/^Mood or energy felt off (most|equally) often/)?.closest("section") ?? null;
   const columns = () =>
     within(offCard() as HTMLElement).getAllByRole("button").filter((b) => b.hasAttribute("data-answer"));
   const bar = (c: HTMLElement) => c.querySelector(".sitebars__bar") as HTMLElement;
@@ -284,7 +284,7 @@ describe("Trends — the mood and energy columns", () => {
 
   it("without a rhythm, shows the same columns as with one: no 'Felt fine', the biggest orange", () => {
     render(<Harness profile={none} />);
-    expect(columns().map((c) => [c.getAttribute("aria-label"), c.getAttribute("data-tone")])).toEqual([
+    expect(columns().map((c) => [c.getAttribute("aria-label"), bar(c).getAttribute("data-tone")])).toEqual([
       ["Right after: 0 of 3 shots", "rest"],
       ["Here and there: 0 of 3 shots", "rest"],
       ["Right before: 1 of 3 shots", "top"],

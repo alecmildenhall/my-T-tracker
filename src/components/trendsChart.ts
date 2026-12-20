@@ -20,6 +20,14 @@ export const STRIP_AXIS = 18;
 export const STRIP_GAP = 10;
 
 /** Height of `n` strips, labels and month rows included. */
+/** Room above an unlabelled strip, whose name is a sentence above the SVG. */
+export const STRIP_TOP_UNLABELLED = 6;
+
+/** One strip with no label row: the timing card's, led by its sentence. */
+export function unlabelledStripHeight(): number {
+  return STRIP_TOP_UNLABELLED + STRIP_PLOT + STRIP_AXIS + 2;
+}
+
 export function stripsHeight(n: number): number {
   if (n <= 0) return 0;
   return n * (STRIP_LABEL + STRIP_PLOT + STRIP_AXIS) + (n - 1) * STRIP_GAP + 2;
@@ -206,5 +214,5 @@ export function useScrub(ids: readonly string[]) {
     };
   };
 
-  return { index, props };
+  return { index, props, clear: () => setSelectedId(null) };
 }

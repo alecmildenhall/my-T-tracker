@@ -3160,8 +3160,10 @@ select {
   padding: 0.9rem;
 }
 
+/* A plain centered line above the cards, not a card: it sums up the whole
+   screen rather than belonging to the chart under it (Alec, 2026-12-20). */
 .trends__count {
-  margin: 0.25rem 0;
+  margin: 0.1rem 0.25rem 0;
   text-align: center;
   font-size: 1.15rem;
   font-weight: 600;
@@ -3212,6 +3214,11 @@ select {
   width: 100%;
 }
 
+/* Under a callout lane, which already spaces it from the key. */
+.trends__plot.trends__plot--laned {
+  margin-top: 0;
+}
+
 /* Scrubbing is a horizontal drag, so the page keeps vertical panning and the
    chart takes the rest. No text selection or iOS callout mid-drag. */
 .trends__chart {
@@ -3240,9 +3247,10 @@ select {
   stroke: var(--border-subtle);
 }
 
+/* Solid, not dashed: a dashed rule reads as a forecast or a threshold. This
+   is the plan itself, a reference line (dataviz review, 2026-12-20). */
 .trends__grid--zero {
-  stroke: #64748b;
-  stroke-dasharray: 4 3;
+  stroke: #475569;
 }
 
 .trends__axis {
@@ -3270,61 +3278,103 @@ select {
   stroke: var(--text);
 }
 
-.trends__readout {
-  min-height: 2.75rem;
-  margin: 0.4rem 0 0;
-  font-size: 0.88rem;
-  color: #e5e7eb;
-}
-
 .trends__hint {
   color: var(--text-muted);
 }
 
-/* "See this shot" always sits on its own line under the readout's paragraph,
-   on every chart (Alec, 2026-12-18). */
-.trends__see {
-  display: block;
-  font-size: 0.88rem;
-  padding: 0.35rem 0;
-}
-
-/* The date a readout leads with, bold so it stands out of the paragraph. */
+/* The date a callout leads with, bold so it stands out of the sentence. */
 .trends__readout-date {
   font-weight: 700;
   color: #f1f5f9;
 }
 
-/* The timing card's headline and the picked shot's paragraph share one grid
-   cell, so swapping them never moves anything below. */
-.trends__swap {
-  display: grid;
-  min-height: 5.6rem;
-}
-
-.trends__swap-item {
-  grid-area: 1 / 1;
-}
-
-.trends__swap-item.is-away {
-  visibility: hidden;
-}
-
-.trends__hint-line {
-  margin: 0.3rem 0 0;
+/* The pinned callout (TrendsPin.tsx). A lane above each plot holds the hint,
+   then the callout, with a thin leader line down to the picked mark. */
+.pin__lane {
+  position: relative;
+  height: 44px;
+  margin-top: 0.4rem;
+  display: flex;
+  align-items: center;
   font-size: 0.88rem;
 }
 
-.trends__readout--top {
-  min-height: 0;
-  margin: 0;
+/* Every callout a bar chart can show, measured once to size its lane. */
+.pin__measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
-/* Holds "See this shot" under the timing chart, reserved so picking a shot
-   doesn't push the cards below down. */
-.trends__see-slot {
-  min-height: 2.3rem;
-  margin: 0.4rem 0 0;
+/* The callout wraps its box exactly, so its focus ring does too. The leader
+   hangs below it, its length set where the callout is placed. */
+.pin {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: #e5e7eb;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pin__box {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 0.6rem;
+  border-radius: 10px;
+  border: 1px solid #475569;
+  background: #1e293b;
+  box-shadow: 0 4px 14px #00000073;
+  font-size: 0.8rem;
+  line-height: 1.22;
+}
+
+.pin__leader {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 1.5px;
+  height: var(--leader-h, 12px);
+  margin-left: calc(var(--leader) - 0.75px);
+  background: var(--text);
+  opacity: 0.5;
+}
+
+.pin__see {
+  color: var(--accent);
+}
+
+.pin:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A bar chart's callout only reports; the bars are what you tap. */
+.pin--static {
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The sentence above each bleeding or cramping strip. */
+.trends__part {
+  margin: 0.6rem 0 0.15rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #e5e7eb;
 }
 
 .trends__svg {
@@ -3380,17 +3430,47 @@ select {
   --c: #64748b;
 }
 
+/* A whole site, or a whole answer, is one tap target: its bars, label and
+   count. The picked one gets a faint band behind its bars. */
+.sitebars__group--tap {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.sitebars__group--tap.is-selected .sitebars__bars {
+  background-color: #94a3b81f;
+}
+
+.sitebars__group--tap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* "6 shots" under each site's name: how much each column is out of. */
+.sitebars__n {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
 .trends__basis {
   margin: 0.75rem 0 0;
   font-size: 0.82rem;
   color: var(--text-muted);
 }
 
-/* Home's "N shots logged." — a quiet doorway to Trends. */
-/* "Your last shot was in your right glute." A quiet line under Log a shot,
-   not a card: it replaced the Trends rotation grid to keep Home light. */
+/* "Your last shot was on Dec 17, in your right glute." A quiet line under
+   the greeting and above Log a shot, so it is read before logging (Alec,
+   2026-12-20). Not a card: it replaced the Trends rotation grid. */
 .home-site {
-  margin: 0;
+  margin: 0.25rem 0 0;
   padding: 0 0.25rem;
   color: var(--text-muted);
 }

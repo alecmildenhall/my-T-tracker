@@ -180,11 +180,9 @@ describe("offDaysSegments", () => {
 });
 
 describe("stripLabel", () => {
-  it("points at the picked shot with a rhythm, and at each shot without one", () => {
-    expect(stripLabel(BLEEDING, true)).toBe("Bleeding before this shot");
-    expect(stripLabel(CRAMPING, true)).toBe("Cramping before this shot");
-    expect(stripLabel(BLEEDING, false)).toBe("Bleeding before each shot");
-    expect(stripLabel(CRAMPING, false)).toBe("Cramping before each shot");
+  it("labels each strip on the no-rhythm card; under the timing dots a sentence names it instead", () => {
+    expect(stripLabel(BLEEDING)).toBe("Bleeding before each shot");
+    expect(stripLabel(CRAMPING)).toBe("Cramping before each shot");
   });
 });
 

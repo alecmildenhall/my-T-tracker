@@ -189,16 +189,16 @@ export function offDaysHeadline(tally: OffDaysTally): string {
   const off = OFF_DAYS_PATTERNS.filter(
     (p): p is Exclude<OffDaysPattern, "none"> => p !== "none" && tally.counts[p] > 0,
   );
-  if (off.length === 0) return "Your mood and energy didn't feel off before any shot.";
+  if (off.length === 0) return "Mood and energy didn't feel off before any shot.";
   const most = Math.max(...off.map((p) => tally.counts[p]));
   const top = off.filter((p) => tally.counts[p] === most);
   if (top.length === 1) {
-    return `When your mood or energy felt off, it was most often ${OFF_WHEN_HEADLINE[top[0]]}.`;
+    return `Mood or energy felt off most often ${OFF_WHEN_HEADLINE[top[0]]}.`;
   }
   const parts = top.map((p) => OFF_WHEN_LISTED[p]);
   const list =
     parts.length === 2
       ? `${parts[0]} and ${parts[1]}`
       : `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
-  return `When your mood or energy felt off, it was equally often ${list}.`;
+  return `Mood or energy felt off equally often ${list}.`;
 }

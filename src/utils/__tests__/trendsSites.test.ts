@@ -4,7 +4,7 @@ import {
   SITE_MEASURES,
   doseHeadline,
   doseReadout,
-  lastShotSiteSentence,
+  lastShotSentence,
   measureSentence,
   siteHeadline,
   siteOf,
@@ -64,43 +64,43 @@ describe("the last shot site, on Home", () => {
   ];
 
   it("names the date and site of the most recent shot, without this year's year", () => {
-    expect(lastShotSiteSentence(four, TODAY)).toBe(
+    expect(lastShotSentence(four, TODAY)).toBe(
       "Your last shot was on Dec 9, in your right thigh.",
     );
   });
 
   it("shows the year when the last shot was in another year", () => {
-    expect(lastShotSiteSentence([at("2025-12-30", "left", "arm")], TODAY)).toBe(
+    expect(lastShotSentence([at("2025-12-30", "left", "arm")], TODAY)).toBe(
       "Your last shot was on Dec 30, 2025, in your left arm.",
     );
   });
 
   it("reads the most recent shot by date and time, not by the order logged", () => {
     const backdated = [four[3], four[0]]; // the Nov 18 shot was logged last
-    expect(lastShotSiteSentence(backdated, TODAY)).toBe(
+    expect(lastShotSentence(backdated, TODAY)).toBe(
       "Your last shot was on Dec 9, in your right thigh.",
     );
     const sameDay = [
       at("2026-12-09", "left", "arm", { time: "20:00" }),
       at("2026-12-09", "right", "arm", { time: "08:00" }),
     ];
-    expect(lastShotSiteSentence(sameDay, TODAY)).toBe(
+    expect(lastShotSentence(sameDay, TODAY)).toBe(
       "Your last shot was on Dec 9, in your left arm.",
     );
   });
 
   it("gives only the date when the most recent shot has no site, even if an older one does", () => {
     // Not "the last site you used": only the last shot.
-    expect(lastShotSiteSentence([...four, shot("2026-12-16")], TODAY)).toBe(
+    expect(lastShotSentence([...four, shot("2026-12-16")], TODAY)).toBe(
       "Your last shot was on Dec 16.",
     );
     expect(
-      lastShotSiteSentence([...four, shot("2026-12-16", { injectionSitePosition: "left" })], TODAY),
+      lastShotSentence([...four, shot("2026-12-16", { injectionSitePosition: "left" })], TODAY),
     ).toBe("Your last shot was on Dec 16.");
   });
 
   it("says nothing with no shots", () => {
-    expect(lastShotSiteSentence([], TODAY)).toBeNull();
+    expect(lastShotSentence([], TODAY)).toBeNull();
   });
 });
 
