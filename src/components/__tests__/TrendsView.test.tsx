@@ -59,13 +59,11 @@ const readoutSpan = (text: string) =>
   screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === text);
 
 describe("TrendsView — empty and short histories", () => {
-  it("names the charts that appear, with no range buttons, when nothing is logged", () => {
+  const NO_SHOTS = "Once you log your first shot, charts here help you spot patterns in how your T shots make you feel and how they feel to take.";
+
+  it("says what the charts help you spot, with no range buttons, when nothing is logged", () => {
     render(<Harness shots={[]} />);
-    expect(
-      screen.getByText(
-        "Charts showing how your shot timing correlates with your mood and energy, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(NO_SHOTS)).toBeInTheDocument();
     // One card for the whole page, not one empty card per chart.
     expect(document.querySelectorAll(".trends__card")).toHaveLength(1);
     expect(
@@ -73,44 +71,17 @@ describe("TrendsView — empty and short histories", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("leaves shot timing out of the no-shots card when no rhythm is tracked", () => {
-    render(<Harness shots={[]} profile={notTracking} />);
-    expect(
-      screen.getByText(
-        "Charts showing when your mood or energy feels off between shots, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("names bleeding and cramping in the no-shots card only while they are on", () => {
-    render(
-      <Harness shots={[]} profile={{ ...weekly, bleedingOn: true, crampingOn: true }} />,
-    );
-    expect(
-      screen.getByText(
-        "Charts showing how your shot timing correlates with your mood, energy, bleeding and cramping, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("says bleeding and cramping change from shot to shot when no rhythm is tracked", () => {
-    render(
-      <Harness shots={[]} profile={{ ...notTracking, bleedingOn: true, crampingOn: true }} />,
-    );
-    expect(
-      screen.getByText(
-        "Charts showing when your mood or energy feels off between shots, how your bleeding and cramping change from shot to shot, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("names only the optional field that is on in the no-shots card", () => {
-    render(<Harness shots={[]} profile={{ ...notTracking, crampingOn: true }} />);
-    expect(
-      screen.getByText(
-        "Charts showing when your mood or energy feels off between shots, how your cramping changes from shot to shot, which shot sites have the most pain and soreness, and how your dose changes over time appear here once you log your first shot.",
-      ),
-    ).toBeInTheDocument();
+  it("says the same simple sentence whatever is tracked (Alec, 2026-12-19)", () => {
+    for (const profile of [
+      notTracking,
+      { ...weekly, bleedingOn: true, crampingOn: true },
+      { ...notTracking, bleedingOn: true, crampingOn: true },
+      { ...notTracking, crampingOn: true },
+    ]) {
+      const { unmount } = render(<Harness shots={[]} profile={profile} />);
+      expect(screen.getByText(NO_SHOTS)).toBeInTheDocument();
+      unmount();
+    }
   });
 
   it("says the range is empty, rather than promising a future shot, when every shot is older than it", () => {

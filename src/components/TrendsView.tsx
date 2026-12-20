@@ -80,36 +80,13 @@ interface TrendsViewProps {
 }
 
 /**
- * With nothing logged, one card for the whole page names the charts a first
- * shot starts, rather than a stack of empty cards. Only charts this person
- * would actually get: timing needs a rhythm, and an optional field only while
- * it is on.
+ * With nothing logged, one card for the whole page says charts appear, rather
+ * than a stack of empty cards. One sentence for everyone, saying what the
+ * charts are for rather than listing them (Alec, 2026-12-19): the list was
+ * long, and the charts explain themselves once there are shots.
  */
-function noShotsSentence(
-  tracking: boolean,
-  fields: readonly OptionalFieldDef[],
-): string {
-  // Each chart is named by what it shows, not by its subject (Alec,
-  // 2026-12-18). With a rhythm the optional fields are strips under the
-  // timing dots, so they join the mood list; without one they get a card.
-  const names = fields.map((f) => f.name.toLowerCase());
-  const listed = (a: string[]) =>
-    a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
-  const charts = tracking
-    ? [
-        `how your shot timing correlates with your ${
-          names.length ? listed(["mood", "energy", ...names]) : "mood and energy"
-        }`,
-      ]
-    : [
-        "when your mood or energy feels off between shots",
-        ...(names.length
-          ? [`how your ${listed(names)} ${names.length > 1 ? "change" : "changes"} from shot to shot`]
-          : []),
-      ];
-  charts.push("which shot sites have the most pain and soreness");
-  return `Charts showing ${charts.join(", ")}, and how your dose changes over time appear here once you log your first shot.`;
-}
+const NO_SHOTS_SENTENCE =
+  "Once you log your first shot, charts here help you spot patterns in how your T shots make you feel and how they feel to take.";
 
 export const TrendsView: React.FC<TrendsViewProps> = ({
   shots,
@@ -165,7 +142,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
       {shots.length === 0 ? (
         <section className="trends__card">
           <p className="trends__empty">
-            {noShotsSentence(tracking, onFields)}
+            {NO_SHOTS_SENTENCE}
           </p>
         </section>
       ) : (
