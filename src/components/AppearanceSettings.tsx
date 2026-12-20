@@ -65,8 +65,8 @@ export const AppearanceSettings: React.FC<{ display: UseDisplaySettings }> = ({
 
       <h3 className="settings-subtitle">App icon</h3>
       <p className="settings-section__desc" id={iconHint}>
-        Notebook and Lines and dots don’t show what the app is for. If the app
-        is already on your home screen, add it again to see the new icon.
+        If the app is already on your home screen, add it again to see the new
+        icon.
       </p>
       <div
         role="radiogroup"

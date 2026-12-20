@@ -163,6 +163,23 @@ describe("theme tokens", () => {
       }
     });
 
+    it("draws the Trends / History segments' outline visibly (3:1)", () => {
+      // Alec found the outline too faint to see the two tabs on a phone. Read
+      // the color the .segments rule actually draws its border with, and check
+      // it stands out from both what is inside it and the page around it.
+      const rule = css.match(/\n\.segments\s*\{([^}]*)\}/);
+      expect(rule, ".segments rule").not.toBeNull();
+      const border = rule![1].match(/border:[^;]*var\((--[\w-]+)\)/);
+      const fill = rule![1].match(/background:\s*var\((--[\w-]+)\)/);
+      expect(border && fill, "border and background tokens").toBeTruthy();
+      for (const s of [fill![1], "--bg", "--bg-card"]) {
+        expect(
+          contrast(hex(theme, border![1]), hex(theme, s)),
+          `segments outline on ${s}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    });
+
     it("tells Moderate from Severe pain apart at a glance", () => {
       // Alec found them identical in light mode in the prototype. Luminance
       // alone cannot carry it (both must be dark enough for text), so the hues

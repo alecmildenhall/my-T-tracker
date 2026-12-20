@@ -151,9 +151,10 @@ describe("Settings: App icon", () => {
     expect(within(icons()).getByRole("radio", { name: "Shot" })).toBeChecked();
     expect(
       screen.getByText(
-        "Notebook and Lines and dots don’t show what the app is for. If the app is already on your home screen, add it again to see the new icon.",
+        "If the app is already on your home screen, add it again to see the new icon.",
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/show what the app is for/)).toBeNull();
   });
 
   it("points the browser's icons at the chosen one, and remembers it", () => {

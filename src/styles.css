@@ -3181,7 +3181,7 @@ select {
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--bg-card-soft);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: 12px;
   padding: 3px;
 }
