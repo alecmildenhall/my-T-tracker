@@ -1,0 +1,241 @@
+// Settings → Appearance, and the look it applies to the whole app.
+// From the redesign prototype Alec approved (2026-12-20): Match my device,
+// Light or Dark, then a choice of three app icons, placed after the bleeding
+// and cramping section and before Saved values.
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
+import App from "../App";
+import { ShotsProvider } from "../context/ShotsContext";
+import { ProfileProvider } from "../context/ProfileContext";
+import { StorageHealthProvider } from "../context/StorageHealthContext";
+import { STORAGE_KEYS } from "../storageKeys";
+import { APP_ICONS } from "../utils/appearance";
+
+// A controllable stand-in for the device's light/dark setting. jsdom has no
+// matchMedia at all.
+let deviceDark = false;
+const listeners = new Set<(e: MediaQueryListEvent) => void>();
+function setDeviceDark(dark: boolean) {
+  deviceDark = dark;
+  for (const l of listeners) l({ matches: dark } as MediaQueryListEvent);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  deviceDark = false;
+  listeners.clear();
+  delete document.documentElement.dataset.theme;
+  document.head.innerHTML =
+    '<meta name="theme-color" content="#000000">' +
+    '<meta name="color-scheme" content="dark">' +
+    '<link rel="icon" type="image/svg+xml" href="/icon.svg">';
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return query.includes("dark") ? deviceDark : false;
+    },
+    media: query,
+    addEventListener: (_: string, l: (e: MediaQueryListEvent) => void) =>
+      listeners.add(l),
+    removeEventListener: (_: string, l: (e: MediaQueryListEvent) => void) =>
+      listeners.delete(l),
+  }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const renderApp = () =>
+  render(
+    <StorageHealthProvider>
+      <ShotsProvider>
+        <ProfileProvider>
+          <App />
+        </ProfileProvider>
+      </ShotsProvider>
+    </StorageHealthProvider>,
+  );
+const goTo = (tab: string) =>
+  fireEvent.click(
+    within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
+  );
+const theme = () => document.documentElement.dataset.theme;
+const appearance = () => screen.getByRole("radiogroup", { name: "Appearance" });
+const icons = () => screen.getByRole("radiogroup", { name: "App icon" });
+
+describe("Settings: Appearance", () => {
+  it("sits after bleeding and cramping and before Saved values", () => {
+    renderApp();
+    goTo("Settings");
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    const at = headings.indexOf("Appearance");
+    expect(at).toBeGreaterThan(-1);
+    expect(headings[at - 1]).toBe("Optional bleeding and cramping tracking");
+    expect(headings[at + 1]).toBe("Saved values");
+  });
+
+  it("offers Match my device, Light and Dark, starting on Match my device", () => {
+    renderApp();
+    goTo("Settings");
+    const options = within(appearance()).getAllByRole("radio");
+    expect(options.map((o) => o.getAttribute("aria-label") ?? o.closest("label")?.textContent)).toEqual([
+      "Match my device",
+      "Light",
+      "Dark",
+    ]);
+    expect(within(appearance()).getByRole("radio", { name: "Match my device" })).toBeChecked();
+    expect(
+      screen.getByText("Match my device follows your phone’s light or dark setting."),
+    ).toBeInTheDocument();
+  });
+
+  it("follows the device until someone picks, including when the device changes", () => {
+    deviceDark = true;
+    renderApp();
+    expect(theme()).toBe("dark");
+    act(() => setDeviceDark(false));
+    expect(theme()).toBe("light");
+    act(() => setDeviceDark(true));
+    expect(theme()).toBe("dark");
+  });
+
+  it("applies Light or Dark at once, and stops following the device", () => {
+    deviceDark = true;
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(within(appearance()).getByRole("radio", { name: "Light" }));
+    expect(theme()).toBe("light");
+    act(() => setDeviceDark(true));
+    expect(theme()).toBe("light");
+
+    fireEvent.click(within(appearance()).getByRole("radio", { name: "Dark" }));
+    expect(theme()).toBe("dark");
+    act(() => setDeviceDark(false));
+    expect(theme()).toBe("dark");
+
+    fireEvent.click(
+      within(appearance()).getByRole("radio", { name: "Match my device" }),
+    );
+    expect(theme()).toBe("light");
+  });
+
+  it("remembers the choice on this device, outside the profile and the backup", () => {
+    const { unmount } = renderApp();
+    goTo("Settings");
+    fireEvent.click(within(appearance()).getByRole("radio", { name: "Dark" }));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.display) ?? "{}")).toEqual({
+      appearance: "dark",
+    });
+    // A backup is your entries and profile. How this phone shows them is not
+    // part of that, and an import must not change it.
+    expect(localStorage.getItem(STORAGE_KEYS.profile) ?? "").not.toContain("dark");
+    unmount();
+    delete document.documentElement.dataset.theme;
+
+    renderApp();
+    expect(theme()).toBe("dark");
+    goTo("Settings");
+    expect(within(appearance()).getByRole("radio", { name: "Dark" })).toBeChecked();
+  });
+});
+
+describe("Settings: App icon", () => {
+  it("offers Shot, Notebook and Lines and dots, starting on Shot", () => {
+    renderApp();
+    goTo("Settings");
+    const names = within(icons())
+      .getAllByRole("radio")
+      .map((r) => r.closest("label")?.textContent);
+    expect(names).toEqual(["Shot", "Notebook", "Lines and dots"]);
+    expect(within(icons()).getByRole("radio", { name: "Shot" })).toBeChecked();
+    expect(
+      screen.getByText(
+        "Notebook and Lines and dots don’t show what the app is for. If the app is already on your home screen, add it again to see the new icon.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("points the browser's icons at the chosen one, and remembers it", () => {
+    const { unmount } = renderApp();
+    const shot = APP_ICONS[0];
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute("href")).toBe(
+      shot.svg,
+    );
+    goTo("Settings");
+    fireEvent.click(within(icons()).getByRole("radio", { name: "Lines and dots" }));
+    const lines = APP_ICONS.find((i) => i.id === "lines")!;
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute("href")).toBe(
+      lines.svg,
+    );
+    expect(
+      document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href"),
+    ).toBe(lines.png);
+    unmount();
+
+    renderApp();
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute("href")).toBe(
+      lines.svg,
+    );
+  });
+
+  it("keeps both choices when the other one changes", () => {
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(within(appearance()).getByRole("radio", { name: "Dark" }));
+    fireEvent.click(within(icons()).getByRole("radio", { name: "Notebook" }));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.display) ?? "{}")).toEqual({
+      appearance: "dark",
+      appIcon: "notebook",
+    });
+  });
+});
+
+describe("page titles in the redesign", () => {
+  it("hides the app's name on Home, where the greeting is the title, but keeps it for screen readers", () => {
+    renderApp();
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent("T-Shot Tracker");
+    expect(h1).toHaveClass("visually-hidden");
+  });
+
+  it("draws a wavy underline under the Home greeting, hidden from screen readers", () => {
+    renderApp();
+    const greeting = document.querySelector(".greeting");
+    const wrap = greeting?.closest(".title-wave");
+    expect(wrap).not.toBeNull();
+    const wave = wrap!.querySelector(".title-wave__line");
+    expect(wave).not.toBeNull();
+    expect(wave).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("shows Settings as a visible title with the same underline", () => {
+    renderApp();
+    goTo("Settings");
+    const h1 = screen.getByRole("heading", { level: 1, name: "Settings" });
+    expect(h1).not.toHaveClass("visually-hidden");
+    expect(h1.closest(".title-wave")?.querySelector(".title-wave__line")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+  });
+});
+
+describe("pain on a row", () => {
+  it("colors the pill by its level, so Moderate and Severe read apart", () => {
+    localStorage.setItem(
+      STORAGE_KEYS.shots,
+      JSON.stringify([
+        { id: "a", date: "2026-12-01", pain: "moderate" },
+        { id: "b", date: "2026-12-08", pain: "severe" },
+      ]),
+    );
+    renderApp();
+    expect(screen.getByText("Pain: Moderate")).toHaveClass(
+      "shot-list-item__pill--moderate",
+    );
+    expect(screen.getByText("Pain: Severe")).toHaveClass(
+      "shot-list-item__pill--severe",
+    );
+  });
+});

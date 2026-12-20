@@ -69,7 +69,7 @@ describe("App — History tab segments", () => {
     renderApp();
     goTo("Trends");
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("3 shots logged.")).toBeInTheDocument();
+    expect(screen.getByText("3 shots logged in total.")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Search notes/)).not.toBeInTheDocument();
   });
 
@@ -110,7 +110,7 @@ describe("App — Home has no shot count", () => {
     renderApp();
     expect(screen.queryByText(/shots? logged/)).toBeNull();
     goTo("Trends");
-    expect(screen.getByText("3 shots logged.")).toBeInTheDocument();
+    expect(screen.getByText("3 shots logged in total.")).toBeInTheDocument();
   });
 });
 
@@ -286,7 +286,7 @@ describe("App — scrubbing the timing chart is not a back swipe", () => {
     seedRolling();
     renderApp();
     goTo("Trends");
-    swipeRight(screen.getByText("3 shots logged."));
+    swipeRight(screen.getByText("3 shots logged in total."));
     expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
   });
 });
@@ -400,7 +400,7 @@ describe("App — bleeding and cramping in Trends", () => {
     swipeRight(screen.getByRole("slider", { name: /bleeding and cramping/i }));
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
     // The control: the same swipe off the chart does go Home.
-    swipeRight(screen.getByText("3 shots logged."));
+    swipeRight(screen.getByText("3 shots logged in total."));
     expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
   });
 

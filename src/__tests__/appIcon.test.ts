@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { APP_ICONS } from "../utils/appearance";
 
 const root = resolve(__dirname, "../..");
 const readRoot = (file: string) => readFileSync(resolve(root, file), "utf-8");
@@ -16,19 +17,35 @@ const readRoot = (file: string) => readFileSync(resolve(root, file), "utf-8");
  * So this asserts the outcome the icon exists for -- it parses, and the document
  * actually points at it -- rather than that a file is present.
  */
-describe("app icon", () => {
-  it("is well-formed XML with an <svg> root", () => {
-    const parsed = new DOMParser().parseFromString(
-      readRoot("public/icon.svg"),
-      "image/svg+xml"
-    );
-    expect(parsed.querySelector("parsererror")).toBeNull();
-    expect(parsed.documentElement.tagName).toBe("svg");
-  });
+describe("app icons", () => {
+  it.each(APP_ICONS.map((i) => [i.label, i] as const))(
+    "%s is well-formed XML with an <svg> root",
+    (_, icon) => {
+      const parsed = new DOMParser().parseFromString(
+        readRoot(`public${icon.svg}`),
+        "image/svg+xml"
+      );
+      expect(parsed.querySelector("parsererror")).toBeNull();
+      expect(parsed.documentElement.tagName).toBe("svg");
+    }
+  );
 
-  it("is the icon index.html points at, under the app's own name", () => {
+  it.each(APP_ICONS.map((i) => [i.label, i] as const))(
+    "%s has a real 180 by 180 PNG for the iOS home screen",
+    (_, icon) => {
+      // iOS ignores SVG here; with no PNG it has used a screenshot of the page,
+      // which on this app would put the recent shots on the home screen.
+      const png = readFileSync(resolve(root, `public${icon.png}`));
+      expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
+      expect(png.readUInt32BE(16)).toBe(180);
+      expect(png.readUInt32BE(20)).toBe(180);
+    }
+  );
+
+  it("starts on the Shot icon in index.html, under the app's own name", () => {
     const html = readRoot("index.html");
-    expect(html).toContain('href="/icon.svg"');
+    expect(html).toContain(`href="${APP_ICONS[0].svg}"`);
+    expect(html).toContain(`href="${APP_ICONS[0].png}"`);
     expect(html).toContain("<title>T-Shot Tracker</title>");
   });
 });

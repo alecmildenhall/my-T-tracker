@@ -89,10 +89,12 @@ const RANGE_PHRASE: Record<Exclude<TrendsRange, "all">, string> = {
   "1y": "the last year",
 };
 
-/** "25 shots logged in the last 6 months." / "1 shot logged." */
+/** "25 shots logged in the last 6 months." / "1 shot logged in total."
+ *  "In total" for All (Alec, 2026-12-20): a bare "26 shots logged." did not
+ *  say it was the all-time count, next to sentences that name their range. */
 export function shotsLoggedSentence(count: number, range: TrendsRange): string {
   const noun = count === 1 ? "shot" : "shots";
-  const where = range === "all" ? "" : ` in ${RANGE_PHRASE[range]}`;
+  const where = range === "all" ? " in total" : ` in ${RANGE_PHRASE[range]}`;
   return `${count} ${noun} logged${where}.`;
 }
 

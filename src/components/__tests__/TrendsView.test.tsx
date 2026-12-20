@@ -107,7 +107,7 @@ describe("TrendsView — empty and short histories", () => {
     expect(
       screen.queryByRole("group", { name: /time range/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("1 shot logged.")).toBeInTheDocument();
+    expect(screen.getByText("1 shot logged in total.")).toBeInTheDocument();
   });
 
   it("waits for a second shot before drawing timing on a rolling rhythm", () => {
@@ -163,7 +163,7 @@ describe("TrendsView — range", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("4 shots logged.")).toBeInTheDocument();
+    expect(screen.getByText("4 shots logged in total.")).toBeInTheDocument();
   });
 });
 

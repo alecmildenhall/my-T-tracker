@@ -1,0 +1,204 @@
+// src/utils/__tests__/appearance.test.ts
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  APP_ICONS,
+  THEME_PAGE_COLOR,
+  applyAppIcon,
+  applyTheme,
+  resolveTheme,
+  sanitizeDisplaySettings,
+} from "../appearance";
+import { STORAGE_KEYS } from "../../storageKeys";
+
+const meta = (name: string) =>
+  document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+
+beforeEach(() => {
+  localStorage.clear();
+  document.head.innerHTML =
+    '<meta name="theme-color" content="#000000">' +
+    '<meta name="color-scheme" content="dark">' +
+    '<link rel="icon" type="image/svg+xml" href="/icons/shot.svg">' +
+    '<link rel="apple-touch-icon" href="/icons/shot-180.png">';
+  delete document.documentElement.dataset.theme;
+});
+afterEach(() => {
+  delete document.documentElement.dataset.theme;
+});
+
+describe("resolveTheme", () => {
+  it("follows the device when set to Match my device", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+  });
+
+  it("ignores the device once someone picks Light or Dark", () => {
+    expect(resolveTheme("light", true)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+  });
+});
+
+describe("applyTheme", () => {
+  it("marks the page and tints the browser's own chrome to match", () => {
+    applyTheme("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(meta("theme-color")?.content).toBe(THEME_PAGE_COLOR.light);
+    expect(meta("color-scheme")?.content).toBe("light");
+
+    applyTheme("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(meta("theme-color")?.content).toBe(THEME_PAGE_COLOR.dark);
+    expect(meta("color-scheme")?.content).toBe("dark");
+  });
+
+  it("uses each theme's own page color, the same one the stylesheet paints", () => {
+    // The browser bar and the canvas behind an overscroll bounce must match the
+    // page, or scrolling past the top shows a band of the wrong color.
+    const css = readFileSync(`${process.cwd()}/src/styles.css`, "utf8");
+    for (const theme of ["light", "dark"] as const) {
+      const block = new RegExp(
+        `:root\\[data-theme="?${theme}"?\\]\\s*\\{([^}]*)\\}`,
+      ).exec(css)?.[1];
+      expect(block, `no :root[data-theme=${theme}] block`).toBeDefined();
+      const bg = /--bg:\s*(#[0-9a-fA-F]{6})/.exec(block ?? "")?.[1];
+      expect(bg?.toLowerCase()).toBe(THEME_PAGE_COLOR[theme]);
+    }
+  });
+});
+
+describe("sanitizeDisplaySettings", () => {
+  it("keeps known values", () => {
+    expect(
+      sanitizeDisplaySettings({ appearance: "dark", appIcon: "notebook" }),
+    ).toEqual({ appearance: "dark", appIcon: "notebook" });
+  });
+
+  it("drops anything it does not recognise rather than guessing", () => {
+    expect(
+      sanitizeDisplaySettings({ appearance: "sepia", appIcon: "syringe" }),
+    ).toEqual({});
+    expect(sanitizeDisplaySettings(null)).toEqual({});
+    expect(sanitizeDisplaySettings("dark")).toEqual({});
+    expect(sanitizeDisplaySettings([])).toEqual({});
+  });
+});
+
+describe("APP_ICONS", () => {
+  it("offers Shot first, then the two discreet ones", () => {
+    expect(APP_ICONS.map((i) => [i.id, i.label])).toEqual([
+      ["shot", "Shot"],
+      ["notebook", "Notebook"],
+      ["lines", "Lines and dots"],
+    ]);
+  });
+
+  it("ships every icon file it points at, as SVG for tabs and PNG for iOS", () => {
+    // iOS ignores SVG for the home screen icon, so each needs a 180px PNG.
+    for (const icon of APP_ICONS) {
+      for (const href of [icon.svg, icon.png]) {
+        expect(href.startsWith("/")).toBe(true);
+        expect(() =>
+          readFileSync(`${process.cwd()}/public${href}`),
+        ).not.toThrow();
+      }
+      expect(icon.svg).toMatch(/\.svg$/);
+      expect(icon.png).toMatch(/\.png$/);
+    }
+  });
+});
+
+describe("applyAppIcon", () => {
+  it("points the tab icon and the home screen icon at the chosen drawing", () => {
+    applyAppIcon("notebook");
+    const notebook = APP_ICONS.find((i) => i.id === "notebook")!;
+    expect(
+      document.head.querySelector('link[rel="icon"]')?.getAttribute("href"),
+    ).toBe(notebook.svg);
+    const touch = document.head.querySelectorAll('link[rel="apple-touch-icon"]');
+    expect(touch).toHaveLength(1);
+    expect(touch[0].getAttribute("href")).toBe(notebook.png);
+
+    // Switching again reuses the same links instead of piling up new ones.
+    applyAppIcon("shot");
+    expect(document.head.querySelectorAll('link[rel="icon"]')).toHaveLength(1);
+    expect(
+      document.head.querySelectorAll('link[rel="apple-touch-icon"]'),
+    ).toHaveLength(1);
+    expect(
+      document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href"),
+    ).toBe(APP_ICONS[0].png);
+  });
+});
+
+describe("the pre-paint script in index.html", () => {
+  // It runs before React, so the first frame is already in the right theme
+  // (no flash of dark on a light phone, or the reverse). It cannot import
+  // resolveTheme, so it is executed here and held to the same answers.
+  const html = readFileSync(`${process.cwd()}/index.html`, "utf8");
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
+
+  const run = (stored: string | null, prefersDark: boolean) => {
+    delete document.documentElement.dataset.theme;
+    localStorage.clear();
+    if (stored !== null) localStorage.setItem(STORAGE_KEYS.display, stored);
+    const mm = (q: string) =>
+      ({ matches: q.includes("dark") && prefersDark }) as MediaQueryList;
+    new Function("window", "localStorage", "document", script ?? "")(
+      { matchMedia: mm },
+      localStorage,
+      document,
+    );
+    return document.documentElement.dataset.theme;
+  };
+
+  it("exists, inline, ahead of the app bundle", () => {
+    expect(script).toBeDefined();
+    expect(html.indexOf(script!)).toBeLessThan(html.indexOf("/src/main.tsx"));
+  });
+
+  it("reads the same storage key the app writes", () => {
+    expect(script).toContain(STORAGE_KEYS.display);
+  });
+
+  it("agrees with resolveTheme for every setting and device", () => {
+    for (const appearance of ["system", "light", "dark"] as const) {
+      for (const dark of [true, false]) {
+        expect(run(JSON.stringify({ appearance }), dark)).toBe(
+          resolveTheme(appearance, dark),
+        );
+      }
+    }
+  });
+
+  it("tints the browser bar and picks the icon exactly as the app does", () => {
+    for (const theme of ["light", "dark"] as const) {
+      run(JSON.stringify({ appearance: theme }), false);
+      expect(meta("theme-color")?.content).toBe(THEME_PAGE_COLOR[theme]);
+      expect(meta("color-scheme")?.content).toBe(theme);
+    }
+    for (const icon of APP_ICONS) {
+      run(JSON.stringify({ appIcon: icon.id }), false);
+      expect(
+        document.head.querySelector('link[rel="icon"]')?.getAttribute("href"),
+      ).toBe(icon.svg);
+      expect(
+        document.head
+          .querySelector('link[rel="apple-touch-icon"]')
+          ?.getAttribute("href"),
+      ).toBe(icon.png);
+      // Reset to the shipped links for the next run.
+      document.head.querySelector('link[rel="icon"]')?.setAttribute("href", "/icons/shot.svg");
+      document.head
+        .querySelector('link[rel="apple-touch-icon"]')
+        ?.setAttribute("href", "/icons/shot-180.png");
+    }
+  });
+
+  it("follows the device when nothing is stored, or what is stored is broken", () => {
+    expect(run(null, true)).toBe("dark");
+    expect(run(null, false)).toBe("light");
+    expect(run("{not json", true)).toBe("dark");
+    expect(run(JSON.stringify({ appearance: "sepia" }), false)).toBe("light");
+  });
+});

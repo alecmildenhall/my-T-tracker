@@ -225,7 +225,7 @@ const PAD_R = 8;
 const PAD_T = 12;
 const PAD_B = 24;
 
-const DOT_FINE = "var(--accent)";
+const DOT_FINE = "var(--chart-fine)";
 const DOT_OFF = "var(--felt-off)";
 const DOT_UNANSWERED = "var(--not-answered)";
 

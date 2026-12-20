@@ -7,6 +7,8 @@ import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
+import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 // No `onBack` prop, and no back button. It was kept "for any caller that opens
 // Settings as a sub-screen", and in the year since the tab bar landed no such
@@ -18,6 +20,8 @@ import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
 export type SettingsLanding = "data";
 
 interface SettingsProps {
+  /** Light or dark, and the app icon: owned by App, which applies them. */
+  display: UseDisplaySettings;
   /** Set when the caller navigated here to reach a particular section — today
    *  only the first-run card's "Restore it in Settings", which otherwise
    *  arrived at the top of the page with the import control two panels below
@@ -30,6 +34,7 @@ interface SettingsProps {
 }
 
 export const Settings: React.FC<SettingsProps> = ({
+  display,
   landOn,
   onLanded,
 }) => {
@@ -103,6 +108,13 @@ export const Settings: React.FC<SettingsProps> = ({
           Optional bleeding and cramping tracking
         </h2>
         <OptionalFieldsSettings />
+      </div>
+
+      {/* After the bleeding and cramping section, before Saved values: how the
+          app looks is closer to everyday use than renaming values or backups. */}
+      <div className="settings-section">
+        <h2 className="settings-section__title">Appearance</h2>
+        <AppearanceSettings display={display} />
       </div>
 
       <div className="settings-section">

@@ -4,6 +4,7 @@ import { useProfileContext } from "../context/ProfileContext";
 import { useShotsContext } from "../context/ShotsContext";
 import { resolveGreeting } from "../utils/greeting";
 import { todayLocalISO } from "../utils/datetime";
+import { TitleWave } from "./TitleWave";
 
 /** The one line, deliberately identical whether or not a name is set. */
 export const ACKNOWLEDGEMENT = "Logged for you.";
@@ -14,11 +15,13 @@ export const ACKNOWLEDGEMENT = "Logged for you.";
  * at mount (lazy useState) so the greeting stays stable for the session and only
  * re-derives on a reload or a profile/shots change — no clock-watching.
  *
- * Rendered as a paragraph, not a heading (the app title is the h1).
+ * Rendered as a paragraph, not a heading (the app title is the h1, visually
+ * hidden on Home).
  */
-export const Greeting: React.FC<{ acknowledged?: boolean }> = ({
-  acknowledged = false,
-}) => {
+export const Greeting = React.forwardRef<
+  HTMLParagraphElement,
+  { acknowledged?: boolean }
+>(function Greeting({ acknowledged = false }, ref) {
   const { profile } = useProfileContext();
   const { shots } = useShotsContext();
   const [today] = useState(todayLocalISO);
@@ -34,9 +37,19 @@ export const Greeting: React.FC<{ acknowledged?: boolean }> = ({
   // it changes and nothing would be announced; and once the acknowledgement
   // clears, the mutation back to an ordinary greeting WOULD announce, which is
   // noise. App portals a persistent live region outside #root for the announcing.
+  //
+  // Home's visible title in the redesign, with the wavy line under it, and so
+  // where focus goes when Home needs a place to put it (tabIndex -1: a target,
+  // never a tab stop).
   return (
-    <p className={`greeting${acknowledged ? " greeting--acknowledged" : ""}`}>
-      {acknowledged ? ACKNOWLEDGEMENT : text}
-    </p>
+    <TitleWave>
+      <p
+        ref={ref}
+        tabIndex={-1}
+        className={`greeting${acknowledged ? " greeting--acknowledged" : ""}`}
+      >
+        {acknowledged ? ACKNOWLEDGEMENT : text}
+      </p>
+    </TitleWave>
   );
-};
+});

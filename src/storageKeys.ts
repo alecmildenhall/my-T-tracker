@@ -21,4 +21,10 @@ const NAMESPACE = "hrt-shot-tracker";
 export const STORAGE_KEYS = {
   shots: `${NAMESPACE}:v${STORAGE_SCHEMA_VERSION}:shots`,
   profile: `${NAMESPACE}:v${STORAGE_SCHEMA_VERSION}:profile`,
+  /** How this device shows the app: light or dark, and which app icon.
+   *  Deliberately NOT part of the profile, so it is not in a backup and an
+   *  import never changes it: a backup is your entries, not how one phone
+   *  displays them. index.html reads it before the first paint, by this exact
+   *  string (a test holds the two together). */
+  display: `${NAMESPACE}:v${STORAGE_SCHEMA_VERSION}:display`,
 } as const;

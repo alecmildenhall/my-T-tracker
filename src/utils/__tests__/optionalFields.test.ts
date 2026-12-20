@@ -51,7 +51,7 @@ describe("the two fields are one shape", () => {
       "Track spotting or menstrual bleeding with your shots",
     );
     expect(cramping.hint).toBe(
-      "Track cramping with your shots",
+      "Track pelvic cramping with your shots",
     );
   });
 });

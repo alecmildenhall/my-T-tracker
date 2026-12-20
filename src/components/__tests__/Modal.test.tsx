@@ -889,7 +889,7 @@ describe("locking the page costs no layout width", () => {
     document.body.style.overflow = "";
   });
 
-  it("paints the canvas dark, so nothing outside the document is white", () => {
+  it("paints the canvas in the theme's page color, so nothing outside the document is a stray color", () => {
     // The surface an elastic overscroll bounce exposes, and the one `body`'s
     // background does NOT cover: a radial-gradient is a background *image*, and
     // an image paints nothing beyond its element's box. With no colour anywhere,
@@ -903,9 +903,13 @@ describe("locking the page costs no layout width", () => {
     const css = readFileSync(`${process.cwd()}/src/styles.css`, "utf8");
     const htmlRule = /(^|\})\s*html\s*\{([^}]*)\}/.exec(css)?.[2];
 
+    // Both now come from the theme (light or dark): the canvas is the page
+    // token, and each theme block declares its own color-scheme. The values
+    // themselves are pinned in themeTokens.test.ts.
     expect(htmlRule).toBeDefined();
-    expect(htmlRule).toMatch(/background-color:\s*#020617/);
-    expect(htmlRule).toMatch(/color-scheme:\s*dark/);
+    expect(htmlRule).toMatch(/background-color:\s*var\(--bg\)/);
+    expect(css).toMatch(/:root\[data-theme="?dark"?\]\s*\{[^}]*color-scheme:\s*dark/);
+    expect(css).toMatch(/:root\[data-theme="?light"?\]\s*\{[^}]*color-scheme:\s*light/);
   });
 
   it("puts focus in a dialog opened from inside another one", () => {

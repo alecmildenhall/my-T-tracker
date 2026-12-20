@@ -150,7 +150,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
             unchecked: the row rendered a pill reading "Pain: " with nothing
             after it. Measured before this. */}
         {isPainLevel(shot.pain) && (
-          <div className="shot-list-item__pill">
+          <div className={`shot-list-item__pill shot-list-item__pill--${shot.pain}`}>
             Pain: {painLabel(shot.pain)}
           </div>
         )}

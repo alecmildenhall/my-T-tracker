@@ -301,7 +301,7 @@ describe("Settings", () => {
     expect(toggle("Bleeding")).toHaveAttribute("aria-checked", "false");
     expect(toggle("Cramping")).toHaveAttribute("aria-checked", "false");
     expect(toggle("Cramping")).toHaveAccessibleDescription(
-      "Track cramping with your shots",
+      "Track pelvic cramping with your shots",
     );
     expect(screen.queryByText("What should it be called?")).toBeNull();
   });
