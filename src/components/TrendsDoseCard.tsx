@@ -115,6 +115,7 @@ export const DoseCard: React.FC<{
         W={W}
         testId="dose-callout"
         hint="Tap or drag along the chart to see the dose of a particular shot."
+        reserve={{ texts: shots.map((s) => doseReadout(s, today)), see: true }}
         pick={
           selected && {
             cx: X(selected.date),

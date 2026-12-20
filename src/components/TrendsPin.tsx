@@ -7,7 +7,7 @@
 // it is. On a line or dot chart the callout takes the hint's place. On a bar
 // chart it rests just above the tapped bar, and the hint stays unless the
 // callout really lands on it.
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ReadoutText } from "./TrendsStrips";
 import { barTop, type Rest } from "./trendsCallout";
 
@@ -29,15 +29,26 @@ export const PinLane: React.FC<{
   W: number;
   hint: string;
   testId: string;
-  /** Bar charts: every callout text, so the lane is sized once, before any
-   *  pick, to only the room the tallest bar leaves, and never jumps. */
-  reserve?: { texts: string[]; chart: () => HTMLElement | null };
+  /** Every callout text the chart can show, so the lane is sized once, before
+   *  any pick, and never jumps. Bar charts pass `chart` and get only what the
+   *  tallest bar leaves; line charts get the whole callout plus a short
+   *  leader, so a callout that wraps on a narrow phone never lands on the
+   *  dots or moves the plot under a dragging finger. `see` measures the
+   *  "See this shot ›" a line chart's callout ends with. */
+  reserve?: { texts: string[]; chart?: () => HTMLElement | null; see?: boolean };
   pick: Pick | null;
 }> = ({ laneRef, W, hint, testId, reserve, pick }) => {
   const measure = useRef<HTMLDivElement | null>(null);
   const hintRef = useRef<HTMLSpanElement | null>(null);
   const [covered, setCovered] = useState(false);
-  const [height, setHeight] = useState<number | undefined>(undefined);
+  const lane = useRef<HTMLDivElement | null>(null);
+  const setLane = useCallback(
+    (el: HTMLDivElement | null) => {
+      lane.current = el;
+      laneRef?.(el);
+    },
+    [laneRef],
+  );
   const reserveRef = useRef(reserve);
   useLayoutEffect(() => {
     reserveRef.current = reserve;
@@ -51,7 +62,7 @@ export const PinLane: React.FC<{
       0,
       ...[...measure.current.children].map((c) => (c as HTMLElement).offsetHeight),
     );
-    const chart = r.chart();
+    const chart = r.chart?.() ?? null;
     let room = 0;
     if (chart) {
       const plots = [...chart.querySelectorAll(".sitebars__bars")];
@@ -61,7 +72,12 @@ export const PinLane: React.FC<{
         room = Math.max(0, Math.min(...bars.map(barTop)) - plotTop);
       }
     }
-    setHeight(Math.max(22, Math.ceil(tallestText + 14 - room)));
+    const tallest = r.chart ? tallestText + 14 - room : tallestText + 4;
+    // Set on the element, like the callout's own placement: no render round
+    // trip, so the lane is never painted at the wrong height.
+    if (lane.current) {
+      lane.current.style.height = `${Math.max(r.chart ? 22 : 44, Math.ceil(tallest))}px`;
+    }
   }, [W, key]);
 
   // Bar charts keep the hint unless the placed callout overlaps it: measured
@@ -78,38 +94,53 @@ export const PinLane: React.FC<{
     );
   };
 
+  // The measuring copies sit outside the live region, so they are never part
+  // of what it says, and out of the flow, so they take no room.
   return (
-    <div
-      ref={laneRef}
-      className="pin__lane"
-      aria-live="polite"
-      data-testid={testId}
-      style={reserve ? { height } : undefined}
-    >
+    <>
       {reserve && (
         <div ref={measure} className="pin__measure" aria-hidden="true">
           {reserve.texts.map((t) => (
             <span key={t} className="pin__box" style={{ maxWidth: W }}>
               <span>
                 <ReadoutText text={t} />
+                {reserve.see && <SeeThisShot W={W} />}
               </span>
             </span>
           ))}
         </div>
       )}
-      {(!pick || pick.rest) && (
-        <span
-          ref={hintRef}
-          className="trends__hint"
-          style={pick && covered ? { visibility: "hidden" } : undefined}
-        >
-          {hint}
-        </span>
-      )}
-      {pick && <Pin W={W} {...pick} onPlaced={pick.rest ? onPlaced : undefined} />}
-    </div>
+      <div
+        ref={setLane}
+        className={reserve && !reserve.chart ? "pin__lane pin__lane--line" : "pin__lane"}
+        aria-live="polite"
+        data-testid={testId}
+      >
+        {(!pick || pick.rest) && (
+          <span
+            ref={hintRef}
+            className="trends__hint"
+            style={pick && covered ? { visibility: "hidden" } : undefined}
+          >
+            {hint}
+          </span>
+        )}
+        {pick && <Pin W={W} {...pick} onPlaced={pick.rest ? onPlaced : undefined} />}
+      </div>
+    </>
   );
 };
+
+/** A line chart callout's link text: spoken but not shown on a narrow lane. */
+const SeeThisShot: React.FC<{ W: number }> = ({ W }) => (
+  <>
+    {" "}
+    <span className="pin__see">
+      {W < NARROW ? <span className="visually-hidden">See this shot</span> : "See this shot"}
+      <span aria-hidden="true"> ›</span>
+    </span>
+  </>
+);
 
 const Pin: React.FC<
   Pick & { W: number; onPlaced?: (box: DOMRect | null) => void }
@@ -159,15 +190,8 @@ const Pin: React.FC<
       >
         <span className="pin__box">
           <span>
-            <ReadoutText text={text} />{" "}
-            <span className="pin__see">
-              {W < NARROW ? (
-                <span className="visually-hidden">See this shot</span>
-              ) : (
-                "See this shot"
-              )}
-              <span aria-hidden="true"> ›</span>
-            </span>
+            <ReadoutText text={text} />
+            <SeeThisShot W={W} />
           </span>
         </span>
         {leader}

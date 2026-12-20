@@ -346,6 +346,7 @@ const TimingCard: React.FC<{
         W={W}
         testId="timing-callout"
         hint="Tap or drag along the chart to see a particular shot."
+        reserve={{ texts: points.map(callout), see: true }}
         pick={
           selected && {
             cx: X(selected.shot.date),
@@ -625,6 +626,7 @@ const FieldsCard: React.FC<{
         W={W}
         testId="fields-callout"
         hint={`Tap or drag along the chart to see ${names.toLowerCase()} for a particular shot.`}
+        reserve={{ texts: shots.map(callout), see: true }}
         pick={
           selected && {
             cx: X(selected.date),

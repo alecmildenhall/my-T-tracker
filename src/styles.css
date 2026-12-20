@@ -3299,11 +3299,17 @@ select {
   font-size: 0.88rem;
 }
 
-/* Every callout a bar chart can show, measured once to size its lane. */
+/* A line chart's lane can be taller than its one-line hint, to fit a callout
+   that wraps: the hint stays tight under the headline and key, and the room
+   falls above the plot. */
+.pin__lane--line {
+  align-items: flex-start;
+}
+
+/* Every callout a chart can show, measured once to size its lane. Out of the
+   flow, at its static position just above the lane. */
 .pin__measure {
   position: absolute;
-  left: 0;
-  top: 0;
   visibility: hidden;
   pointer-events: none;
   display: flex;

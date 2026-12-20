@@ -417,6 +417,36 @@ describe("TrendsView — callouts", () => {
   });
 });
 
+describe("TrendsView — line chart lanes fit their longest callout", () => {
+  // A callout that wraps to three lines on a narrow phone must not spill onto
+  // the dots, and the plot must not move under a finger mid-drag, so each
+  // line chart's lane is sized before any pick from every callout it can show.
+  const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest(".pin__measure") && this.classList.contains("pin__box") ? 60 : 0;
+      },
+    });
+    return () => Object.defineProperty(HTMLElement.prototype, "offsetHeight", desc);
+  });
+
+  for (const id of ["timing-callout", "dose-callout"]) {
+    it(`${id}: lane is taller than the callout, and the same height once one is picked`, () => {
+      const shots = yearOfShots.map((s, i) => ({ ...s, doseMg: 50 + (i % 2) * 10 }));
+      render(<Harness shots={shots} />);
+      const lane = screen.getByTestId(id);
+      const before = parseFloat(lane.style.height);
+      expect(before).toBeGreaterThanOrEqual(64);
+      const chart = within(lane.closest("section") as HTMLElement).getByRole("slider");
+      fireEvent.keyDown(chart, { key: "End" });
+      expect(lane.querySelector(".pin")).not.toBeNull();
+      expect(parseFloat(lane.style.height)).toBe(before);
+    });
+  }
+});
+
 describe("TrendsView — see this shot", () => {
   const pick = () => {
     fireEvent.keyDown(slider(), { key: "ArrowLeft" });

@@ -337,6 +337,23 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     expect(screen.getByRole("dialog", { name: `Shot on ${fmt("2026-12-13")}` })).toBeInTheDocument();
   });
 
+  it("sizes its lane for the longest callout, so a wrapped one never lands on the bars", () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest(".pin__measure") && this.classList.contains("pin__box") ? 60 : 0;
+      },
+    });
+    try {
+      render(<Harness profile={{ ...none, ...both }} />);
+      const lane = screen.getByTestId("fields-callout");
+      expect(parseFloat(lane.style.height)).toBeGreaterThanOrEqual(64);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", desc);
+    }
+  });
+
   it("is not there when neither field is on", () => {
     render(<Harness profile={none} />);
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
@@ -373,7 +390,9 @@ describe("Trends — every readout leads with its date in bold", () => {
     render(<Harness list={list} profile={none} />);
     const dose = screen.getByRole("slider", { name: /dose/i });
     fireEvent.keyDown(dose, { key: "End" });
-    expect(screen.getByText(`${fmt("2026-12-02")}:`).tagName).toBe("STRONG");
+    // In the live callout: the lane's hidden measuring copies say it too.
+    const lane = screen.getByTestId("dose-callout");
+    expect(within(lane).getByText(`${fmt("2026-12-02")}:`).tagName).toBe("STRONG");
   });
 });
 
