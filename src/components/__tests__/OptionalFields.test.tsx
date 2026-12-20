@@ -16,7 +16,7 @@ import {
 } from "../../utils/historyQuery";
 import type { ShotEntry } from "../../types/shot";
 import type { Profile } from "../../types/profile";
-import { expectFocusSettled, withFocusGuard } from "../../test/focus";
+import { withFocusGuard } from "../../test/focus";
 
 beforeEach(() => localStorage.clear());
 
@@ -301,7 +301,7 @@ describe("Settings", () => {
     expect(toggle("Bleeding")).toHaveAttribute("aria-checked", "false");
     expect(toggle("Cramping")).toHaveAttribute("aria-checked", "false");
     expect(toggle("Cramping")).toHaveAccessibleDescription(
-      "Track cramping with your shots, with or without a period",
+      "Track cramping with your shots",
     );
     expect(screen.queryByText("What should it be called?")).toBeNull();
   });
@@ -317,7 +317,7 @@ describe("Settings", () => {
     expect(screen.queryByRole("radio")).toBeNull();
   });
 
-  it("turning off keeps every answer and says so", () => {
+  it("turning off keeps every answer, and says nothing about it", () => {
     localStorage.setItem(
       STORAGE_KEYS.shots,
       JSON.stringify([
@@ -333,44 +333,18 @@ describe("Settings", () => {
     fireEvent.click(toggle("Bleeding"));
     expect(storedProfile().bleedingOn).toBe(false);
     expect(storedShots().map((s) => s.bleeding)).toEqual(["light", "none"]);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Answers from 2 shots are still on this device",
-    );
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("erasing is a separate, confirmed step that removes only that field", async () => {
+  it("offers no way to erase answers", () => {
     localStorage.setItem(
       STORAGE_KEYS.shots,
       JSON.stringify([
-        { id: "a", date: "2026-06-01", bleeding: "light", cramping: "mild", notes: "kept" },
+        { id: "a", date: "2026-06-01", bleeding: "light", cramping: "mild" },
       ]),
     );
     renderPanel();
-    expect(
-      screen.queryByRole("button", { name: /Erase cramping answers/ }),
-    ).toBeInTheDocument();
-    const link = screen.getByRole("button", { name: /Erase bleeding answers/ });
-    link.focus();
-    fireEvent.click(link);
-    const dialog = screen.getByRole("dialog", { name: "Erase bleeding answers?" });
-    // Keeping is the default, and changes nothing.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Keep them" }));
-    expect(storedShots()[0].bleeding).toBe("light");
-
-    fireEvent.click(screen.getByRole("button", { name: /Erase bleeding answers/ }));
-    fireEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Erase" }),
-    );
-    const [s] = storedShots();
-    expect(s).not.toHaveProperty("bleeding");
-    expect(s.cramping).toBe("mild");
-    expect(s.notes).toBe("kept");
-    // The link removed itself with nothing left to erase; focus goes to the
-    // field's own switch, never <body>.
-    expect(
-      screen.queryByRole("button", { name: /Erase bleeding answers/ }),
-    ).toBeNull();
-    await expectFocusSettled("after erasing");
-    expect(document.activeElement).toBe(toggle("Bleeding"));
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/erase/i)).toBeNull();
   });
 });

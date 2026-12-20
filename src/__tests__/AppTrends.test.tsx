@@ -403,10 +403,4 @@ describe("App — bleeding and cramping in Trends", () => {
     swipeRight(bars);
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
   });
-
-  it("points to Trends from the optional fields section in Settings", () => {
-    renderApp();
-    goTo("Settings");
-    expect(screen.getByText(/Once answered, they show up in Trends\./)).toBeInTheDocument();
-  });
 });
