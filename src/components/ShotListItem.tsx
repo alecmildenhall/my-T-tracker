@@ -74,7 +74,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
     return `${on}, taken ${days} ${delta > 0 ? "later" : "earlier"}`;
   })();
   // Shown the way this device writes times; stored as 24-hour HH:MM either way.
-  const timeLabel = shot.time ? formatTimeForDisplay(shot.time) : "—";
+  const timeLabel = shot.time ? formatTimeForDisplay(shot.time) : null;
 
   /**
    * The optional details, as a list joined by a separator — NOT as fragments
@@ -141,7 +141,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
       <header className="shot-list-item__header">
         <div>
           <div className="shot-list-item__date">{dateLabel}</div>
-          <div className="shot-list-item__time">{timeLabel}</div>
+          {timeLabel && <div className="shot-list-item__time">{timeLabel}</div>}
         </div>
         {/* A GUARD, not a presence check — which is what the `typeof
             shot.painScore === "number"` this replaced actually was. Storage is

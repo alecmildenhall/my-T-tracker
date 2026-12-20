@@ -67,12 +67,12 @@
      not a success. Moderate is orange and Severe magenta, far enough apart in
      hue to tell at a glance (Alec found the old pair identical in light). */
   --pain-none: #5f6670;
-  --pain-mild: #736c00;
-  --pain-moderate: #b83e00;
+  --pain-mild: #686200;
+  --pain-moderate: #a83800;
   --pain-severe: #b0127a;
   --pain-none-soft: rgba(95, 102, 112, 0.1);
-  --pain-mild-soft: rgba(115, 108, 0, 0.1);
-  --pain-moderate-soft: rgba(184, 62, 0, 0.1);
+  --pain-mild-soft: rgba(104, 98, 0, 0.1);
+  --pain-moderate-soft: rgba(168, 56, 0, 0.1);
   --pain-severe-soft: rgba(176, 18, 122, 0.1);
   --surface-subtle: rgba(139, 132, 125, 0.12);
   --strip-dot: rgba(103, 93, 85, 0.35);
@@ -90,7 +90,7 @@
   --cramping-bar: #00977a;
   --site-pain: #d6407e;
   --site-lump: #b77800;
-  --site-sore: #6a4ce2;
+  --site-sore: #005f8f;
   --chart-baseline: #8b847d;
   --chart-grid: rgba(43, 38, 34, 0.1);
   --chart-selected: #2b2622;
@@ -151,7 +151,7 @@
   --cramping-bar: #00a888;
   --site-pain: #e24d8b;
   --site-lump: #d28e05;
-  --site-sore: #9887ef;
+  --site-sore: #48c8ec;
   --chart-baseline: #7f776f;
   --chart-grid: rgba(241, 236, 229, 0.08);
   --chart-selected: #ffffff;
@@ -499,7 +499,7 @@ textarea {
   font-size: 0.8rem;
   color: var(--text);
   background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: 999px;
   padding: 0.4rem 0.85rem;
   min-height: 44px; /* Apple HIG minimum tap target */
@@ -1193,7 +1193,7 @@ select {
   justify-content: center;
   padding: 0 0.45rem;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background: var(--surface-subtle);
   color: var(--pain);
   font-size: 0.8rem;
@@ -1415,7 +1415,7 @@ select {
   min-height: 44px; /* Apple HIG, same as every other chip here */
   padding: 0.3rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background: var(--surface-subtle);
   color: var(--text);
   font-size: 0.8rem;
@@ -1521,7 +1521,7 @@ select {
   min-height: 48px;
   padding: 0.4rem 0.65rem;
   border-radius: 10px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background: var(--surface-subtle);
   color: var(--text-muted);
   font-size: 0.8rem;
@@ -1716,7 +1716,7 @@ select {
   font-family: inherit;
   font-size: 0.75rem;
   padding: 0.4rem 0.75rem;
-  min-height: 36px;
+  min-height: 44px;
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -1742,8 +1742,8 @@ select {
 
 .manage-row__remove {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3091,7 +3091,7 @@ select {
   font-weight: 600;
   color: var(--text-muted);
   background: var(--bg-card-soft);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: 999px;
   padding: 0.5rem 0;
   min-height: 44px;
@@ -4089,4 +4089,14 @@ select {
   width: 44px;
   height: 44px;
   border-radius: 10px;
+}
+
+/* Delete sits apart from Edit as a quiet text link (NN/g: keep consequential
+   actions away from frequent ones). The confirm still follows. */
+.shot-list-item__actions .secondary-button--danger {
+  margin-left: auto;
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

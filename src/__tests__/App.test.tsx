@@ -3259,3 +3259,18 @@ describe("dismissing the first-run card", () => {
     expect(card()).toBeNull();
   });
 });
+
+describe("App — copy without dashes", () => {
+  it("8: says the log sheet's intro and the footer as plain sentences", () => {
+    renderApp();
+    expect(
+      screen.getByText(/^Stored only in this browser\. No accounts, no analytics, no servers\./),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Log a shot/ }));
+    expect(
+      screen.getByText(
+        "Only the date is needed. Fill in as much or as little of the rest as is useful to you.",
+      ),
+    ).toBeInTheDocument();
+  });
+});

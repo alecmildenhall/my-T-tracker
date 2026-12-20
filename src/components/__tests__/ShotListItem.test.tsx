@@ -106,3 +106,16 @@ describe("ShotListItem — the pain pill", () => {
     expect(pill()).toBeNull();
   });
 });
+
+describe("ShotListItem — time", () => {
+  it("5: shows nothing under the date when no time was logged, never a lone dash", () => {
+    render(<ShotListItem shot={{ id: "a", date: "2026-09-15" }} />);
+    expect(document.querySelector(".shot-list-item__time")).toBeNull();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+
+  it("5: still shows the time when there is one", () => {
+    render(<ShotListItem shot={{ id: "a", date: "2026-09-15", time: "08:30" }} />);
+    expect(document.querySelector(".shot-list-item__time")?.textContent).toMatch(/8:30/);
+  });
+});

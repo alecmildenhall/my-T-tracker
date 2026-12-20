@@ -774,6 +774,16 @@ describe("TrendsView — dose", () => {
     expect(doseSlider().querySelectorAll(".dose__gap")).toHaveLength(1);
   });
 
+  it("7: draws no dot per shot, only one on the shot you pick", () => {
+    // A dot on every shot crowded a busy line at All.
+    render(<Harness shots={sited} />);
+    const s = doseSlider();
+    expect(s.querySelectorAll(".dose__dot")).toHaveLength(0);
+    fireEvent.keyDown(s, { key: "End" });
+    expect(s.querySelectorAll(".dose__dot")).toHaveLength(1);
+    expect(s.querySelector(".dose__dot")).toHaveClass("trends__dot--on");
+  });
+
   it("steps: a dose holds level until the shot that changed it, never a slope", () => {
     render(<Harness shots={sited} />);
     const d = doseSlider().querySelector(".dose__line")!.getAttribute("d")!;

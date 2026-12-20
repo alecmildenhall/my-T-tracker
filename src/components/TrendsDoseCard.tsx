@@ -177,8 +177,9 @@ export const DoseCard: React.FC<{
           <path d={path} className="dose__line" />
           {shots.map((s) => {
             const on = s === selected;
+            // Only the picked shot gets a dot: a dot per shot crowds a busy line.
             return hasDose(s) ? (
-              <circle
+              on && <circle
                 key={s.id}
                 cx={X(s.date)}
                 cy={Y(s.doseMg)}

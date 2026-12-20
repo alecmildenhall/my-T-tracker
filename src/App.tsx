@@ -947,7 +947,7 @@ const App: React.FC = () => {
           containing-block problem that keeps the tab bar out. */}
         <footer className="app-footer">
           <small>
-            Stored only in this browser — no accounts, no analytics, no servers.
+            Stored only in this browser. No accounts, no analytics, no servers.
             Built with trans safety and privacy in mind.
           </small>
         </footer>

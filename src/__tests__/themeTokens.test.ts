@@ -51,6 +51,55 @@ function contrast(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
+
+// A token may be a translucent wash (rgba), which is what a chip or pill is
+// actually painted with: composite it over the surface it sits on.
+function over(top: string, under: string): string {
+  const m = top.match(/rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/);
+  if (!m) return top;
+  const [r, g, b, a] = [+m[1], +m[2], +m[3], +m[4]];
+  const u = hexToRgb(under);
+  return (
+    "#" +
+    [r, g, b]
+      .map((c, i) => Math.round(c * a + u[i] * (1 - a)).toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+// OKLab distance x100, the dataviz skill's "normal-vision" measure: under 15
+// and two colors read as the same one even with full color vision.
+function oklab(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+function deltaE(a: string, b: string): number {
+  const [x, y] = [oklab(a), oklab(b)];
+  return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+// The declarations of the rule whose selector list names exactly `sel` and
+// sets `prop` (the base rule, not a state).
+function ruleWith(sel: string, prop: string): string {
+  const hit = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
+    (m) =>
+      m[1].split(",").some((x) => x.trim() === sel) &&
+      new RegExp(`(^|[;\\s])${prop}\\s*:`).test(m[2]),
+  );
+  expect(hit, `${sel} { ${prop} }`).toBeTruthy();
+  return hit![2];
+}
+const px = (decls: string, prop: string) =>
+  Number(decls.match(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*([\\d.]+)px`))?.[1] ?? NaN);
+
 describe("theme tokens", () => {
   it("types no color anywhere outside the two theme blocks", () => {
     const outside = css.replace(blockRe("light"), "").replace(blockRe("dark"), "");
@@ -185,6 +234,57 @@ describe("theme tokens", () => {
       }
     });
 
+    it("1: keeps pain words readable on the chips and pills they sit on (4.5:1)", () => {
+      // Mild and Moderate measured 4.25:1 and 4.42:1 on an unselected chip in
+      // light mode. A chip is the subtle wash over the sheet or a card; a pill
+      // is the pain's own soft wash over a card.
+      const t = tokens(theme);
+      for (const level of ["none", "mild", "moderate", "severe"]) {
+        const ink = hex(theme, `--pain-${level}`);
+        for (const surface of ["--bg-sheet", "--bg-card"]) {
+          const under = hex(theme, surface);
+          expect(
+            contrast(ink, over(t["--surface-subtle"], under)),
+            `${level} on a chip over ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(
+          contrast(ink, over(t[`--pain-${level}-soft`], hex(theme, "--bg-card"))),
+          `${level} on its pill`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it("2: outlines every unselected chip visibly, so it reads as a button (3:1)", () => {
+      // They measured 1.12:1 against the sheet: the words were there, the
+      // button was not. Read the color each chip's base rule draws its border in.
+      for (const sel of [
+        ".suggestion-chips .chip",
+        ".pain-chip",
+        ".prev-shot__chip",
+        ".off-days-row",
+        ".cadence__day",
+      ]) {
+        const token = ruleWith(sel, "border").match(/border:[^;]*var\((--[\w-]+)\)/)?.[1];
+        expect(token, `${sel} border token`).toBeTruthy();
+        for (const surface of ["--bg-sheet", "--bg-card"]) {
+          expect(
+            contrast(hex(theme, token!), hex(theme, surface)),
+            `${sel} outline on ${surface}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+
+    it("3: gives soreness a color of its own, apart from bleeding (dataviz)", () => {
+      // Both were violet, on the same Trends screen, meaning two things. The
+      // site chart's three colors must also stay apart from each other.
+      const sore = hex(theme, "--site-sore");
+      for (const other of ["--bleeding-bar", "--cramping-bar", "--site-pain", "--site-lump"]) {
+        expect(deltaE(sore, hex(theme, other)), `--site-sore vs ${other}`).toBeGreaterThanOrEqual(15);
+      }
+    });
+
     it("tells Moderate from Severe pain apart at a glance", () => {
       // Alec found them identical in light mode in the prototype. Luminance
       // alone cannot carry it (both must be dark enough for text), so the hues
@@ -194,5 +294,24 @@ describe("theme tokens", () => {
       const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       expect(dist).toBeGreaterThan(90);
     });
+  });
+});
+
+describe("review fixes in the stylesheet", () => {
+  it("4: sets Delete apart from Edit as a quiet text link", () => {
+    // NN/g: keep a consequential action away from the frequent one beside it.
+    // The confirm still follows; the browser pass measures the gap.
+    const d = ruleWith(".shot-list-item__actions .secondary-button--danger", "margin-left");
+    expect(d).toMatch(/margin-left:\s*auto/);
+    expect(d).toMatch(/background:\s*none/);
+    expect(d).toMatch(/border-color:\s*transparent/);
+    expect(d).toMatch(/text-decoration:\s*underline/);
+  });
+
+  it("6: sizes Rename and the remove button to Apple's 44pt", () => {
+    const remove = ruleWith(".manage-row__remove", "width");
+    expect(px(remove, "width")).toBeGreaterThanOrEqual(44);
+    expect(px(remove, "height")).toBeGreaterThanOrEqual(44);
+    expect(px(ruleWith(".manage-row__action", "min-height"), "min-height")).toBeGreaterThanOrEqual(44);
   });
 });
