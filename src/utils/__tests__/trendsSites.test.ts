@@ -63,27 +63,44 @@ describe("the last shot site, on Home", () => {
     at("2026-12-09", "right", "thigh"),
   ];
 
-  it("names the site of the most recent shot", () => {
-    expect(lastShotSiteSentence(four)).toBe("Your last shot was in your right thigh.");
+  it("names the date and site of the most recent shot, without this year's year", () => {
+    expect(lastShotSiteSentence(four, TODAY)).toBe(
+      "Your last shot was on Dec 9, in your right thigh.",
+    );
+  });
+
+  it("shows the year when the last shot was in another year", () => {
+    expect(lastShotSiteSentence([at("2025-12-30", "left", "arm")], TODAY)).toBe(
+      "Your last shot was on Dec 30, 2025, in your left arm.",
+    );
   });
 
   it("reads the most recent shot by date and time, not by the order logged", () => {
     const backdated = [four[3], four[0]]; // the Nov 18 shot was logged last
-    expect(lastShotSiteSentence(backdated)).toBe("Your last shot was in your right thigh.");
+    expect(lastShotSiteSentence(backdated, TODAY)).toBe(
+      "Your last shot was on Dec 9, in your right thigh.",
+    );
     const sameDay = [
       at("2026-12-09", "left", "arm", { time: "20:00" }),
       at("2026-12-09", "right", "arm", { time: "08:00" }),
     ];
-    expect(lastShotSiteSentence(sameDay)).toBe("Your last shot was in your left arm.");
+    expect(lastShotSiteSentence(sameDay, TODAY)).toBe(
+      "Your last shot was on Dec 9, in your left arm.",
+    );
   });
 
-  it("says nothing when the most recent shot has no site, even if an older one does", () => {
+  it("gives only the date when the most recent shot has no site, even if an older one does", () => {
     // Not "the last site you used": only the last shot.
-    expect(lastShotSiteSentence([...four, shot("2026-12-16")])).toBeNull();
+    expect(lastShotSiteSentence([...four, shot("2026-12-16")], TODAY)).toBe(
+      "Your last shot was on Dec 16.",
+    );
     expect(
-      lastShotSiteSentence([...four, shot("2026-12-16", { injectionSitePosition: "left" })]),
-    ).toBeNull();
-    expect(lastShotSiteSentence([])).toBeNull();
+      lastShotSiteSentence([...four, shot("2026-12-16", { injectionSitePosition: "left" })], TODAY),
+    ).toBe("Your last shot was on Dec 16.");
+  });
+
+  it("says nothing with no shots", () => {
+    expect(lastShotSiteSentence([], TODAY)).toBeNull();
   });
 });
 
@@ -114,10 +131,39 @@ describe("pain, lumps and soreness by site", () => {
     ]);
   });
 
-  it("names the site with the most of each, grouped into one sentence per site", () => {
+  it("leads with the measure, in a fixed order, naming measures that share a site together", () => {
     expect(siteHeadline(shots)).toBe(
-      "Your right glute had the most pain and soreness. Your left glute had the most lumps.",
+      "Pain and soreness were most common in your right glute, and lumps in your left glute.",
     );
+  });
+
+  it("names a different site for each measure", () => {
+    const apart = [
+      at("2026-11-04", "left", "glute", { pain: "severe", afterLump: false, afterSoreness: "none" }),
+      at("2026-11-11", "right", "glute", { pain: "none", afterLump: true, afterSoreness: "none" }),
+      at("2026-11-18", "left", "thigh", { pain: "none", afterLump: false, afterSoreness: "week-plus" }),
+    ];
+    expect(siteHeadline(apart)).toBe(
+      "Pain was most common in your left glute, lumps in your right glute, and soreness in your left thigh.",
+    );
+  });
+
+  it("keeps pain first even when it is the measure on its own", () => {
+    const two = [
+      at("2026-11-04", "right", "thigh", { pain: "severe", afterLump: false, afterSoreness: "none" }),
+      at("2026-11-11", "left", "thigh", { pain: "none", afterLump: true, afterSoreness: "week-plus" }),
+    ];
+    expect(siteHeadline(two)).toBe(
+      "Pain was most common in your right thigh, and lumps and soreness in your left thigh.",
+    );
+  });
+
+  it("names all three in one clause when one site has the most of each", () => {
+    const same = [
+      at("2026-11-04", "left", "thigh", { pain: "severe", afterLump: true, afterSoreness: "week-plus" }),
+      at("2026-11-11", "right", "thigh", { pain: "none", afterLump: false, afterSoreness: "none" }),
+    ];
+    expect(siteHeadline(same)).toBe("Pain, lumps and soreness were most common in your left thigh.");
   });
 
   it("names nothing for a tie, and says so when nothing stands out", () => {
@@ -143,6 +189,15 @@ describe("pain, lumps and soreness by site", () => {
     );
   });
 
+  it("colors each measure with its own hue, none borrowed from another chart's meaning", () => {
+    // Validated as a set on the dark card surface (dataviz validator, all pairs).
+    expect(SITE_MEASURES.map((m) => m.colour)).toEqual(["#e24d8b", "#d28e05", "#9887ef"]);
+    // Orange means "felt off", blue "felt fine", teal is cramping: never reused.
+    for (const taken of ["#e76624", "#338ced", "#00a888"]) {
+      expect(SITE_MEASURES.map((m) => m.colour)).not.toContain(taken);
+    }
+  });
+
   it("words each measure as a count sentence", () => {
     const [pain, lump, sore] = SITE_MEASURES;
     expect(measureSentence(pain, 2, 5)).toBe("2 of 5 shots had moderate or severe pain.");
@@ -155,7 +210,7 @@ describe("pain, lumps and soreness by site", () => {
 describe("dose", () => {
   it("states the current dose", () => {
     expect(doseHeadline([shot("2026-12-01", { doseMg: 50 })], TODAY)).toBe(
-      "Your current dose is 50 mg.",
+      "Dose has stayed at 50\u00a0mg.",
     );
   });
 
@@ -169,13 +224,13 @@ describe("dose", () => {
       shot("2026-11-15", { doseMg: 60 }),
     ];
     expect(doseHeadline(shots, TODAY)).toBe(
-      "Your current dose is 60 mg, changed from 50 mg on Nov 8.",
+      "Dose changed from 50\u00a0mg to 60\u00a0mg on Nov 8.",
     );
   });
 
   it("keeps a zero dose, which is a real value", () => {
     expect(doseHeadline([shot("2026-12-01", { doseMg: 0 })], TODAY)).toBe(
-      "Your current dose is 0 mg.",
+      "Dose has stayed at 0\u00a0mg.",
     );
   });
 
@@ -184,7 +239,8 @@ describe("dose", () => {
   });
 
   it("reads a scrubbed shot, including one with no dose", () => {
-    expect(doseReadout(shot("2026-12-09", { doseMg: 50 }), TODAY)).toBe("Dec 9: 50 mg.");
+    // A non-breaking space keeps "50 mg" together when the callout wraps.
+    expect(doseReadout(shot("2026-12-09", { doseMg: 50 }), TODAY)).toBe("Dec 9: dose was 50\u00a0mg.");
     expect(doseReadout(shot("2026-12-09"), TODAY)).toBe("Dec 9: no dose entered.");
   });
 });
