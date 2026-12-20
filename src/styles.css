@@ -3652,16 +3652,3 @@ select {
     transition: none;
   }
 }
-.opt-note {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-.opt-erase {
-  margin-top: -0.25rem;
-  align-self: flex-start;
-  color: var(--danger);
-  padding-inline: 0;
-  font-size: 0.8rem;
-}

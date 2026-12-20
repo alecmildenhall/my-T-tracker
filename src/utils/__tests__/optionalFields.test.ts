@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   answerLabel,
-  countAnswered,
-  eraseAnswers,
   fieldsOn,
   optionalField,
 } from "../optionalFields";
@@ -53,7 +51,7 @@ describe("the two fields are one shape", () => {
       "Track spotting or menstrual bleeding with your shots",
     );
     expect(cramping.hint).toBe(
-      "Track cramping with your shots, with or without a period",
+      "Track cramping with your shots",
     );
   });
 });
@@ -69,19 +67,6 @@ describe("answers", () => {
   it("are labelled only when this build can read them", () => {
     expect(answerLabel(bleeding, "heavy")).toBe("Heavy");
     expect(answerLabel(bleeding, "mild")).toBeUndefined();
-  });
-
-  it("are counted whether the field is on or off", () => {
-    expect(countAnswered(bleeding, shots)).toBe(2);
-    expect(countAnswered(cramping, shots)).toBe(1);
-  });
-
-  it("erase removes only that field, and leaves everything else", () => {
-    const out = eraseAnswers(bleeding, shots);
-    expect(out.map((s) => s.bleeding)).toEqual([undefined, undefined, undefined]);
-    expect(out[0]).not.toHaveProperty("bleeding");
-    expect(out[0].cramping).toBe("mild");
-    expect(out[2]).toBe(shots[2]);
   });
 
   it("fieldsOn keeps a fixed order", () => {

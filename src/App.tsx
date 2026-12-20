@@ -2,7 +2,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShotForm, type ShotDraft } from "./components/ShotForm";
-import { optionalField, type OptionalFieldId } from "./utils/optionalFields";
 import { Settings, type SettingsLanding } from "./components/Settings";
 import { Greeting, ACKNOWLEDGEMENT } from "./components/Greeting";
 import { TabBar } from "./components/TabBar";
@@ -212,29 +211,6 @@ const App: React.FC = () => {
   const [editDrafts, setEditDrafts] = useState<
     Record<string, { draft: ShotDraft; parkedAgainst: ShotEntry }>
   >({});
-
-  /**
-   * Erasing an opt-in field's answers in Settings rewrites the stored shots,
-   * but the log sheet's parked drafts carry answers of their own, and saving
-   * one afterwards would put an erased answer straight back. So the erase
-   * reaches them too: the new-shot draft and every parked edit lose that one
-   * field and keep everything else.
-   */
-  const eraseFromDrafts = (id: OptionalFieldId) => {
-    const key = optionalField(id).shotKey;
-    setDraft((d) => (d && d[key] !== "" ? { ...d, [key]: "" } : d));
-    setEditDrafts((all) => {
-      let changed = false;
-      const next: typeof all = {};
-      for (const [shotId, parked] of Object.entries(all)) {
-        if (parked.draft[key] !== "") {
-          changed = true;
-          next[shotId] = { ...parked, draft: { ...parked.draft, [key]: "" } };
-        } else next[shotId] = parked;
-      }
-      return changed ? next : all;
-    });
-  };
 
   /** The parked draft for a shot, or null if the shot has changed underneath it. */
   const draftForShot = (shot: ShotEntry): ShotDraft | null => {
@@ -880,7 +856,6 @@ const App: React.FC = () => {
             <Settings
               landOn={settingsLanding}
               onLanded={() => setSettingsLanding(null)}
-              onOptionalErased={eraseFromDrafts}
             />
           </main>
         )}

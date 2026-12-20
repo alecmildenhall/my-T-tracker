@@ -7,7 +7,6 @@ import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
-import type { OptionalFieldId } from "../utils/optionalFields";
 
 // No `onBack` prop, and no back button. It was kept "for any caller that opens
 // Settings as a sub-screen", and in the year since the tab bar landed no such
@@ -28,14 +27,11 @@ interface SettingsProps {
    *  It is a ONE-SHOT: left set, every later return to Settings would yank the
    *  page down to Your data for someone who came here to change their name. */
   onLanded?: () => void;
-  /** An opt-in field's answers were erased; see OptionalFieldsSettings. */
-  onOptionalErased?: (id: OptionalFieldId) => void;
 }
 
 export const Settings: React.FC<SettingsProps> = ({
   landOn,
   onLanded,
-  onOptionalErased,
 }) => {
   // Sourced from context rather than drilled through App, which passed these
   // four props purely to reach the panels below.
@@ -95,21 +91,18 @@ export const Settings: React.FC<SettingsProps> = ({
       </div>
 
       {/* Right after "Your journey": it is about what you log, which is closer
-          to the log sheet than saved values or backups are. The copy says
-          what the fields are for before saying they stay off, so the benefit
-          is clear without the section pushing anyone.
+          to the log sheet than saved values or backups are. Just the heading
+          and the two switches with their fixed lines: anything more was more
+          than the section needed (Alec, 2026-12-19).
 
           Settings is the ONLY place these are mentioned until one is switched
           on. A pointer on Home was built and removed (Alec, 2026-12-17): Home
           stays free of anything about them. */}
       <div className="settings-section">
-        <h2 className="settings-section__title">Optional logging fields</h2>
-        <p className="settings-section__desc">
-          Track bleeding and cramping alongside your shots. Each stays off
-          until you turn it on, and turning one off hides it without deleting
-          anything. Once answered, they show up in Trends.
-        </p>
-        <OptionalFieldsSettings onErased={onOptionalErased} />
+        <h2 className="settings-section__title">
+          Optional bleeding and cramping tracking
+        </h2>
+        <OptionalFieldsSettings />
       </div>
 
       <div className="settings-section">

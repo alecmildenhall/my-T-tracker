@@ -4,7 +4,7 @@
 //
 // They are deliberately symmetrical: the same switch in Settings, the same
 // chip group and Clear link on the log sheet, the same
-// History text and filter, the same CSV rule and the same erase. Only their
+// History text and filter, and the same CSV rule. Only their
 // answers differ. Every surface reads this table rather than naming either field
 // itself, so the two cannot drift apart one screen at a time.
 
@@ -13,7 +13,6 @@ import {
   CRAMPING_LEVELS,
   isBleedingAmount,
   isCrampingLevel,
-  type ShotEntry,
 } from "../types/shot";
 import type { Profile } from "../types/profile";
 
@@ -68,7 +67,7 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     name: "Cramping",
     // Not "menstrual cramping": on T it often comes with no period at all, so
     // that word would mislabel exactly the people most likely to use this.
-    hint: "Track cramping with your shots, with or without a period",
+    hint: "Track cramping with your shots",
     answers: CRAMPING_LEVELS.map((value) => ({
       value,
       label: CRAMPING_LABELS[value],
@@ -105,25 +104,3 @@ export function fieldsOn(
 ): OptionalFieldDef[] {
   return OPTIONAL_FIELDS.filter((def) => isFieldOn(def, profile));
 }
-
-/** How many shots carry an answer to this field, on or off. */
-export function countAnswered(
-  def: OptionalFieldDef,
-  shots: readonly ShotEntry[],
-): number {
-  return shots.filter((s) => def.isAnswer(s[def.shotKey])).length;
-}
-
-/** Remove this field's answer from every shot, and nothing else. */
-export function eraseAnswers(
-  def: OptionalFieldDef,
-  shots: readonly ShotEntry[],
-): ShotEntry[] {
-  return shots.map((s) => {
-    if (s[def.shotKey] === undefined) return s;
-    const next = { ...s };
-    delete next[def.shotKey];
-    return next;
-  });
-}
-
