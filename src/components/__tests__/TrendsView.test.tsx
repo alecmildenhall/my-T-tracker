@@ -330,6 +330,16 @@ describe("TrendsView — callouts", () => {
     expect(screen.queryByRole("button", { name: /See this shot$/ })).toBeNull();
   });
 
+  it("closes when another card's chart is pressed: one callout open at a time", () => {
+    render(<Harness shots={sited.map((x) => ({ ...x, plannedFor: x.date }))} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).not.toBeNull();
+    fireEvent.pointerDown(doseSlider(), { clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(doseSlider(), { pointerId: 1 });
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).toBeNull();
+    expect(slider()).toHaveAttribute("aria-valuetext", "No shot selected");
+  });
+
   it("closes on Escape while focus is in the card", () => {
     render(<Harness shots={yearOfShots} />);
     slider().focus();
@@ -360,6 +370,29 @@ describe("TrendsView — callouts", () => {
     expect(lane.querySelector(".pin")!.textContent).toBe("Right before: 1 of 2 shots.");
     // jsdom lays nothing out, so nothing overlaps: the hint stays visible.
     expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeVisible();
+  });
+
+  it("keeps the hint when the placed callout lands beside it or below it", () => {
+    const real = Element.prototype.getBoundingClientRect;
+    const rect = (l: number, t: number, w: number, h: number) =>
+      ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON: () => ({}) }) as DOMRect;
+    for (const box of [rect(260, 0, 100, 20), rect(0, 24, 160, 30)]) {
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        if (this.classList.contains("trends__hint")) return rect(0, 0, 250, 20);
+        if (this.classList.contains("pin__box")) return box;
+        return real.call(this);
+      };
+      try {
+        const { unmount } = render(<Harness shots={yearOfShots} />);
+        const bar = screen.getByRole("button", { name: /^Right before: 1 of 2 shots/ });
+        fireEvent.click(bar);
+        const card = bar.closest("section") as HTMLElement;
+        expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeVisible();
+        unmount();
+      } finally {
+        Element.prototype.getBoundingClientRect = real;
+      }
+    }
   });
 
   it("hides a bar chart's hint only when the placed callout really covers it", () => {
@@ -540,8 +573,8 @@ describe("TrendsView — shot sites", () => {
     const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
     for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
     // How many shots went in each site, under its name.
-    expect(within(card).getByText("3 shots")).toBeInTheDocument();
-    expect(within(card).getByText("2 shots")).toBeInTheDocument();
+    expect(within(card).getByText("3 shots")).toBeVisible();
+    expect(within(card).getByText("2 shots")).toBeVisible();
     expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
     // A tap anywhere on a site picks the whole site, and says all three counts.
     const right =

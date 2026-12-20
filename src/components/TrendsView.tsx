@@ -151,7 +151,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
         </section>
       ) : (
         <>
-          <p className="trends__count trends__count--plain">
+          <p className="trends__count">
             {shotsLoggedSentence(inRange.length, inForce)}
           </p>
           {inRange.length === 0 ? (
