@@ -17,6 +17,9 @@ const NARROW = 480;
 export interface Pick {
   /** The mark's centre, in lane pixels. */
   cx: number;
+  /** Bar charts: the tapped bar, measured each time the callout is placed so
+   *  it follows the bar when the chart's width changes. Overrides `cx`. */
+  anchor?: () => Element | null;
   text: string;
   /** Opens the shot. A callout without it is static (bar charts). */
   onOpen?: (el: HTMLButtonElement) => void;
@@ -144,17 +147,24 @@ const SeeThisShot: React.FC<{ W: number }> = ({ W }) => (
 
 const Pin: React.FC<
   Pick & { W: number; onPlaced?: (box: DOMRect | null) => void }
-> = ({ W, cx, text, onOpen, rest, onPlaced }) => {
+> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor }) => {
   const ref = useRef<HTMLElement | null>(null);
-  const latest = useRef({ rest, onPlaced });
+  const latest = useRef({ rest, onPlaced, anchor });
   useLayoutEffect(() => {
-    latest.current = { rest, onPlaced };
+    latest.current = { rest, onPlaced, anchor };
   });
   // Placed in the DOM directly, measured from its real rendered size, then
   // reported: no render round trip, so it never paints in the wrong place.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const bar = latest.current.anchor?.();
+    const lane = el.parentElement?.getBoundingClientRect();
+    let cx = givenCx;
+    if (bar && lane) {
+      const r = bar.getBoundingClientRect();
+      cx = r.left + r.width / 2 - lane.left;
+    }
     const w = el.offsetWidth;
     const left = Math.max(0, Math.min(W - w, cx - w / 2));
     el.style.left = `${left}px`;
@@ -173,7 +183,7 @@ const Pin: React.FC<
       el.style.setProperty("--leader-h", `${Math.max(4, laneH - boxH)}px`);
     }
     latest.current.onPlaced?.(box?.getBoundingClientRect() ?? null);
-  }, [cx, W, text]);
+  }, [givenCx, W, text]);
 
   const style = { maxWidth: W } as React.CSSProperties;
   const leader = <span className="pin__leader" aria-hidden="true" />;

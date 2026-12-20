@@ -30,6 +30,7 @@ import {
   fieldsCallout,
   offDaysSegments,
   timingCallout,
+  fieldsSentence,
   waitingLine,
   emptyFieldsLine,
 } from "../utils/trendsFields";
@@ -368,7 +369,13 @@ const TimingCard: React.FC<{
           aria-valuemin={1}
           aria-valuemax={points.length}
           aria-valuenow={selected ? index + 1 : points.length}
-          aria-valuetext={selected ? callout(selected) : "No shot selected"}
+          aria-valuetext={
+            selected
+              ? strips.length
+                ? `${callout(selected)} ${fieldsSentence(selected.shot, strips)}`
+                : callout(selected)
+              : "No shot selected"
+          }
         >
           <svg
             className="trends__svg"
@@ -475,7 +482,6 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   tracking,
 }) => {
   const [picked, setPicked] = useState<OffDaysPattern | null>(null);
-  const [pickX, setPickX] = useState(0);
   const cardRef = useRef<HTMLElement | null>(null);
   const laneRef = useRef<HTMLDivElement | null>(null);
   const [laneW, laneWRef] = useLaneWidth();
@@ -514,7 +520,9 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
             reserve={{ texts: segments.map(text), chart: () => cardRef.current }}
             pick={
               sel && {
-                cx: pickX,
+                cx: 0,
+                anchor: () =>
+                  cardRef.current?.querySelector(".sitebars__group.is-selected .sitebars__bar") ?? null,
                 text: text(sel),
                 rest: (left, w, h) =>
                   restAbove(
@@ -545,12 +553,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
                     className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
                     aria-pressed={on}
                     aria-label={`${s.label}: ${of(s.count)}`}
-                    onClick={(e) => {
-                      const lane = laneRef.current?.getBoundingClientRect();
-                      const bar = (e.currentTarget.querySelector(".sitebars__bar") ?? e.currentTarget).getBoundingClientRect();
-                      if (lane) setPickX(bar.left + bar.width / 2 - lane.left);
-                      setPicked(s.pattern);
-                    }}
+                    onClick={() => setPicked(s.pattern)}
                   >
                     <span className="sitebars__bars" aria-hidden="true">
                       <span

@@ -5,6 +5,7 @@
 import type React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWidth } from "./trendsChart";
+import { handOffFocus } from "../utils/focus";
 
 export const BAR_HINT = "Tap a bar to see the number of shots.";
 
@@ -21,6 +22,11 @@ const KEEP = '[role="slider"], .sitebars, .pin';
  * Closes a pick on a press anywhere except a chart or the callout, inside the
  * card or out, or on Escape while focus is in the card. Re-tapping a mark, a
  * tap between bars and a tap on a bar's label all keep it (Alec, 2026-12-19).
+ *
+ * A press inside a dialog is not a tap off the chart: the shot's sheet sits
+ * over it, and its callout is where focus goes back when the sheet closes.
+ * Escape on the callout itself removes the element holding focus, so focus
+ * moves to the chart first.
  */
 export function useDismiss(
   cardRef: React.RefObject<HTMLElement | null>,
@@ -37,13 +43,17 @@ export function useDismiss(
       const card = cardRef.current;
       if (!card) return;
       const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('[role="dialog"]')) return;
       const hit = target?.closest(KEEP);
       if (!hit || !card.contains(hit)) fn.current();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && cardRef.current?.contains(document.activeElement)) {
-        fn.current();
+      const card = cardRef.current;
+      if (e.key !== "Escape" || !card?.contains(document.activeElement)) return;
+      if (document.activeElement?.closest(".pin")) {
+        handOffFocus(card.querySelector<HTMLElement>('[role="slider"]'), card);
       }
+      fn.current();
     };
     document.addEventListener("pointerdown", down);
     document.addEventListener("keydown", key);

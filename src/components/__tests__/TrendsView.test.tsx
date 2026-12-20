@@ -447,6 +447,38 @@ describe("TrendsView — line chart lanes fit their longest callout", () => {
   }
 });
 
+describe("TrendsView — callout dismissal keeps focus somewhere useful", () => {
+  it("keeps the callout while the shot's sheet is open, so closing it returns focus there", async () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    const see = seeShot();
+    see.focus();
+    fireEvent.click(see);
+    const dialog = screen.getByRole("dialog");
+    // A tap anywhere inside the sheet is outside the card, but is not a tap
+    // off the chart: the sheet sits over it.
+    fireEvent.pointerDown(dialog);
+    fireEvent.pointerDown(within(dialog).getAllByRole("button")[0]);
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await expectFocusSettled("closing the sheet opened from a callout");
+    expect(screen.getByRole("button", { name: /See this shot$/ })).toHaveFocus();
+  });
+
+  it("hands focus to the chart when Escape closes the callout focus was on", () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    const see = seeShot();
+    see.focus();
+    fireEvent.keyDown(see, { key: "Escape" });
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).toBeNull();
+    expect(slider()).toHaveFocus();
+  });
+});
+
 describe("TrendsView — see this shot", () => {
   const pick = () => {
     fireEvent.keyDown(slider(), { key: "ArrowLeft" });

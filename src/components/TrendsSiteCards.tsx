@@ -28,7 +28,6 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
-  const [pickX, setPickX] = useState(0);
   const cardRef = useRef<HTMLElement | null>(null);
   const laneRef = useRef<HTMLDivElement | null>(null);
   const [laneW, laneWRef] = useLaneWidth();
@@ -119,7 +118,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         reserve={{ texts: bars.map(text), chart: () => cardRef.current }}
         pick={
           sel && {
-            cx: pickX,
+            cx: 0,
+            anchor: () => cardRef.current?.querySelector(".sitebars__group.is-selected .sitebars__bars") ?? null,
             text: text(sel),
             rest: (left, w, h) =>
               restAbove(
@@ -155,12 +155,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
                 className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
                 aria-pressed={on}
                 aria-label={text(bar)}
-                onClick={(e) => {
-                  const lane = laneRef.current?.getBoundingClientRect();
-                  const r = (e.currentTarget.querySelector(".sitebars__bars") ?? e.currentTarget).getBoundingClientRect();
-                  if (lane) setPickX(r.left + r.width / 2 - lane.left);
-                  setPicked(u.key);
-                }}
+                onClick={() => setPicked(u.key)}
               >
                 <span className="sitebars__bars" aria-hidden="true">
                   {cols.map(({ m, st }) => (

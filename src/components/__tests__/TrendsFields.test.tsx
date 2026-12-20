@@ -164,7 +164,12 @@ describe("Trends — the timing card's readout and key", () => {
     const callout = screen.getByTestId("timing-callout");
     expect(callout).toHaveTextContent(text);
     expect(within(callout).getByText(`${fmt("2026-12-13")}:`).tagName).toBe("STRONG");
-    expect(timing()).toHaveAttribute("aria-valuetext", text);
+    // The strips under the dots draw bleeding and cramping, and SVG bars say
+    // nothing to a screen reader, so the slider's spoken value says them too.
+    expect(timing()).toHaveAttribute(
+      "aria-valuetext",
+      `${text} Heavy bleeding and severe cramping.`,
+    );
 
     // Nothing steps aside: the headline and the key both stay.
     expect(headline).toBeVisible();
@@ -352,6 +357,15 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     } finally {
       Object.defineProperty(HTMLElement.prototype, "offsetHeight", desc);
     }
+  });
+
+  it("keeps the slider's spoken value to the callout, which already says both", () => {
+    render(<Harness profile={{ ...none, ...both }} />);
+    fireEvent.keyDown(card(), { key: "End" });
+    expect(card()).toHaveAttribute(
+      "aria-valuetext",
+      `${fmt("2026-12-13")}: heavy bleeding and severe cramping.`,
+    );
   });
 
   it("is not there when neither field is on", () => {

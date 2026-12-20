@@ -93,11 +93,26 @@ export function fieldsCallout(
   defs: readonly OptionalFieldDef[],
   today: string,
 ): string {
-  const date = formatDateForDisplay(shot.date, today);
+  return `${formatDateForDisplay(shot.date, today)}: ${fieldsClause(shot, defs)}`;
+}
+
+/** "light bleeding and mild cramping." / "bleeding and cramping weren't answered." */
+function fieldsClause(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
   const logged = loggedPhrase(shot, defs);
-  if (logged !== null) return `${date}: ${logged}.`;
+  if (logged !== null) return `${logged}.`;
   const names = defs.map((d) => d.name.toLowerCase()).join(" and ");
-  return `${date}: ${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
+  return `${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
+}
+
+/**
+ * The same as a sentence on its own: "Light bleeding and mild cramping." The
+ * timing slider speaks it after its callout, because the strips under the
+ * dots draw it and SVG bars say nothing to a screen reader. The visible
+ * callout leaves it out, since the strips show it.
+ */
+export function fieldsSentence(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
+  const c = fieldsClause(shot, defs);
+  return c.charAt(0).toUpperCase() + c.slice(1);
 }
 
 /**
