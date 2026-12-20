@@ -1,6 +1,6 @@
 // src/components/TrendsStrips.tsx
 // Bleeding and cramping as strips of bars on the charts' shared time axis, and
-// the readout text every chart shares.
+// the callout text every chart shares.
 //
 // One strip per field, each with its own levels (Spotting/Light/Heavy;
 // Mild/Moderate/Severe) and its own month labels, so it reads as the same time
@@ -10,7 +10,13 @@ import React from "react";
 import type { ShotEntry } from "../types/shot";
 import type { OptionalFieldDef } from "../utils/optionalFields";
 import { fieldLevel, stripLabel } from "../utils/trendsFields";
-import { STRIP_AXIS, STRIP_GAP, STRIP_LABEL, STRIP_PLOT } from "./trendsChart";
+import {
+  STRIP_AXIS,
+  STRIP_GAP,
+  STRIP_LABEL,
+  STRIP_PLOT,
+  STRIP_TOP_UNLABELLED,
+} from "./trendsChart";
 
 /** A bar rounded at its data end, square at the baseline. A thin bar is a
  *  plain rect: a 2px radius on a 2px bar is a pill, not a bar. */
@@ -54,9 +60,10 @@ export const StripRows: React.FC<{
   ticks: readonly { x: number; label: string }[];
   cursorX: number | null;
   selectedId: string | null;
-  /** Under the timing dots ("this shot") or on its own card ("each shot"). */
-  tracking: boolean;
-}> = ({ fields, shots, xs, width, gutter, padRight, ticks, cursorX, selectedId, tracking }) => {
+  /** On its own card, each strip is labelled "Bleeding before each shot".
+   *  Under the timing dots it isn't: a sentence above the strip names it. */
+  labelled: boolean;
+}> = ({ fields, shots, xs, width, gutter, padRight, ticks, cursorX, selectedId, labelled }) => {
   const gap = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / (xs.length - 1) : 20;
   // Crowded (two years of weekly shots on a phone): thin square lines.
   const thin = gap * 0.7 < 3;
@@ -66,13 +73,15 @@ export const StripRows: React.FC<{
     <>
       {fields.map((f, k) => {
         const top = k * (STRIP_LABEL + STRIP_PLOT + STRIP_AXIS + STRIP_GAP);
-        const plotTop = top + STRIP_LABEL;
+        const plotTop = top + (labelled ? STRIP_LABEL : STRIP_TOP_UNLABELLED);
         const base = plotTop + STRIP_PLOT;
         return (
           <g key={f.id} data-strip={f.id}>
-            <text x={0} y={top + 12} className="trends__strip-label">
-              {stripLabel(f, tracking)}
-            </text>
+            {labelled && (
+              <text x={0} y={top + 12} className="trends__strip-label">
+                {stripLabel(f)}
+              </text>
+            )}
             {[1, 2, 3].map((lv) => (
               <g key={lv}>
                 <line
@@ -147,7 +156,7 @@ export const StripRows: React.FC<{
   );
 };
 
-/** A chart readout with its leading date ("Nov 5:") in bold and the rest
+/** A chart callout with its leading date ("Nov 5:") in bold and the rest
  *  plain, so the date stands out of the paragraph (Alec, 2026-12-18). */
 export const ReadoutText: React.FC<{ text: string }> = ({ text }) => {
   const i = text.indexOf(": ");

@@ -152,7 +152,7 @@ describe("off days", () => {
       shot("2026-12-03", { offDays: "right-after" }),
     ]);
     expect(offDaysHeadline(t)).toBe(
-      "When your mood or energy felt off, it was most often in the days right after a shot.",
+      "Mood or energy felt off most often in the days right after a shot.",
     );
   });
 
@@ -165,7 +165,7 @@ describe("off days", () => {
       shot("2026-12-05", { offDays: "most-of-the-time" }),
     ]);
     expect(offDaysHeadline(t)).toBe(
-      "When your mood or energy felt off, it was equally often on scattered days and in the days right before a shot.",
+      "Mood or energy felt off equally often on scattered days and in the days right before a shot.",
     );
   });
 
@@ -178,14 +178,14 @@ describe("off days", () => {
       shot("2026-12-05", { offDays: "none" }),
     ]);
     expect(offDaysHeadline(t)).toBe(
-      "When your mood or energy felt off, it was equally often in the days right after a shot, in the days right before a shot, and on most days.",
+      "Mood or energy felt off equally often in the days right after a shot, in the days right before a shot, and on most days.",
     );
   });
 
   it("has a sentence for never feeling off", () => {
     const t = offDaysTally([shot("2026-12-01", { offDays: "none" })]);
     expect(offDaysHeadline(t)).toBe(
-      "Your mood and energy didn't feel off before any shot.",
+      "Mood and energy didn't feel off before any shot.",
     );
   });
 });

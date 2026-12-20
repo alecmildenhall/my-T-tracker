@@ -17,7 +17,7 @@ import { StorageHealthProvider } from "../context/StorageHealthContext";
 import type { ShotEntry } from "../types/shot";
 import { STORAGE_KEYS } from "../storageKeys";
 import { addDaysCivil } from "../utils/schedule";
-import { todayLocalISO } from "../utils/datetime";
+import { formatDateForDisplay, todayLocalISO } from "../utils/datetime";
 import { expectFocusSettled } from "../test/focus";
 
 const renderApp = () =>
@@ -114,31 +114,47 @@ describe("App — Home has no shot count", () => {
   });
 });
 
-describe("App — last shot site on Home", () => {
-  it("names the site of the most recent shot", () => {
+describe("App — last shot on Home", () => {
+  const when = (d: string) => formatDateForDisplay(d, today);
+
+  it("names the date and site of the most recent shot", () => {
     seedShots([
       { id: "a", date: ago(14), injectionSitePosition: "left", injectionSite: "glute" },
       { id: "b", date: ago(7), injectionSitePosition: "right", injectionSite: "glute" },
     ]);
     renderApp();
-    expect(screen.getByText("Your last shot was in your right glute.")).toBeInTheDocument();
+    expect(
+      screen.getByText(`Your last shot was on ${when(ago(7))}, in your right glute.`),
+    ).toBeInTheDocument();
   });
 
-  it("shows nothing when the most recent shot has no site", () => {
+  it("gives just the date when the most recent shot has no site", () => {
     seedShots([
       { id: "a", date: ago(14), injectionSitePosition: "left", injectionSite: "glute" },
       { id: "b", date: ago(7) },
     ]);
     renderApp();
-    expect(screen.getByRole("button", { name: /Log a shot/ })).toBeInTheDocument();
-    expect(screen.queryByText(/Your last shot was in/)).toBeNull();
+    expect(screen.getByText(`Your last shot was on ${when(ago(7))}.`)).toBeInTheDocument();
+  });
+
+  it("sits under the greeting and above Log a shot, so it is read before logging", () => {
+    seedShots([{ id: "a", date: ago(7), injectionSite: "thigh" }]);
+    renderApp();
+    const line = screen.getByText(/^Your last shot was on/);
+    const log = screen.getByRole("button", { name: /Log a shot/ });
+    expect(line.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not there with no shots", () => {
+    renderApp();
+    expect(screen.queryByText(/Your last shot was/)).toBeNull();
   });
 
   it("is not on the Trends tab", () => {
     seedShots([{ id: "a", date: ago(7), injectionSite: "thigh" }]);
     renderApp();
     goTo("Trends");
-    expect(screen.queryByText(/Your last shot was in/)).toBeNull();
+    expect(screen.queryByText(/Your last shot was/)).toBeNull();
   });
 });
 
@@ -147,7 +163,7 @@ describe("App — editing from a chart", () => {
     goTo("Trends");
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(screen.getByRole("button", { name: /See this shot$/ }));
     return screen.getByRole("dialog");
   };
 
@@ -167,7 +183,7 @@ describe("App — editing from a chart", () => {
     await sheetGone();
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
     await expectFocusSettled("after the editor opened from Trends closes");
-    expect(screen.getByRole("button", { name: "See this shot" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /See this shot$/ })).toHaveFocus();
   });
 
   it("lands on the field that was added", () => {
@@ -200,7 +216,7 @@ describe("App — how a shot was sore is answered from the next shot", () => {
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
     fireEvent.keyDown(s, { key: "ArrowLeft" }); // shot b
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(screen.getByRole("button", { name: /See this shot$/ }));
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: /Add how long was it sore/i,
@@ -287,7 +303,7 @@ describe("App — the opt-in fields on See this shot", () => {
     goTo("Trends");
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(screen.getByRole("button", { name: /See this shot$/ }));
     return screen.getByRole("dialog");
   };
   const withAnswers: ShotEntry[] = [
@@ -347,7 +363,7 @@ describe("App — the opt-in fields on See this shot", () => {
     // test opened that one and relied on it finding b as its previous shot.)
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(screen.getByRole("button", { name: /See this shot$/ }));
     const d = screen.getByRole("dialog");
     expect(within(d).queryByRole("button", { name: "Add bleeding" })).toBeNull();
   });

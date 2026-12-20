@@ -5,12 +5,12 @@ import { offDaysTally, timingPoints } from "../trends";
 import {
   answeredFields,
   fieldLevel,
-  fieldsReadout,
+  fieldSummary,
+  fieldsCallout,
   loggedPhrase,
   offDaysSegments,
-  sinceLead,
   stripLabel,
-  timingReadoutFull,
+  timingCallout,
 } from "../trendsFields";
 import { formatDateForDisplay } from "../datetime";
 
@@ -85,116 +85,52 @@ describe("loggedPhrase", () => {
   });
 });
 
-describe("sinceLead", () => {
-  it("counts the days back to the previous logged shot", () => {
-    const a = shot("2026-12-01");
-    const b = shot("2026-12-08");
-    expect(sinceLead(b, [a, b])).toBe("In the 7 days since your previous shot");
-  });
+describe("timingCallout", () => {
+  const point = (extra: Partial<ShotEntry>, date = "2026-12-13", planned = "2026-12-09") =>
+    timingPoints([shot(date, { plannedFor: planned, ...extra })])[0];
 
-  it("says 'the day' for a one-day gap", () => {
-    const a = shot("2026-12-01");
-    const b = shot("2026-12-02");
-    expect(sinceLead(b, [a, b])).toBe("In the day since your previous shot");
-  });
-
-  it("says 'Before this shot' when no earlier shot is logged", () => {
-    const a = shot("2026-12-01");
-    expect(sinceLead(a, [a, shot("2026-12-08")])).toBe("Before this shot");
-  });
-
-  it("omits the lead for the second shot of a day, which asks nothing about the days before", () => {
-    const a = shot("2026-12-01");
-    const b = shot("2026-12-01");
-    expect(sinceLead(b, [a, b])).toBeNull();
-  });
-
-  it("finds the previous shot in the WHOLE log, not just the shots in view", () => {
-    // The caller passes every shot; a range that starts after the previous
-    // shot must not turn the count into "Before this shot".
-    const old = shot("2026-06-01");
-    const b = shot("2026-12-08");
-    expect(sinceLead(b, [b, old])).toBe("In the 190 days since your previous shot");
-  });
-});
-
-describe("timingReadoutFull", () => {
-  const prev = shot("2026-12-02");
-  const point = (extra: Partial<ShotEntry>) => {
-    const s = shot("2026-12-13", { plannedFor: "2026-12-09", ...extra });
-    return { p: timingPoints([s])[0], all: [prev, s] };
-  };
-
-  it("joins timing, mood and the fields in one paragraph, led by the date", () => {
-    const { p, all } = point({ offDays: "none", bleeding: "heavy", cramping: "moderate" });
-    expect(timingReadoutFull(p, BOTH, all, TODAY)).toBe(
-      `${fmt("2026-12-13")}: taken 4 days later than planned. In the 11 days since your previous shot, mood and energy felt fine, with heavy bleeding and moderate cramping.`,
+  it("says how the shot was timed, then how mood and energy felt before it", () => {
+    expect(timingCallout(point({ offDays: "right-before" }), TODAY)).toBe(
+      `${fmt("2026-12-13")}: taken 4 days later than planned. Mood or energy felt off before it.`,
+    );
+    expect(timingCallout(point({ offDays: "none" }, "2026-12-08"), TODAY)).toBe(
+      `${fmt("2026-12-08")}: taken 1 day earlier than planned. Mood and energy felt fine before it.`,
+    );
+    expect(timingCallout(point({ offDays: "none" }, "2026-12-09"), TODAY)).toBe(
+      `${fmt("2026-12-09")}: taken on the planned day. Mood and energy felt fine before it.`,
     );
   });
 
-  it("says where the off days were, briefly", () => {
-    const { p, all } = point({ offDays: "right-before" });
-    expect(timingReadoutFull(p, BOTH, all, TODAY)).toBe(
-      `${fmt("2026-12-13")}: taken 4 days later than planned. In the 11 days since your previous shot, mood or energy felt off in the last few days.`,
-    );
-    const after = point({ offDays: "right-after" });
-    expect(timingReadoutFull(after.p, BOTH, after.all, TODAY)).toMatch(
-      /mood or energy felt off right after the previous shot\.$/,
-    );
-  });
-
-  it("names the fields alone when mood wasn't answered, and says so", () => {
-    const { p, all } = point({ bleeding: "spotting" });
-    expect(timingReadoutFull(p, BOTH, all, TODAY)).toBe(
-      `${fmt("2026-12-13")}: taken 4 days later than planned. In the 11 days since your previous shot, you logged spotting. Mood and energy weren't answered.`,
-    );
-  });
-
-  it("says only the timing and the missing mood when nothing was answered", () => {
-    const { p, all } = point({});
-    expect(timingReadoutFull(p, BOTH, all, TODAY)).toBe(
+  it("says so when mood and energy weren't answered, which is what a grey dot means", () => {
+    expect(timingCallout(point({}), TODAY)).toBe(
       `${fmt("2026-12-13")}: taken 4 days later than planned. Mood and energy weren't answered.`,
     );
   });
 
-  it("leaves out a field that is switched off, even if it holds an answer", () => {
-    const { p, all } = point({ offDays: "none", bleeding: "heavy" });
-    expect(timingReadoutFull(p, [], all, TODAY)).toBe(
-      `${fmt("2026-12-13")}: taken 4 days later than planned. In the 11 days since your previous shot, mood and energy felt fine.`,
-    );
-  });
-
   it("never gives the planned date, only the difference", () => {
-    const { p, all } = point({ offDays: "none" });
-    expect(timingReadoutFull(p, BOTH, all, TODAY)).not.toMatch(
+    expect(timingCallout(point({ offDays: "none" }), TODAY)).not.toMatch(
       new RegExp(fmt("2026-12-09")),
     );
   });
 });
 
-describe("fieldsReadout (no rhythm)", () => {
-  it("counts the days since the previous shot and lists what was logged", () => {
-    const a = shot("2026-12-02");
-    const b = shot("2026-12-13", { bleeding: "light", cramping: "mild" });
-    expect(fieldsReadout(b, BOTH, [a, b], TODAY)).toBe(
-      `${fmt("2026-12-13")}: in the 11 days since your previous shot, you logged light bleeding and mild cramping.`,
+describe("fieldsCallout (no rhythm)", () => {
+  it("lists what was logged, led by the date", () => {
+    const a = shot("2026-12-13", { bleeding: "light", cramping: "mild" });
+    expect(fieldsCallout(a, BOTH, TODAY)).toBe(
+      `${fmt("2026-12-13")}: light bleeding and mild cramping.`,
     );
-  });
-
-  it("starts with 'before this shot' on a first shot", () => {
-    const a = shot("2026-12-02", { cramping: "none", bleeding: "none" });
-    expect(fieldsReadout(a, BOTH, [a], TODAY)).toBe(
-      `${fmt("2026-12-02")}: before this shot, you logged no bleeding or cramping.`,
-    );
+    const b = shot("2026-12-02", { cramping: "none", bleeding: "none" });
+    expect(fieldsCallout(b, BOTH, TODAY)).toBe(`${fmt("2026-12-02")}: no bleeding or cramping.`);
   });
 
   it("says which fields went unanswered, by name", () => {
     const a = shot("2026-12-02");
-    expect(fieldsReadout(a, BOTH, [a], TODAY)).toBe(
-      `${fmt("2026-12-02")}: bleeding and cramping weren't answered for this shot.`,
+    expect(fieldsCallout(a, BOTH, TODAY)).toBe(
+      `${fmt("2026-12-02")}: bleeding and cramping weren't answered.`,
     );
-    expect(fieldsReadout(a, [CRAMPING], [a], TODAY)).toBe(
-      `${fmt("2026-12-02")}: cramping wasn't answered for this shot.`,
+    expect(fieldsCallout(a, [CRAMPING], TODAY)).toBe(
+      `${fmt("2026-12-02")}: cramping wasn't answered.`,
     );
   });
 });
@@ -244,10 +180,55 @@ describe("offDaysSegments", () => {
 });
 
 describe("stripLabel", () => {
-  it("points at the picked shot with a rhythm, and at each shot without one", () => {
-    expect(stripLabel(BLEEDING, true)).toBe("Bleeding before this shot");
-    expect(stripLabel(CRAMPING, true)).toBe("Cramping before this shot");
-    expect(stripLabel(BLEEDING, false)).toBe("Bleeding before each shot");
-    expect(stripLabel(CRAMPING, false)).toBe("Cramping before each shot");
+  it("labels each strip on the no-rhythm card; under the timing dots a sentence names it instead", () => {
+    expect(stripLabel(BLEEDING)).toBe("Bleeding before each shot");
+    expect(stripLabel(CRAMPING)).toBe("Cramping before each shot");
+  });
+});
+
+describe("fieldSummary", () => {
+  it("leads with the field, counts the shots it was logged before, and names the most common answer", () => {
+    const shots = [
+      shot("2026-11-04", { bleeding: "spotting" }),
+      shot("2026-11-11", { bleeding: "spotting" }),
+      shot("2026-11-18", { bleeding: "heavy" }),
+      shot("2026-11-25", { bleeding: "none" }),
+      shot("2026-12-02"),
+    ];
+    expect(fieldSummary(shots, BLEEDING)).toBe(
+      "Bleeding logged before 3 of 4 shots, mostly spotting.",
+    );
+    const cramps = [
+      shot("2026-11-04", { cramping: "severe" }),
+      shot("2026-11-11", { cramping: "severe" }),
+      shot("2026-11-18", { cramping: "mild" }),
+    ];
+    expect(fieldSummary(cramps, CRAMPING)).toBe(
+      "Cramping logged before 3 of 3 shots, mostly severe.",
+    );
+  });
+
+  it("names no most common answer when two tie", () => {
+    const shots = [
+      shot("2026-11-04", { cramping: "mild" }),
+      shot("2026-11-11", { cramping: "severe" }),
+    ];
+    expect(fieldSummary(shots, CRAMPING)).toBe("Cramping logged before 2 of 2 shots.");
+  });
+
+  it("says plainly when it was never logged, and counts only answered shots", () => {
+    const shots = [shot("2026-11-04", { bleeding: "none" }), shot("2026-11-11")];
+    expect(fieldSummary(shots, BLEEDING)).toBe("No bleeding logged before 1 shot.");
+    const two = [shot("2026-11-04", { bleeding: "none" }), shot("2026-11-11", { bleeding: "none" })];
+    expect(fieldSummary(two, BLEEDING)).toBe("No bleeding logged before any of 2 shots.");
+  });
+
+  it("is null when nobody answered it", () => {
+    expect(fieldSummary([shot("2026-11-04")], BLEEDING)).toBeNull();
+  });
+
+  it("never says 'You logged'", () => {
+    const shots = [shot("2026-11-04", { bleeding: "light" })];
+    expect(fieldSummary(shots, BLEEDING)).toBe("Bleeding logged before 1 of 1 shot, mostly light.");
   });
 });

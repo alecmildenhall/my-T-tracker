@@ -53,10 +53,8 @@ const Harness = ({
 };
 
 const slider = () => screen.getByRole("slider", { name: /timing/i });
-/** A readout whose date is bold is split across elements; match its span's
- *  whole text. */
-const readoutSpan = (text: string) =>
-  screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === text);
+/** The callout's button: its name is the callout's text, then "See this shot". */
+const seeShot = () => screen.getByRole("button", { name: /See this shot$/ });
 
 describe("TrendsView — empty and short histories", () => {
   const NO_SHOTS = "Once you log your first shot, charts here help you spot patterns in how your T shots make you feel and how they feel to take.";
@@ -176,7 +174,7 @@ describe("TrendsView — timing", () => {
     expect(screen.queryByRole("slider", { name: /timing/i })).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "When your mood or energy felt off, it was most often in the days right before a shot.",
+        "Mood or energy felt off most often in the days right before a shot.",
       ),
     ).toBeInTheDocument();
     // The count of answered shots is gone (Alec, 2026-12-18): the bar lists
@@ -205,7 +203,7 @@ describe("TrendsView — timing", () => {
     // too, since the dots can't say WHEN the off days fell (Alec, 2026-12-18).
     expect(
       screen.getByText(
-        "When your mood or energy felt off, it was most often in the days right before a shot.",
+        "Mood or energy felt off most often in the days right before a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -249,13 +247,13 @@ describe("TrendsView — timing", () => {
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     // Nothing selected yet, so the first move lands on the newest shot.
     expect(s).toHaveAttribute("aria-valuenow", "3");
-    expect(screen.getByTestId("timing-readout").textContent).toMatch(
-      new RegExp(`^${fmt("2026-12-09")}: taken on the planned day\\.`),
+    expect(screen.getByTestId("timing-callout").textContent).toMatch(
+      new RegExp(`^${fmt("2026-12-09")}: taken on the planned day\\. Mood and energy weren't answered\\.`),
     );
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     expect(s).toHaveAttribute("aria-valuenow", "2");
     expect(s.getAttribute("aria-valuetext")).toMatch(
-      /taken 2 days later than planned\. In the 9 days since your previous shot, mood or energy felt off in the last few days\./,
+      /: taken 2 days later than planned\. Mood or energy felt off before it\.$/,
     );
     fireEvent.keyDown(s, { key: "Home" });
     expect(s).toHaveAttribute("aria-valuenow", "1");
@@ -282,11 +280,210 @@ describe("TrendsView — timing", () => {
   });
 });
 
+describe("TrendsView — callouts", () => {
+  const TIMING_HINT = "Tap or drag along the chart to see a particular shot.";
+  const timingCard = () => slider().closest("section") as HTMLElement;
+
+  it("has one headline on the timing card, and a hint saying what dragging shows", () => {
+    render(<Harness shots={yearOfShots} />);
+    const card = timingCard();
+    expect(card.querySelectorAll(".trends__headline")).toHaveLength(1);
+    // No second summary sentence about mood: the key and dots already say it.
+    expect(within(card).queryByText(/felt off before \d+ of/)).toBeNull();
+    expect(within(card).getByText(TIMING_HINT)).toBeInTheDocument();
+  });
+
+  it("puts the picked shot in a callout in the hint's place, with the date in bold", () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    fireEvent.keyDown(slider(), { key: "ArrowLeft" });
+    const card = timingCard();
+    expect(within(card).queryByText(TIMING_HINT)).toBeNull();
+    const see = seeShot();
+    expect(see).toHaveAccessibleName(
+      `${fmt("2026-12-04")}: taken 2 days later than planned. Mood or energy felt off before it. See this shot`,
+    );
+    expect(within(see).getByText(`${fmt("2026-12-04")}:`).tagName).toBe("STRONG");
+    // The headline and key stay put: a legend never disappears.
+    expect(within(card).getByText("2 of 3 shots were taken on the planned day.")).toBeInTheDocument();
+    expect(within(card).getByText("Mood or energy felt off before this shot")).toBeInTheDocument();
+  });
+
+  it("closes on a press off the chart, inside the card or out, and brings the hint back", () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    // On the callout itself: stays.
+    fireEvent.pointerDown(seeShot());
+    expect(seeShot()).toBeInTheDocument();
+    // On the chart: stays (that is a scrub, not a dismissal).
+    fireEvent.pointerDown(slider(), { clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(slider(), { pointerId: 1 });
+    expect(seeShot()).toBeInTheDocument();
+    // On the headline, inside the card: closes.
+    fireEvent.pointerDown(within(timingCard()).getByText("2 of 3 shots were taken on the planned day."));
+    expect(screen.queryByRole("button", { name: /See this shot$/ })).toBeNull();
+    expect(within(timingCard()).getByText(TIMING_HINT)).toBeInTheDocument();
+    expect(slider()).toHaveAttribute("aria-valuetext", "No shot selected");
+    // Outside the card: closes too.
+    fireEvent.keyDown(slider(), { key: "End" });
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("button", { name: /See this shot$/ })).toBeNull();
+  });
+
+  it("closes when another card's chart is pressed: one callout open at a time", () => {
+    render(<Harness shots={sited.map((x) => ({ ...x, plannedFor: x.date }))} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).not.toBeNull();
+    fireEvent.pointerDown(doseSlider(), { clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(doseSlider(), { pointerId: 1 });
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).toBeNull();
+    expect(slider()).toHaveAttribute("aria-valuetext", "No shot selected");
+  });
+
+  it("closes on Escape while focus is in the card", () => {
+    render(<Harness shots={yearOfShots} />);
+    slider().focus();
+    fireEvent.keyDown(slider(), { key: "End" });
+    fireEvent.keyDown(slider(), { key: "Escape" });
+    expect(screen.queryByRole("button", { name: /See this shot$/ })).toBeNull();
+  });
+
+  it("keeps a bar chart's callout on a tap between bars or on a label, and closes it off the chart", () => {
+    render(<Harness shots={sited} />);
+    const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
+    const group = within(card).getByRole("button", { name: /^Right glute:/ });
+    fireEvent.click(group);
+    fireEvent.pointerDown(within(card).getByText("left glute"));
+    fireEvent.pointerDown(card.querySelector(".sitebars__plot")!);
+    expect(within(card).getByTestId("site-callout").querySelector(".pin")).not.toBeNull();
+    fireEvent.pointerDown(within(card).getByText("Moderate/severe pain"));
+    expect(within(card).getByTestId("site-callout").querySelector(".pin")).toBeNull();
+    expect(group).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("keeps a bar chart's hint while the callout sits clear of it", () => {
+    render(<Harness shots={yearOfShots} />);
+    const bar = screen.getByRole("button", { name: /^Right before: 1 of 2 shots/ });
+    fireEvent.click(bar);
+    const card = bar.closest("section") as HTMLElement;
+    const lane = within(card).getByTestId("offdays-callout");
+    expect(lane.querySelector(".pin")!.textContent).toBe("Right before: 1 of 2 shots.");
+    // jsdom lays nothing out, so nothing overlaps: the hint stays visible.
+    expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeVisible();
+  });
+
+  it("keeps the hint when the placed callout lands beside it or below it", () => {
+    const real = Element.prototype.getBoundingClientRect;
+    const rect = (l: number, t: number, w: number, h: number) =>
+      ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON: () => ({}) }) as DOMRect;
+    for (const box of [rect(260, 0, 100, 20), rect(0, 24, 160, 30)]) {
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        if (this.classList.contains("trends__hint")) return rect(0, 0, 250, 20);
+        if (this.classList.contains("pin__box")) return box;
+        return real.call(this);
+      };
+      try {
+        const { unmount } = render(<Harness shots={yearOfShots} />);
+        const bar = screen.getByRole("button", { name: /^Right before: 1 of 2 shots/ });
+        fireEvent.click(bar);
+        const card = bar.closest("section") as HTMLElement;
+        expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeVisible();
+        unmount();
+      } finally {
+        Element.prototype.getBoundingClientRect = real;
+      }
+    }
+  });
+
+  it("hides a bar chart's hint only when the placed callout really covers it", () => {
+    const real = Element.prototype.getBoundingClientRect;
+    const rect = (l: number, t: number, w: number, h: number) =>
+      ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON: () => ({}) }) as DOMRect;
+    // The callout box lands on top of the hint, as it does above a tall bar.
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this.classList.contains("trends__hint")) return rect(0, 0, 250, 20);
+      if (this.classList.contains("pin__box")) return rect(40, 4, 160, 30);
+      return real.call(this);
+    };
+    try {
+      render(<Harness shots={yearOfShots} />);
+      const bar = screen.getByRole("button", { name: /^Right before: 1 of 2 shots/ });
+      fireEvent.click(bar);
+      const card = bar.closest("section") as HTMLElement;
+      expect(within(card).getByText("Tap a bar to see the number of shots.")).not.toBeVisible();
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+    }
+  });
+});
+
+describe("TrendsView — line chart lanes fit their longest callout", () => {
+  // A callout that wraps to three lines on a narrow phone must not spill onto
+  // the dots, and the plot must not move under a finger mid-drag, so each
+  // line chart's lane is sized before any pick from every callout it can show.
+  const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest(".pin__measure") && this.classList.contains("pin__box") ? 60 : 0;
+      },
+    });
+    return () => Object.defineProperty(HTMLElement.prototype, "offsetHeight", desc);
+  });
+
+  for (const id of ["timing-callout", "dose-callout"]) {
+    it(`${id}: lane is taller than the callout, and the same height once one is picked`, () => {
+      const shots = yearOfShots.map((s, i) => ({ ...s, doseMg: 50 + (i % 2) * 10 }));
+      render(<Harness shots={shots} />);
+      const lane = screen.getByTestId(id);
+      const before = parseFloat(lane.style.height);
+      expect(before).toBeGreaterThanOrEqual(64);
+      const chart = within(lane.closest("section") as HTMLElement).getByRole("slider");
+      fireEvent.keyDown(chart, { key: "End" });
+      expect(lane.querySelector(".pin")).not.toBeNull();
+      expect(parseFloat(lane.style.height)).toBe(before);
+    });
+  }
+});
+
+describe("TrendsView — callout dismissal keeps focus somewhere useful", () => {
+  it("keeps the callout while the shot's sheet is open, so closing it returns focus there", async () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    const see = seeShot();
+    see.focus();
+    fireEvent.click(see);
+    const dialog = screen.getByRole("dialog");
+    // A tap anywhere inside the sheet is outside the card, but is not a tap
+    // off the chart: the sheet sits over it.
+    fireEvent.pointerDown(dialog);
+    fireEvent.pointerDown(within(dialog).getAllByRole("button")[0]);
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await expectFocusSettled("closing the sheet opened from a callout");
+    expect(screen.getByRole("button", { name: /See this shot$/ })).toHaveFocus();
+  });
+
+  it("hands focus to the chart when Escape closes the callout focus was on", () => {
+    render(<Harness shots={yearOfShots} />);
+    fireEvent.keyDown(slider(), { key: "End" });
+    const see = seeShot();
+    see.focus();
+    fireEvent.keyDown(see, { key: "Escape" });
+    expect(screen.getByTestId("timing-callout").querySelector(".pin")).toBeNull();
+    expect(slider()).toHaveFocus();
+  });
+});
+
 describe("TrendsView — see this shot", () => {
   const pick = () => {
     fireEvent.keyDown(slider(), { key: "ArrowLeft" });
     fireEvent.keyDown(slider(), { key: "ArrowLeft" }); // shot b
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(seeShot());
     return screen.getByRole("dialog", { name: `Shot on ${fmt("2026-12-04")}` });
   };
 
@@ -319,19 +516,19 @@ describe("TrendsView — see this shot", () => {
       "pain",
       // Named, so the editor can hand focus back here: in a browser the
       // editor mounts while #root is inert, and "whatever had focus" is <body>.
-      screen.getByRole("button", { name: "See this shot" }),
+      seeShot(),
     );
     // The details sheet steps aside for the editor rather than stacking under it.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     // The selection survives the trip, so the same shot is one tap away.
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(seeShot());
     d = screen.getByRole("dialog", { name: `Shot on ${fmt("2026-12-04")}` });
     fireEvent.click(within(d).getByRole("button", { name: "Edit this shot" }));
     expect(onEditShot).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: "b" }),
       undefined,
-      screen.getByRole("button", { name: "See this shot" }),
+      seeShot(),
     );
   });
 
@@ -342,7 +539,7 @@ describe("TrendsView — see this shot", () => {
     ];
     render(<Harness shots={withYoung} />);
     fireEvent.keyDown(slider(), { key: "End" }); // Dec 16, one day old
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(seeShot());
     let d = screen.getByRole("dialog");
     expect(
       within(d).queryByRole("button", { name: /Add how long was it sore/i }),
@@ -350,7 +547,7 @@ describe("TrendsView — see this shot", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Close" }));
 
     fireEvent.keyDown(slider(), { key: "ArrowLeft" }); // Dec 9, eight days old
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(seeShot());
     d = screen.getByRole("dialog");
     expect(
       within(d).getByRole("button", { name: /Add how long was it sore/i }),
@@ -364,7 +561,7 @@ describe("TrendsView — see this shot", () => {
     render(<Harness shots={yearOfShots} onEditShot={onEditShot} />);
     fireEvent.keyDown(slider(), { key: "End" });
     fireEvent.keyDown(slider(), { key: "ArrowLeft" }); // Dec 4
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(seeShot());
     const d = screen.getByRole("dialog", { name: `Shot on ${fmt("2026-12-04")}` });
     fireEvent.click(
       within(d).getByRole("button", { name: /Add how long was it sore/i }),
@@ -372,14 +569,14 @@ describe("TrendsView — see this shot", () => {
     expect(onEditShot).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: "c" }),
       "soreness",
-      screen.getByRole("button", { name: "See this shot" }),
+      seeShot(),
     );
   });
 
   it("offers no soreness Add on the latest shot: it is asked when you log the next", () => {
     render(<Harness shots={yearOfShots} />);
     fireEvent.keyDown(slider(), { key: "End" }); // Dec 9, the latest, 8 days old
-    fireEvent.click(screen.getByRole("button", { name: "See this shot" }));
+    fireEvent.click(seeShot());
     const d = screen.getByRole("dialog");
     expect(
       within(d).queryByRole("button", { name: /Add how long was it sore/i }),
@@ -400,7 +597,7 @@ describe("TrendsView — see this shot", () => {
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await expectFocusSettled("after the shot sheet closes");
-    expect(screen.getByRole("button", { name: "See this shot" })).toHaveFocus();
+    expect(seeShot()).toHaveFocus();
   });
 });
 
@@ -428,24 +625,32 @@ describe("TrendsView — shot sites", () => {
     render(<Harness shots={sited} />);
     expect(
       screen.getByText(
-        "Your right glute had the most pain and soreness. Your left glute had the most lumps.",
+        "Pain and soreness were most common in your right glute, and lumps in your left glute.",
       ),
     ).toBeInTheDocument();
     for (const k of ["Moderate/severe pain", "Lump", "Sore for days"]) {
       expect(screen.getAllByText(k).length).toBeGreaterThan(0);
     }
     // The scale's ends say what is counted, not a bare "All" and "None".
-    const card = screen.getByText(/had the most pain/).closest("section") as HTMLElement;
+    const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
     for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
-    const bar = screen.getByRole("button", {
-      name: "right glute, Moderate/severe pain: 2 of 3 shots",
-    });
-    fireEvent.click(bar);
-    expect(bar).toHaveAttribute("aria-pressed", "true");
-    const readout = bar.closest("section")!.querySelector(".trends__readout") as HTMLElement;
-    expect(readout.textContent).toBe("Right glute: 2 of 3 shots had moderate or severe pain.");
-    // Led like every other chart's readout: capitalized, and bold.
-    expect(within(readout).getByText("Right glute:").tagName).toBe("STRONG");
+    // How many shots went in each site, under its name.
+    expect(within(card).getByText("3 shots")).toBeVisible();
+    expect(within(card).getByText("2 shots")).toBeVisible();
+    expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
+    // A tap anywhere on a site picks the whole site, and says all three counts.
+    const right =
+      "Right glute: moderate/severe pain 2 of 3 shots, lump 0 of 2 shots, sore for days 2 of 2 shots.";
+    const group = within(card).getByRole("button", { name: right });
+    fireEvent.click(group);
+    expect(group).toHaveAttribute("aria-pressed", "true");
+    const callout = within(card).getByTestId("site-callout").querySelector(".pin") as HTMLElement;
+    expect(callout.textContent).toBe(right);
+    // Led like every other chart's callout: capitalized, and bold.
+    expect(within(callout).getByText("Right glute:").tagName).toBe("STRONG");
+    // Tapping it again keeps it: only a tap off the chart closes a callout.
+    fireEvent.click(group);
+    expect(group).toHaveAttribute("aria-pressed", "true");
   });
 
   it("draws no bar for a measure a site never answered", () => {
@@ -454,8 +659,19 @@ describe("TrendsView — shot sites", () => {
       { id: "b", date: "2026-11-11", injectionSite: "glute", pain: "severe" },
     ];
     render(<Harness shots={partial} />);
-    expect(screen.queryByRole("button", { name: /^glute, Lump/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "thigh, Lump: 1 of 1 shot" })).toBeInTheDocument();
+    const glute = screen.getByRole("button", {
+      // Soreness nobody answered is not a column at all, so it isn't named.
+      name: "Glute: moderate/severe pain 1 of 1 shot, lump not answered.",
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "Thigh: moderate/severe pain not answered, lump 1 of 1 shot.",
+      }),
+    ).toBeInTheDocument();
+    // Pain, then lump: the glute's lump column is an empty stub, not a bar.
+    const cols = glute.querySelectorAll(".sitebars__bar");
+    expect(cols[0]).not.toHaveClass("is-empty");
+    expect(cols[1]).toHaveClass("is-empty");
   });
 
   it("works without a site: plain counts and a hint to add the site", () => {
@@ -532,7 +748,8 @@ describe("TrendsView — dose", () => {
   it("leads with the current dose and the latest change", () => {
     render(<Harness shots={sited} />);
     expect(
-      screen.getByText(`Your current dose is 60 mg, changed from 50 mg on ${fmt("2026-11-25")}.`),
+      // Testing Library folds the non-breaking spaces into plain ones.
+      screen.getByText(`Dose changed from 50 mg to 60 mg on ${fmt("2026-11-25")}.`),
     ).toBeInTheDocument();
   });
 
@@ -540,11 +757,13 @@ describe("TrendsView — dose", () => {
     render(<Harness shots={sited} />);
     const s = doseSlider();
     fireEvent.keyDown(s, { key: "End" });
-    expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-12-02")}: 60 mg.`);
+    expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-12-02")}: dose was 60\u00a0mg.`);
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     fireEvent.keyDown(s, { key: "ArrowLeft" });
     expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-11-18")}: no dose entered.`);
-    expect(readoutSpan(`${fmt("2026-11-18")}: no dose entered.`)).toBeInTheDocument();
+    expect(screen.getByTestId("dose-callout").textContent).toMatch(
+      new RegExp(`^${fmt("2026-11-18")}: no dose entered\\.`),
+    );
   });
 
   it("breaks the line at a shot with no dose rather than bridging it", () => {
@@ -553,6 +772,41 @@ describe("TrendsView — dose", () => {
     // r1-l1, then a break for r2, then l2-r3: two separate runs.
     expect(line.getAttribute("d")!.match(/M/g)).toHaveLength(2);
     expect(doseSlider().querySelectorAll(".dose__gap")).toHaveLength(1);
+  });
+
+  it("steps: a dose holds level until the shot that changed it, never a slope", () => {
+    render(<Harness shots={sited} />);
+    const d = doseSlider().querySelector(".dose__line")!.getAttribute("d")!;
+    expect(d).not.toMatch(/L/);
+    expect(d).toMatch(/H[\d.]+V[\d.]+/);
+  });
+
+  it("is only the sentence when every shot has the same dose", () => {
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-11-04", doseMg: 50 },
+          { id: "b", date: "2026-11-11", doseMg: 50 },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Dose has stayed at 50 mg.")).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
+  });
+
+  it("keeps the chart for one dose when a shot is missing it, so the dose can be added", () => {
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-11-04", doseMg: 50 },
+          { id: "b", date: "2026-11-11" },
+        ]}
+      />,
+    );
+    expect(doseSlider()).toBeInTheDocument();
+    expect(
+      screen.getByText("Tap or drag along the chart to see the dose of a particular shot."),
+    ).toBeInTheDocument();
   });
 
   it("always labels the current dose, even when another sits right next to it", () => {
@@ -581,7 +835,7 @@ describe("TrendsView — dose", () => {
     fireEvent.keyDown(doseSlider(), { key: "End" });
     fireEvent.keyDown(doseSlider(), { key: "ArrowLeft" });
     fireEvent.keyDown(doseSlider(), { key: "ArrowLeft" });
-    const see = screen.getByRole("button", { name: "See this shot" });
+    const see = seeShot();
     fireEvent.click(see);
     const d = screen.getByRole("dialog", { name: `Shot on ${fmt("2026-11-18")}` });
     fireEvent.click(within(d).getByRole("button", { name: "Add dose" }));
@@ -595,7 +849,7 @@ describe("TrendsView — dose", () => {
   it("returns focus to the dose chart's See this shot when the sheet closes", async () => {
     render(<Harness shots={sited} />);
     fireEvent.keyDown(doseSlider(), { key: "End" });
-    const see = screen.getByRole("button", { name: "See this shot" });
+    const see = seeShot();
     fireEvent.click(see);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
     await act(async () => {
@@ -622,8 +876,15 @@ describe("TrendsView — card order", () => {
     const text = container.textContent ?? "";
     const i = (s: string) => text.indexOf(s);
     expect(i("shots logged")).toBeLessThan(i("taken on the planned day"));
-    expect(i("taken on the planned day")).toBeLessThan(i("had the most"));
-    expect(i("had the most")).toBeLessThan(i("Your current dose"));
+    expect(i("taken on the planned day")).toBeLessThan(i("most common in"));
+    expect(i("most common in")).toBeLessThan(i("Dose changed"));
+  });
+
+  it("states the count as a plain line above the cards, not as a card of its own", () => {
+    render(<Harness shots={yearOfShots} />);
+    const count = screen.getByText("3 shots logged in the last 6 months.");
+    expect(count.closest(".trends__card")).toBeNull();
+    expect(count).toHaveClass("trends__count");
   });
 });
 

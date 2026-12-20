@@ -26,9 +26,11 @@ import {
 } from "../utils/trends";
 import {
   answeredFields,
-  fieldsReadout,
+  fieldSummary,
+  fieldsCallout,
   offDaysSegments,
-  timingReadoutFull,
+  timingCallout,
+  fieldsSentence,
   waitingLine,
   emptyFieldsLine,
 } from "../utils/trendsFields";
@@ -40,10 +42,13 @@ import {
   monthTicks,
   pickNearest,
   stripsHeight,
+  unlabelledStripHeight,
   useScrub,
   useWidth,
 } from "./trendsChart";
-import { ReadoutText, StripRows } from "./TrendsStrips";
+import { StripRows } from "./TrendsStrips";
+import { PinLane } from "./TrendsPin";
+import { useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 
@@ -147,11 +152,9 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
         </section>
       ) : (
         <>
-          <section className="trends__card trends__card--count">
-            <p className="trends__count">
-              {shotsLoggedSentence(inRange.length, inForce)}
-            </p>
-          </section>
+          <p className="trends__count">
+            {shotsLoggedSentence(inRange.length, inForce)}
+          </p>
           {inRange.length === 0 ? (
             // Shots exist, just none this recent. Neither chart's own empty
             // line fits: both promise something a future shot will bring.
@@ -162,7 +165,6 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
             <>
               <TimingCard
                 shots={inRange}
-                allShots={shots}
                 fields={onFields}
                 rolling={effectiveScheduleMode(profile) === "rolling"}
                 totalShots={shots.length}
@@ -178,7 +180,6 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
               <OffDaysCard shots={inRange} tracking={false} />
               <FieldsCard
                 shots={inRange}
-                allShots={shots}
                 fields={onFields}
                 today={today}
                 onOpen={openShotFrom}
@@ -223,8 +224,6 @@ const GUTTER = 54; // room for the two-line axis labels
 const PAD_R = 8;
 const PAD_T = 12;
 const PAD_B = 24;
-/** Space between the dots and the strips under them. */
-const STRIPS_GAP = 6;
 
 const DOT_FINE = "var(--accent)";
 const DOT_OFF = "var(--felt-off)";
@@ -239,19 +238,18 @@ function dotColour(p: TimingPoint, keyed: boolean): string {
 
 const TimingCard: React.FC<{
   shots: ShotEntry[];
-  /** Every shot logged, for "the days since your previous shot", which may
-   *  be older than the range in view. */
-  allShots: readonly ShotEntry[];
   /** The opt-in fields switched on. */
   fields: readonly OptionalFieldDef[];
   rolling: boolean;
   totalShots: number;
   today: string;
   onOpen: OpenShot;
-}> = ({ shots, allShots, fields, rolling, totalShots, today, onOpen }) => {
+}> = ({ shots, fields, rolling, totalShots, today, onOpen }) => {
   const points = timingPoints(shots);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps } = useScrub(points.map((p) => p.shot.id));
+  const { index, props: scrubProps, clear } = useScrub(points.map((p) => p.shot.id));
+  const cardRef = useRef<HTMLElement | null>(null);
+  useDismiss(cardRef, index >= 0, clear);
 
   if (points.length === 0) {
     return (
@@ -282,12 +280,11 @@ const TimingCard: React.FC<{
   const X = (iso: string) => GUTTER + 8 + ((at(iso) - x0) / span) * plotW;
   const Y = (d: number) =>
     PAD_T + ((ext - d) / (2 * ext)) * (CHART_H - PAD_T - PAD_B);
-  const r = Math.max(3, Math.min(6, (plotW / points.length) * 0.42));
+  const r = Math.max(2, Math.min(6, (plotW / points.length) * 0.42));
   const sw = r < 4 ? 1.5 : 2;
 
   const selected = index >= 0 ? points[index] : null;
-  const readout = (p: TimingPoint) =>
-    timingReadoutFull(p, fields, allShots, today);
+  const callout = (p: TimingPoint) => timingCallout(p, today);
 
   const xs = points.map((p) => X(p.shot.date));
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
@@ -323,36 +320,10 @@ const TimingCard: React.FC<{
   const order = selected
     ? [...points.filter((p) => p !== selected), selected]
     : points;
-  const stripsH = stripsHeight(strips.length);
 
   return (
-    <section className="trends__card">
-      {/* The picked shot's paragraph takes the headline's place, in the same
-          grid cell, so your finger never covers it and nothing below moves.
-          The key stays put: a legend never disappears (Alec, 2026-12-18). */}
-      <div className="trends__swap">
-        <div
-          className={selected ? "trends__swap-item is-away" : "trends__swap-item"}
-          aria-hidden={selected ? true : undefined}
-        >
-          <p className="trends__headline">{timingHeadline(points)}</p>
-          <p className="trends__hint-line">
-            <span className="trends__hint">
-              Tap or drag along the chart to see a shot.
-            </span>
-          </p>
-        </div>
-        <div
-          className={selected ? "trends__swap-item" : "trends__swap-item is-away"}
-          aria-live="polite"
-        >
-          {selected && (
-            <p className="trends__readout trends__readout--top" data-testid="timing-readout">
-              <ReadoutText text={readout(selected)} />
-            </p>
-          )}
-        </div>
-      </div>
+    <section className="trends__card" ref={cardRef}>
+      <p className="trends__headline">{timingHeadline(points)}</p>
       {keyed && (
         <ul className="trends__key">
           <li>
@@ -372,11 +343,24 @@ const TimingCard: React.FC<{
           </li>
         </ul>
       )}
-      <div ref={wrapRef} className="trends__plot">
+      <PinLane
+        W={W}
+        testId="timing-callout"
+        hint="Tap or drag along the chart to see a particular shot."
+        reserve={{ texts: points.map(callout), see: true }}
+        pick={
+          selected && {
+            cx: X(selected.shot.date),
+            text: callout(selected),
+            onOpen: (el) => onOpen(selected.shot.id, el),
+          }
+        }
+      />
+      <div ref={wrapRef} className="trends__plot trends__plot--laned">
         {/* A slider, because that is what scrubbing is: one value — which shot
             — moved along an axis. It gives arrow keys, Home and End a meaning
             assistive tech already announces, and its valuetext carries the same
-            sentence the readout shows. ONE slider round the dots and the strips
+            sentence the callout shows. ONE slider round the dots and the strips
             under them, so a drag along either moves the same cursor. */}
         <div
           className="trends__chart"
@@ -385,7 +369,13 @@ const TimingCard: React.FC<{
           aria-valuemin={1}
           aria-valuemax={points.length}
           aria-valuenow={selected ? index + 1 : points.length}
-          aria-valuetext={selected ? readout(selected) : "No shot selected"}
+          aria-valuetext={
+            selected
+              ? strips.length
+                ? `${callout(selected)} ${fieldsSentence(selected.shot, strips)}`
+                : callout(selected)
+              : "No shot selected"
+          }
         >
           <svg
             className="trends__svg"
@@ -442,28 +432,28 @@ const TimingCard: React.FC<{
               );
             })}
           </svg>
-          {strips.length > 0 && (
-            <svg
-              className="trends__svg"
-              style={{ marginTop: STRIPS_GAP }}
-              width={W}
-              height={stripsH}
-              viewBox={`0 0 ${W} ${stripsH}`}
-            >
-              <StripRows
-                fields={strips}
-                shots={pointShots}
-                xs={xs}
-                width={W}
-                gutter={GUTTER}
-                padRight={PAD_R}
-                ticks={ticks}
-                cursorX={selected ? X(selected.shot.date) : null}
-                selectedId={selected ? selected.shot.id : null}
-                tracking
-              />
-            </svg>
-          )}
+          {strips.map((f) => {
+            const h = unlabelledStripHeight();
+            return (
+              <div key={f.id}>
+                <p className="trends__part">{fieldSummary(pointShots, f)}</p>
+                <svg className="trends__svg" width={W} height={h} viewBox={`0 0 ${W} ${h}`}>
+                  <StripRows
+                    fields={[f]}
+                    shots={pointShots}
+                    xs={xs}
+                    width={W}
+                    gutter={GUTTER}
+                    padRight={PAD_R}
+                    ticks={ticks}
+                    cursorX={selected ? X(selected.shot.date) : null}
+                    selectedId={selected ? selected.shot.id : null}
+                    labelled={false}
+                  />
+                </svg>
+              </div>
+            );
+          })}
         </div>
       </div>
       {/* Hints under a chart match the site chart's: small and muted. */}
@@ -474,18 +464,6 @@ const TimingCard: React.FC<{
         </p>
       )}
       {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
-      {/* Reserved, so picking a shot doesn't push the cards below down. */}
-      <p className="trends__see-slot">
-        {selected && (
-          <button
-            type="button"
-            className="link-button trends__see"
-            onClick={(e) => onOpen(selected.shot.id, e.currentTarget)}
-          >
-            See this shot
-          </button>
-        )}
-      </p>
     </section>
   );
 };
@@ -504,6 +482,10 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   tracking,
 }) => {
   const [picked, setPicked] = useState<OffDaysPattern | null>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const laneRef = useRef<HTMLDivElement | null>(null);
+  const [laneW, laneWRef] = useLaneWidth();
+  useDismiss(cardRef, picked !== null, () => setPicked(null));
   const tally = offDaysTally(shots);
   const segments = offDaysSegments(tally);
   if (tracking && segments.length === 0) return null;
@@ -520,13 +502,40 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   }
   const total = tally.answered;
   const of = (n: number) => `${n} of ${total} ${total === 1 ? "shot" : "shots"}`;
+  const text = (x: { label: string; count: number }) => `${x.label}: ${of(x.count)}.`;
   const sel = segments.find((s) => s.pattern === picked) ?? null;
   return (
-    <section className="trends__card">
+    <section className="trends__card" ref={cardRef}>
       <p className="trends__headline">{offDaysHeadline(tally)}</p>
       {segments.length > 0 && (
         <>
-          {/* The same columns, scale and tap readout as the site chart. */}
+          <PinLane
+            laneRef={(el) => {
+              laneRef.current = el;
+              laneWRef(el);
+            }}
+            W={laneW}
+            testId="offdays-callout"
+            hint={BAR_HINT}
+            reserve={{ texts: segments.map(text), chart: () => cardRef.current }}
+            pick={
+              sel && {
+                cx: 0,
+                anchor: () =>
+                  cardRef.current?.querySelector(".sitebars__group.is-selected .sitebars__bar") ?? null,
+                text: text(sel),
+                rest: (left, w, h) =>
+                  restAbove(
+                    laneRef.current,
+                    cardRef.current,
+                    [...(cardRef.current?.querySelectorAll(".sitebars__bar.is-selected") ?? [])],
+                    left,
+                    w,
+                    h,
+                  ),
+              }
+            }
+          />
           <div className="sitebars sitebars--answers">
             <div className="sitebars__axis" aria-hidden="true">
               <span>All shots</span>
@@ -537,36 +546,30 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
               {segments.map((s) => {
                 const on = picked === s.pattern;
                 return (
-                  <div key={s.pattern} className="sitebars__group">
-                    <div className="sitebars__bars">
-                      <button
-                        type="button"
-                        data-answer={s.pattern}
+                  <button
+                    key={s.pattern}
+                    type="button"
+                    data-answer={s.pattern}
+                    className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
+                    aria-pressed={on}
+                    aria-label={`${s.label}: ${of(s.count)}`}
+                    onClick={() => setPicked(s.pattern)}
+                  >
+                    <span className="sitebars__bars" aria-hidden="true">
+                      <span
                         data-tone={s.tone}
                         className={`sitebars__bar sitebars__bar--wide sitebars__bar--${s.tone}${
                           on ? " is-selected" : ""
                         }`}
-                        aria-pressed={on}
-                        aria-label={`${s.label}: ${of(s.count)}`}
                         style={{ "--h": `${(s.count / total) * 100}%` } as React.CSSProperties}
-                        onClick={() => setPicked(on ? null : s.pattern)}
                       />
-                    </div>
-                    <span className="sitebars__label">{s.label}</span>
-                  </div>
+                    </span>
+                    <span className="sitebars__label" aria-hidden="true">{s.label}</span>
+                  </button>
                 );
               })}
             </div>
           </div>
-          <p className="trends__readout">
-            {sel ? (
-              <span>
-                <ReadoutText text={`${sel.label}: ${of(sel.count)}.`} />
-              </span>
-            ) : (
-              <span className="trends__hint">Tap a bar to see its count.</span>
-            )}
-          </p>
         </>
       )}
     </section>
@@ -583,13 +586,14 @@ const FIELDS_PAD_T = 4;
  */
 const FieldsCard: React.FC<{
   shots: ShotEntry[];
-  allShots: readonly ShotEntry[];
   fields: readonly OptionalFieldDef[];
   today: string;
   onOpen: OpenShot;
-}> = ({ shots, allShots, fields, today, onOpen }) => {
+}> = ({ shots, fields, today, onOpen }) => {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id));
+  const { index, props: scrubProps, clear } = useScrub(shots.map((s) => s.id));
+  const cardRef = useRef<HTMLElement | null>(null);
+  useDismiss(cardRef, index >= 0, clear);
   if (fields.length === 0 || shots.length === 0) return null;
   const strips = answeredFields(shots, fields);
   const waiting = fields.filter((f) => !strips.includes(f));
@@ -611,14 +615,30 @@ const FieldsCard: React.FC<{
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
   const H = stripsHeight(strips.length) + FIELDS_PAD_T;
   const selected = index >= 0 ? shots[index] : null;
-  const readout = (s: ShotEntry) => fieldsReadout(s, strips, allShots, today);
+  const callout = (s: ShotEntry) => fieldsCallout(s, strips, today);
   const names = strips
     .map((f, i) => (i === 0 ? f.name : f.name.toLowerCase()))
     .join(" and ");
 
   return (
-    <section className="trends__card">
-      <div ref={wrapRef} className="trends__plot">
+    <section className="trends__card" ref={cardRef}>
+      <p className="trends__headline">
+        {strips.map((f) => fieldSummary(shots, f)).filter(Boolean).join(" ")}
+      </p>
+      <PinLane
+        W={W}
+        testId="fields-callout"
+        hint={`Tap or drag along the chart to see ${names.toLowerCase()} for a particular shot.`}
+        reserve={{ texts: shots.map(callout), see: true }}
+        pick={
+          selected && {
+            cx: X(selected.date),
+            text: callout(selected),
+            onOpen: (el) => onOpen(selected.id, el),
+          }
+        }
+      />
+      <div ref={wrapRef} className="trends__plot trends__plot--laned">
         <svg
           className="trends__chart"
           width={W}
@@ -629,7 +649,7 @@ const FieldsCard: React.FC<{
           aria-valuemin={1}
           aria-valuemax={shots.length}
           aria-valuenow={selected ? index + 1 : shots.length}
-          aria-valuetext={selected ? readout(selected) : "No shot selected"}
+          aria-valuetext={selected ? callout(selected) : "No shot selected"}
         >
           <g transform={`translate(0 ${FIELDS_PAD_T})`}>
             <StripRows
@@ -642,32 +662,12 @@ const FieldsCard: React.FC<{
               ticks={ticks}
               cursorX={selected ? X(selected.date) : null}
               selectedId={selected ? selected.id : null}
-              tracking={false}
+              labelled
             />
           </g>
         </svg>
       </div>
       {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
-      <p className="trends__readout" data-testid="fields-readout">
-        {selected ? (
-          <>
-            <span>
-              <ReadoutText text={readout(selected)} />
-            </span>{" "}
-            <button
-              type="button"
-              className="link-button trends__see"
-              onClick={(e) => onOpen(selected.id, e.currentTarget)}
-            >
-              See this shot
-            </button>
-          </>
-        ) : (
-          <span className="trends__hint">
-            Tap or drag along the chart to see a shot.
-          </span>
-        )}
-      </p>
     </section>
   );
 };

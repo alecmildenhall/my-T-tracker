@@ -39,13 +39,21 @@ export function sitesUsed(shots: readonly ShotEntry[]): SiteRef[] {
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
-/** "Your last shot was in your right thigh." for Home: the most recent shot
- *  by date and time, and null when THAT shot has no site — an older shot's
- *  site is not offered in its place, since the line is about the last shot. */
-export function lastShotSiteSentence(shots: readonly ShotEntry[]): string | null {
+/** "Your last shot was on Dec 17, in your right thigh." for Home: the most
+ *  recent shot by date and time, its date without this year's year, and its
+ *  site when THAT shot has one. An older shot's site is never offered in its
+ *  place, since the line is about the last shot. Null with no shots. */
+export function lastShotSentence(
+  shots: readonly ShotEntry[],
+  today: string,
+): string | null {
   const latest = sortShots([...shots], "newest")[0];
-  const ref = latest ? siteOf(latest) : null;
-  return ref ? `Your last shot was in your ${ref.label}.` : null;
+  if (!latest) return null;
+  const date = formatDateForDisplay(latest.date, today);
+  const ref = siteOf(latest);
+  return ref
+    ? `Your last shot was on ${date}, in your ${ref.label}.`
+    : `Your last shot was on ${date}.`;
 }
 
 /* --------------------------------------------- pain, lumps, soreness by site */
@@ -67,14 +75,17 @@ export interface SiteMeasure {
   verb: (plural: boolean) => string;
 }
 
-/** In a fixed order, with colours validated as a set for this dark surface. */
+/** In a fixed order, with colours validated as a set for this dark surface
+ *  (dataviz validator, all pairs, 2026-12-20). None reuses a colour that
+ *  means something else in Trends: orange is "felt off", blue "felt fine",
+ *  teal cramping. */
 export const SITE_MEASURES: readonly SiteMeasure[] = [
   {
     id: "pain",
     label: "Moderate/severe pain",
     noun: "pain",
     question: "injection pain",
-    colour: "#338ced",
+    colour: "#e24d8b",
     answered: (s) => isPainLevel(s.pain),
     counts: (s) => s.pain === "moderate" || s.pain === "severe",
     verb: () => "had moderate or severe pain",
@@ -84,7 +95,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     label: "Lump",
     noun: "lumps",
     question: "lump",
-    colour: "#e76624",
+    colour: "#d28e05",
     answered: (s) => typeof s.afterLump === "boolean",
     counts: (s) => s.afterLump === true,
     verb: () => "left a lump",
@@ -94,7 +105,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     label: "Sore for days",
     noun: "soreness",
     question: "soreness",
-    colour: "#00a888",
+    colour: "#9887ef",
     answered: (s) => isSorenessDuration(s.afterSoreness),
     counts: (s) =>
       s.afterSoreness === "several-days" || s.afterSoreness === "week-plus",
@@ -158,8 +169,9 @@ const listJoin = (a: string[]) =>
   a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
 
 /**
- * "Your right glute had the most pain and soreness. Your left glute had the
- * most lumps." A site is named for a measure only when it alone has the
+ * "Pain and soreness were most common in your right glute, and lumps in your
+ * left glute." Leads with what is measured, since the chart has no title
+ * (Alec, 2026-12-20), in the fixed order pain, lumps, soreness. A site is named for a measure only when it alone has the
  * highest share, and only when that share is above zero. With a single site
  * there is nothing to compare, so it says the counts instead.
  */
@@ -189,12 +201,17 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
     winners.set(key, [...(winners.get(key) ?? []), m.noun]);
   }
   if (winners.size === 0) return "No shot site stood out.";
-  return [...winners.entries()]
-    .map(([key, nouns]) => {
-      const label = used.find((u) => u.key === key)!.label;
-      return `Your ${label} had the most ${listJoin(nouns)}.`;
-    })
-    .join(" ");
+  // Measure first: "Pain was most common in your left thigh, and lumps and
+  // soreness in your right glute." Groups follow the fixed measure order.
+  const clauses = [...winners.entries()].map(([key, nouns], i) => {
+    const label = used.find((u) => u.key === key)!.label;
+    const subject = listJoin(nouns);
+    if (i > 0) return `${subject} in your ${label}`;
+    const verb = nouns.length > 1 ? "were" : "was";
+    return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} most common in your ${label}`;
+  });
+  const last = clauses.pop()!;
+  return clauses.length ? `${clauses.join(", ")}, and ${last}.` : `${last}.`;
 }
 
 /* -------------------------------------------------------------------- dose */
@@ -202,7 +219,8 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
 const hasDose = (s: ShotEntry): s is ShotEntry & { doseMg: number } =>
   typeof s.doseMg === "number";
 
-/** "Your current dose is 60 mg, changed from 50 mg on Nov 8." Null when no
+/** "Dose changed from 50 mg to 60 mg on Nov 8.", or "Dose has stayed at
+ *  60 mg.", led by the measure like every chart headline. Null when no
  *  shot has a dose. Shots without one are skipped, never read as a change. */
 export function doseHeadline(
   shots: readonly ShotEntry[],
@@ -213,17 +231,18 @@ export function doseHeadline(
   const cur = dosed[dosed.length - 1].doseMg;
   for (let i = dosed.length - 1; i > 0; i--) {
     if (dosed[i].doseMg !== dosed[i - 1].doseMg) {
-      return `Your current dose is ${cur} mg, changed from ${
-        dosed[i - 1].doseMg
-      } mg on ${formatDateForDisplay(dosed[i].date, today)}.`;
+      return `Dose changed from ${dosed[i - 1].doseMg}\u00a0mg to ${cur}\u00a0mg on ${formatDateForDisplay(
+        dosed[i].date,
+        today,
+      )}.`;
     }
   }
-  return `Your current dose is ${cur} mg.`;
+  return `Dose has stayed at ${cur}\u00a0mg.`;
 }
 
 export function doseReadout(shot: ShotEntry, today: string): string {
   const date = formatDateForDisplay(shot.date, today);
   return hasDose(shot)
-    ? `${date}: ${shot.doseMg} mg.`
+    ? `${date}: dose was ${shot.doseMg}\u00a0mg.`
     : `${date}: no dose entered.`;
 }

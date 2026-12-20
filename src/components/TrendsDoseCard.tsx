@@ -14,7 +14,9 @@ import {
   useWidth,
 } from "./trendsChart";
 import type { OpenShot } from "./TrendsView";
-import { ReadoutText } from "./TrendsStrips";
+import { useRef } from "react";
+import { PinLane } from "./TrendsPin";
+import { useDismiss } from "./trendsCallout";
 
 const GUTTER = 64;
 const PAD_R = 10;
@@ -33,7 +35,9 @@ export const DoseCard: React.FC<{
   onOpen: OpenShot;
 }> = ({ shots, today, onOpen }) => {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id));
+  const { index, props: scrubProps, clear } = useScrub(shots.map((s) => s.id));
+  const cardRef = useRef<HTMLElement | null>(null);
+  useDismiss(cardRef, index >= 0, clear);
 
   const headline = doseHeadline(shots, today);
   if (headline === null) {
@@ -85,7 +89,8 @@ export const DoseCard: React.FC<{
   let pen = false;
   for (const s of shots) {
     if (hasDose(s)) {
-      path += `${pen ? "L" : "M"}${X(s.date)},${Y(s.doseMg)}`;
+      // A step: the dose holds until the shot that changed it.
+      path += pen ? `H${X(s.date)}V${Y(s.doseMg)}` : `M${X(s.date)},${Y(s.doseMg)}`;
       pen = true;
     } else {
       pen = false;
@@ -93,12 +98,33 @@ export const DoseCard: React.FC<{
   }
 
   const selected = index >= 0 ? shots[index] : null;
+  // One dose, every shot answered: the sentence says it all, so no chart.
+  if (values.length === 1 && !missing) {
+    return (
+      <section className="trends__card">
+        <p className="trends__headline">{headline}</p>
+      </section>
+    );
+  }
   const r = Math.max(2.5, Math.min(4, (plotW / shots.length) * 0.35));
 
   return (
-    <section className="trends__card">
+    <section className="trends__card" ref={cardRef}>
       <p className="trends__headline">{headline}</p>
-      <div ref={wrapRef} className="trends__plot">
+      <PinLane
+        W={W}
+        testId="dose-callout"
+        hint="Tap or drag along the chart to see the dose of a particular shot."
+        reserve={{ texts: shots.map((s) => doseReadout(s, today)), see: true }}
+        pick={
+          selected && {
+            cx: X(selected.date),
+            text: doseReadout(selected, today),
+            onOpen: (el) => onOpen(selected.id, el),
+          }
+        }
+      />
+      <div ref={wrapRef} className="trends__plot trends__plot--laned">
         <svg
           className="trends__chart"
           width={W}
@@ -171,24 +197,6 @@ export const DoseCard: React.FC<{
           })}
         </svg>
       </div>
-      <p className="trends__readout">
-        {selected ? (
-          <>
-            <span><ReadoutText text={doseReadout(selected, today)} /></span>{" "}
-            <button
-              type="button"
-              className="link-button trends__see"
-              onClick={(e) => onOpen(selected.id, e.currentTarget)}
-            >
-              See this shot
-            </button>
-          </>
-        ) : (
-          <span className="trends__hint">
-            Tap or drag along the chart to see a shot.
-          </span>
-        )}
-      </p>
     </section>
   );
 };

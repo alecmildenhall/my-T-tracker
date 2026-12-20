@@ -3,7 +3,9 @@
 // lives in utils/trendsSites.ts, settled in the prototype. The rotation grid
 // that used to sit beside it was cut to one line on Home ("Your last shot was
 // in your right glute."), to keep Trends from piling up charts.
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { PinLane } from "./TrendsPin";
+import { useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
 import type { ShotEntry } from "../types/shot";
 import {
   measureSentence,
@@ -15,9 +17,8 @@ import {
   sitesUsed,
   SITE_MEASURES,
 } from "../utils/trendsSites";
-import { ReadoutText } from "./TrendsStrips";
 
-/** "right glute" → "Right glute", to lead a readout like the charts' dates. */
+/** "right glute" → "Right glute", to lead a callout like the charts' dates. */
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* ------------------------------------------- pain, lumps, soreness by site */
@@ -27,6 +28,10 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const laneRef = useRef<HTMLDivElement | null>(null);
+  const [laneW, laneWRef] = useLaneWidth();
+  useDismiss(cardRef, picked !== null, () => setPicked(null));
   const sited = shots.filter((s) => siteOf(s) !== null);
 
   if (sited.length === 0) {
@@ -77,20 +82,22 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     u,
     cols: ms.map((m) => ({ m, st: siteStats(sited, u.key, m) })),
   }));
-  const sel = (() => {
-    if (!picked) return null;
-    for (const b of bars) {
-      for (const c of b.cols) {
-        if (`${b.u.key}|${c.m.id}` === picked) return { u: b.u, ...c };
-      }
-    }
-    return null;
-  })();
+  const sel = bars.find((b) => b.u.key === picked) ?? null;
+  const text = (b: (typeof bars)[number]) =>
+    `${capitalize(b.u.label)}: ` +
+    b.cols
+      .map(({ m, st }) =>
+        st.total
+          ? `${m.label.toLowerCase()} ${st.yes} of ${st.total} ${st.total === 1 ? "shot" : "shots"}`
+          : `${m.label.toLowerCase()} not answered`,
+      )
+      .join(", ") +
+    ".";
 
   const hint = siteHint(false, SITE_MEASURES.filter((m) => !ms.includes(m)));
 
   return (
-    <section className="trends__card">
+    <section className="trends__card" ref={cardRef}>
       <p className="trends__headline">{siteHeadline(sited)}</p>
       <ul className="trends__key">
         {ms.map((m) => (
@@ -100,6 +107,36 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           </li>
         ))}
       </ul>
+      <PinLane
+        laneRef={(el) => {
+          laneRef.current = el;
+          laneWRef(el);
+        }}
+        W={laneW}
+        testId="site-callout"
+        hint={BAR_HINT}
+        reserve={{ texts: bars.map(text), chart: () => cardRef.current }}
+        pick={
+          sel && {
+            cx: 0,
+            anchor: () => cardRef.current?.querySelector(".sitebars__group.is-selected .sitebars__bars") ?? null,
+            text: text(sel),
+            rest: (left, w, h) =>
+              restAbove(
+                laneRef.current,
+                cardRef.current,
+                [
+                  ...(cardRef.current?.querySelectorAll(
+                    ".sitebars__group.is-selected .sitebars__bar.is-selected",
+                  ) ?? []),
+                ],
+                left,
+                w,
+                h,
+              ),
+          }
+        }
+      />
       <div className="sitebars">
         <div className="sitebars__axis" aria-hidden="true">
           <span>All shots</span>
@@ -107,52 +144,41 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           <span>No shots</span>
         </div>
         <div className="sitebars__plot">
-          {bars.map(({ u, cols }) => (
-            <div key={u.key} className="sitebars__group">
-              <div className="sitebars__bars">
-                {cols.map(({ m, st }) => {
-                  if (st.total === 0) {
-                    return <span key={m.id} className="sitebars__bar is-empty" aria-hidden="true" />;
-                  }
-                  const id = `${u.key}|${m.id}`;
-                  const on = picked === id;
-                  return (
-                    <button
+          {bars.map((bar) => {
+            const { u, cols } = bar;
+            const on = picked === u.key;
+            const n = sited.filter((x) => siteOf(x)?.key === u.key).length;
+            return (
+              <button
+                key={u.key}
+                type="button"
+                className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
+                aria-pressed={on}
+                aria-label={text(bar)}
+                onClick={() => setPicked(u.key)}
+              >
+                <span className="sitebars__bars" aria-hidden="true">
+                  {cols.map(({ m, st }) => (
+                    <span
                       key={m.id}
-                      type="button"
-                      className={`sitebars__bar${on ? " is-selected" : ""}`}
-                      aria-pressed={on}
-                      aria-label={`${u.label}, ${m.label}: ${st.yes} of ${st.total} ${
-                        st.total === 1 ? "shot" : "shots"
-                      }`}
+                      className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
                       style={
                         {
-                          "--h": `${(st.yes / st.total) * 100}%`,
+                          "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
                           "--c": m.colour,
                         } as React.CSSProperties
                       }
-                      onClick={() => setPicked(on ? null : id)}
                     />
-                  );
-                })}
-              </div>
-              <span className="sitebars__label">{u.label}</span>
-            </div>
-          ))}
+                  ))}
+                </span>
+                <span className="sitebars__label" aria-hidden="true">{u.label}</span>
+                <span className="sitebars__n" aria-hidden="true">{`${n} ${n === 1 ? "shot" : "shots"}`}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       {hint && <p className="trends__basis">{hint}</p>}
-      <p className="trends__readout">
-        {sel ? (
-          <span>
-            <ReadoutText
-              text={`${capitalize(sel.u.label)}: ${measureSentence(sel.m, sel.st.yes, sel.st.total)}`}
-            />
-          </span>
-        ) : (
-          <span className="trends__hint">Tap a bar to see its count.</span>
-        )}
-      </p>
     </section>
   );
 };

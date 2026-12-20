@@ -1,0 +1,105 @@
+// src/components/trendsCallout.ts
+//
+// The non-component half of the pinned callout (TrendsPin.tsx): the bar-chart
+// hint, the lane width hook, dismissal, and where a bar callout rests.
+import type React from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { useWidth } from "./trendsChart";
+import { handOffFocus } from "../utils/focus";
+
+export const BAR_HINT = "Tap a bar to see the number of shots.";
+
+/** Width of a callout lane, for placing the callout in real pixels. */
+export function useLaneWidth(): [number, (el: HTMLDivElement | null) => void] {
+  const [ref, w] = useWidth<HTMLDivElement>();
+  return [w, ref];
+}
+
+/** A press on any of these keeps a callout open. */
+const KEEP = '[role="slider"], .sitebars, .pin';
+
+/**
+ * Closes a pick on a press anywhere except a chart or the callout, inside the
+ * card or out, or on Escape while focus is in the card. Re-tapping a mark, a
+ * tap between bars and a tap on a bar's label all keep it (Alec, 2026-12-19).
+ *
+ * A press inside a dialog is not a tap off the chart: the shot's sheet sits
+ * over it, and its callout is where focus goes back when the sheet closes.
+ * Escape on the callout itself removes the element holding focus, so focus
+ * moves to the chart first.
+ */
+export function useDismiss(
+  cardRef: React.RefObject<HTMLElement | null>,
+  open: boolean,
+  close: () => void,
+) {
+  const fn = useRef(close);
+  useLayoutEffect(() => {
+    fn.current = close;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => {
+      const card = cardRef.current;
+      if (!card) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('[role="dialog"]')) return;
+      const hit = target?.closest(KEEP);
+      if (!hit || !card.contains(hit)) fn.current();
+    };
+    const key = (e: KeyboardEvent) => {
+      const card = cardRef.current;
+      if (e.key !== "Escape" || !card?.contains(document.activeElement)) return;
+      if (document.activeElement?.closest(".pin")) {
+        handOffFocus(card.querySelector<HTMLElement>('[role="slider"]'), card);
+      }
+      fn.current();
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [cardRef, open]);
+}
+
+/** Where a bar callout sits in its lane: its top, and the lane height its
+ *  leader runs down to. */
+export type Rest = (left: number, w: number, h: number) => { top: number; height: number };
+
+/** The top of a column's coloured part, not of its whole tap area. */
+export function barTop(el: Element): number {
+  const r = el.getBoundingClientRect();
+  const h = (el as HTMLElement).style.getPropertyValue("--h").trim();
+  const pct = h.endsWith("%") ? parseFloat(h) / 100 : 0;
+  return r.bottom - Math.max(2, r.height * pct);
+}
+
+/**
+ * A bar callout rests just above the tapped bars, lifted to clear any taller
+ * bar it would cover. Measured from the lane's own top, at the moment the
+ * callout is placed, so it reads the real layout rather than predicting it.
+ */
+export function restAbove(
+  lane: HTMLElement | null,
+  chart: HTMLElement | null,
+  picked: Element[],
+  left: number,
+  w: number,
+  h: number,
+): { top: number; height: number } {
+  if (!lane || !chart) return { top: 0, height: h + 12 };
+  const L = lane.getBoundingClientRect();
+  const a = L.left + left - 4;
+  const b = L.left + left + w + 4;
+  const under = [...chart.querySelectorAll(".sitebars__bar")].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.right > a && r.left < b;
+  });
+  const tallest = Math.min(...under.map(barTop), Infinity);
+  const target = picked.length ? Math.min(...picked.map(barTop)) : tallest;
+  const top = Math.max(0, Math.min(tallest, target) - L.top - h - 8);
+  return { top, height: Math.max(h + 6, target - L.top - top) };
+}
+
