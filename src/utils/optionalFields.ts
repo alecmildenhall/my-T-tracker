@@ -67,7 +67,10 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     name: "Cramping",
     // Not "menstrual cramping": on T it often comes with no period at all, so
     // that word would mislabel exactly the people most likely to use this.
-    hint: "Track cramping with your shots",
+    // "Pelvic" (Alec, 2026-12-20) says WHERE without saying why: it is the
+    // term clinicians and trans care research use for this on testosterone,
+    // and it rules out a stomach ache or a leg cramp.
+    hint: "Track pelvic cramping with your shots",
     answers: CRAMPING_LEVELS.map((value) => ({
       value,
       label: CRAMPING_LABELS[value],

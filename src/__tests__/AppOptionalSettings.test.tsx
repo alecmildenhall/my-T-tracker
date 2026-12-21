@@ -46,7 +46,7 @@ describe("Settings: optional bleeding and cramping tracking", () => {
     expect(s.textContent).toBe(
       "Optional bleeding and cramping tracking" +
         "BleedingTrack spotting or menstrual bleeding with your shots" +
-        "CrampingTrack cramping with your shots",
+        "CrampingTrack pelvic cramping with your shots",
     );
   });
 

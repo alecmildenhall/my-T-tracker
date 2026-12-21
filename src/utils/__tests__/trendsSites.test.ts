@@ -190,10 +190,16 @@ describe("pain, lumps and soreness by site", () => {
   });
 
   it("colors each measure with its own hue, none borrowed from another chart's meaning", () => {
-    // Validated as a set on the dark card surface (dataviz validator, all pairs).
-    expect(SITE_MEASURES.map((m) => m.colour)).toEqual(["#e24d8b", "#d28e05", "#9887ef"]);
+    // Each is a theme token, so light and dark mode get their own validated
+    // steps (dataviz validator, all pairs, on each theme's card). The values
+    // and their contrast are pinned in themeTokens.test.ts.
+    expect(SITE_MEASURES.map((m) => m.colour)).toEqual([
+      "var(--site-pain)",
+      "var(--site-lump)",
+      "var(--site-sore)",
+    ]);
     // Orange means "felt off", blue "felt fine", teal is cramping: never reused.
-    for (const taken of ["#e76624", "#338ced", "#00a888"]) {
+    for (const taken of ["var(--felt-off)", "var(--chart-fine)", "var(--cramping-bar)"]) {
       expect(SITE_MEASURES.map((m) => m.colour)).not.toContain(taken);
     }
   });

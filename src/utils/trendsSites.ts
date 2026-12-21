@@ -75,8 +75,9 @@ export interface SiteMeasure {
   verb: (plural: boolean) => string;
 }
 
-/** In a fixed order, with colours validated as a set for this dark surface
- *  (dataviz validator, all pairs, 2026-12-20). None reuses a colour that
+/** In a fixed order. Each colour is a theme token (--site-*), with its own
+ *  step for light and dark, validated as a set on each theme's card (dataviz
+ *  validator, all pairs, 2026-12-20). None reuses a colour that
  *  means something else in Trends: orange is "felt off", blue "felt fine",
  *  teal cramping. */
 export const SITE_MEASURES: readonly SiteMeasure[] = [
@@ -85,7 +86,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     label: "Moderate/severe pain",
     noun: "pain",
     question: "injection pain",
-    colour: "#e24d8b",
+    colour: "var(--site-pain)",
     answered: (s) => isPainLevel(s.pain),
     counts: (s) => s.pain === "moderate" || s.pain === "severe",
     verb: () => "had moderate or severe pain",
@@ -95,7 +96,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     label: "Lump",
     noun: "lumps",
     question: "lump",
-    colour: "#d28e05",
+    colour: "var(--site-lump)",
     answered: (s) => typeof s.afterLump === "boolean",
     counts: (s) => s.afterLump === true,
     verb: () => "left a lump",
@@ -105,7 +106,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     label: "Sore for days",
     noun: "soreness",
     question: "soreness",
-    colour: "#9887ef",
+    colour: "var(--site-sore)",
     answered: (s) => isSorenessDuration(s.afterSoreness),
     counts: (s) =>
       s.afterSoreness === "several-days" || s.afterSoreness === "week-plus",

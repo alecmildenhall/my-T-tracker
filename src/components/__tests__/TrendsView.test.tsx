@@ -107,7 +107,7 @@ describe("TrendsView — empty and short histories", () => {
     expect(
       screen.queryByRole("group", { name: /time range/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("1 shot logged.")).toBeInTheDocument();
+    expect(screen.getByText("1 shot logged in total.")).toBeInTheDocument();
   });
 
   it("waits for a second shot before drawing timing on a rolling rhythm", () => {
@@ -163,7 +163,7 @@ describe("TrendsView — range", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("4 shots logged.")).toBeInTheDocument();
+    expect(screen.getByText("4 shots logged in total.")).toBeInTheDocument();
   });
 });
 
@@ -772,6 +772,34 @@ describe("TrendsView — dose", () => {
     // r1-l1, then a break for r2, then l2-r3: two separate runs.
     expect(line.getAttribute("d")!.match(/M/g)).toHaveLength(2);
     expect(doseSlider().querySelectorAll(".dose__gap")).toHaveLength(1);
+  });
+
+  it("7: draws no dot per shot, only one on the shot you pick", () => {
+    // A dot on every shot crowded a busy line at All.
+    render(<Harness shots={sited} />);
+    const s = doseSlider();
+    expect(s.querySelectorAll(".dose__dot")).toHaveLength(0);
+    fireEvent.keyDown(s, { key: "End" });
+    expect(s.querySelectorAll(".dose__dot")).toHaveLength(1);
+    expect(s.querySelector(".dose__dot")).toHaveClass("trends__dot--on");
+  });
+
+  it("7: still marks a dosed shot that has no line to sit on", () => {
+    // With dots only on the picked shot, a dosed shot between two undosed ones
+    // drew nothing at all: its line is a bare moveto, which paints nothing.
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-11-04", doseMg: 100 },
+          { id: "b", date: "2026-11-11" },
+          { id: "c", date: "2026-11-18" },
+          { id: "d", date: "2026-11-25", doseMg: 50 },
+          { id: "e", date: "2026-12-02", doseMg: 60 },
+        ]}
+      />,
+    );
+    // "a" stands alone; "d" and "e" are joined by a line, so need no dot.
+    expect(doseSlider().querySelectorAll(".dose__dot")).toHaveLength(1);
   });
 
   it("steps: a dose holds level until the shot that changed it, never a slope", () => {

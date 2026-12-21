@@ -1,9 +1,17 @@
 // src/App.tsx
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { ShotForm, type ShotDraft } from "./components/ShotForm";
 import { Settings, type SettingsLanding } from "./components/Settings";
 import { Greeting, ACKNOWLEDGEMENT } from "./components/Greeting";
+import { TitleWave } from "./components/TitleWave";
+import { useDisplaySettings } from "./hooks/useDisplaySettings";
 import { TabBar } from "./components/TabBar";
 import { RecentShots } from "./components/RecentShots";
 import { FirstShotCard } from "./components/FirstShotCard";
@@ -43,6 +51,9 @@ const VIEW_TITLES: Record<View, string> = {
 const App: React.FC = () => {
   const { shots, addShot, updateShot, deleteShot } = useShotsContext();
   const { profile, setScheduleAnchor, updateProfile } = useProfileContext();
+  // Light or dark, and the app icon. Owned here, once, and handed to Settings,
+  // so the page and the Settings controls read the same stored value.
+  const display = useDisplaySettings();
   const exportBackup = useBackupExport();
   // Home's one line about the last shot: when, and where, so you can pick the
   // next site. Replaced the Trends rotation grid (decided 2026-12-18); the
@@ -175,20 +186,24 @@ const App: React.FC = () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, []);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  /** The greeting, while Home is showing. Home's title is visually hidden
+   *  (the greeting is the title you see), so this is Home's visible top. */
+  const greetingRef = useRef<HTMLParagraphElement>(null);
   /** The selected Trends / History segment, while that tab is showing. */
   const segmentTabRef = useRef<HTMLButtonElement | null>(null);
   /**
    * Where focus goes when it has nowhere better: the top of whatever screen is
-   * showing. That is the page title on Home and Settings, but the Trends tab's
-   * title is visually hidden (its segments already say where you are), and a
-   * ring on an invisible heading is a keyboard user losing their place — so
-   * there it is the selected segment. Read live, not captured: the Modal and
-   * the storage banner consult it long after the view may have changed.
+   * showing. That is the page title on Settings, but a ring on an invisible
+   * heading is a keyboard user losing their place, so where the title is
+   * visually hidden it is the first thing you see instead: the greeting on
+   * Home (the redesign's title there), the selected segment on Trends. Read
+   * live, not captured: the Modal and the storage banner consult it long after
+   * the view may have changed.
    */
   const screenTopRef = useMemo<React.RefObject<HTMLElement | null>>(
     () => ({
       get current() {
-        return segmentTabRef.current ?? titleRef.current;
+        return segmentTabRef.current ?? greetingRef.current ?? titleRef.current;
       },
     }),
     [],
@@ -486,6 +501,19 @@ const App: React.FC = () => {
     navigate("home");
     setArrivedBySwipe(true); // after navigate, which clears it
   });
+  // The swipe parks focus on the title, which stays mounted across views. On
+  // Home that title is visually hidden now (the greeting is the title you
+  // see), so once Home has rendered, hand focus on to the greeting: a ring on
+  // an invisible heading is a keyboard user losing their place.
+  useLayoutEffect(() => {
+    if (
+      titleRef.current !== null &&
+      document.activeElement === titleRef.current &&
+      screenTopRef.current !== titleRef.current
+    ) {
+      handOffFocus(screenTopRef, titleRef);
+    }
+  }, [view, screenTopRef]);
 
   // Dismissing the sheet (Escape, the Android Back gesture, ✕) keeps whatever was
   // typed and restores it next time — chosen over a "discard?" confirm so an
@@ -680,19 +708,27 @@ const App: React.FC = () => {
           above them was a third label for one place. It stays focusable because
           the swipe back parks focus on it for the instant before Home renders,
           where it is visible again. */}
+        {/* The title is visible only on Settings. On Trends the segments name
+          the screen; on Home the greeting is the title you see (the redesign,
+          Alec 2026-12-20), which also keeps the app's name off the first
+          screen someone nearby might glance at. It stays for screen readers. */}
         <header
-          className={`app-header${view === "history" ? " app-header--no-title" : ""}`}
+          className={`app-header${view !== "settings" ? " app-header--no-title" : ""}`}
         >
           {/* Focusable only as a programmatic target: where focus lands if the
             sheet closes because its shot vanished, so the opener no longer
             exists to restore to (WAI-ARIA APG — never drop focus to <body>). */}
-          <h1
-            className={`app-title${view === "history" ? " visually-hidden" : ""}`}
-            ref={titleRef}
-            tabIndex={-1}
-          >
-            {VIEW_TITLES[view]}
-          </h1>
+          {/* Always the same wrapper, so the h1 never remounts between views:
+            the swipe back parks focus on it across the change. */}
+          <TitleWave show={view === "settings"}>
+            <h1
+              className={`app-title${view !== "settings" ? " visually-hidden" : ""}`}
+              ref={titleRef}
+              tabIndex={-1}
+            >
+              {VIEW_TITLES[view]}
+            </h1>
+          </TitleWave>
         </header>
 
         {/* Above every view, not inside the log sheet: writes fail from logging,
@@ -735,7 +771,10 @@ const App: React.FC = () => {
 
         {view === "home" && (
           <main className="app-main">
-            <Greeting acknowledged={acknowledgedId !== null} />
+            <Greeting
+              ref={greetingRef}
+              acknowledged={acknowledgedId !== null}
+            />
             {/* Gated on there being no shots, which IS the dismissal logic:
               logging one clears it, and so does importing a backup, with no
               flag to store and no special case. */}
@@ -857,6 +896,7 @@ const App: React.FC = () => {
         {view === "settings" && (
           <main className="app-main">
             <Settings
+              display={display}
               landOn={settingsLanding}
               onLanded={() => setSettingsLanding(null)}
             />
@@ -907,7 +947,7 @@ const App: React.FC = () => {
           containing-block problem that keeps the tab bar out. */}
         <footer className="app-footer">
           <small>
-            Stored only in this browser — no accounts, no analytics, no servers.
+            Stored only in this browser. No accounts, no analytics, no servers.
             Built with trans safety and privacy in mind.
           </small>
         </footer>

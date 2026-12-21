@@ -1,41 +1,163 @@
 /* src/styles.css */
 
+/* Nunito, bundled with the app (SIL Open Font License). Never loaded from a
+   CDN: the privacy rules allow local fonts only. */
+@import "@fontsource-variable/nunito/wght.css";
+
+/* ------------------------------------------------------------------------
+   Theme. Every color in this stylesheet comes from one of the two blocks
+   below, and nowhere else (a test reads the stylesheet and holds it to that):
+   one color typed straight into a rule is right in one theme and wrong in the
+   other. index.html sets data-theme before the first paint; App keeps it in
+   step with Settings → Appearance and the device.
+
+   The look is the redesign Alec picked (2026-12-20, "Cozy sketchbook"): warm
+   paper colors, a teal accent, flat cards with a pencil-line edge. Dark mode is
+   warm dark grey rather than black, with cards lighter than the page (Material
+   and Apple both lift surfaces in front by making them lighter).
+
+   Chart colors have their own step per theme, each validated with the dataviz
+   skill on that theme's card: lightness band, chroma floor, color-blind
+   separation and at least 3:1 against the surface. Text colors clear 4.5:1 on
+   every surface they sit on (themeTokens.test.ts computes both).
+   ------------------------------------------------------------------------ */
 :root {
-  --bg: #05060a;
-  --bg-card: #111827;
-  --bg-card-soft: #020617;
-  --border-subtle: #1f2937;
-  --text: #f9fafb;
-  --text-muted: #9ca3af;
-  --accent: #0ea5e9;
-  --accent-soft: rgba(14, 165, 233, 0.15);
-  --danger: #f97373;
-  /* The affirming green. Same hue the primary button already ends on, so the
-     acknowledgement reads as the app's own voice rather than a new signal. */
-  --success: #4ade80;
-  --success-wash: rgba(74, 222, 128, 0.16);
-  /* Injection-pain intensity. "None" is deliberately NEUTRAL rather than green:
-     no pain is an absence, not a success, and green already means "that worked"
-     here (the save wash). Colour rises only as pain does. All four clear 4.5:1
-     on the sheet, and the label always carries the meaning — colour is never
-     the only signal (WCAG 1.4.1). */
-  --pain-none: #94a3b8;
-  --pain-mild: #fcd34d;
-  --pain-moderate: #fb923c;
-  --pain-severe: #f87171;
-  /* Subtle neutral surface, defined once. Used for the resting suggestion chip
-     and for the hover/press ("engaged") fill of neutral buttons, so those
-     surfaces stay in sync and can never drift apart. */
-  --surface-subtle: rgba(148, 163, 184, 0.08);
-  /* Danger hover/press surfaces (engaged-only). */
-  --danger-engaged-bg: rgba(248, 113, 113, 0.18);
-  --danger-engaged-border: rgba(248, 113, 113, 0.85);
-  --radius-lg: 16px;
+  --radius-lg: 18px;
   --radius-md: 10px;
-  --shadow-soft: 0 16px 40px rgba(0, 0, 0, 0.45);
   --font-sans:
-    system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    sans-serif;
+    "Nunito Variable", ui-rounded, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  /* The Appearance previews show each theme as it is, whichever is on. */
+  --preview-light: #f5f0e8;
+  --preview-light-mark: #2f6f6a;
+  --preview-dark: #171513;
+  --preview-dark-mark: #6cc4b9;
+  /* Surfaces: the page, cards in front of it, and form fields. */
+  --bg: #f5f0e8;
+  --bg-card: #fffdf9;
+  --bg-field: #fffdf9;
+  --bg-sheet: #f5f0e8;
+  --bg-card-soft: #f5f0e8;
+  --border-subtle: #e9e0d2;
+  /* Outlines that say "this is a control": 3:1 against page and card. */
+  --border-control: #8b847d;
+  --text: #2b2622;
+  --text-muted: #675d55;
+  --accent: #2f6f6a;
+  --accent-engaged: #245853;
+  --accent-soft: #e4efec;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --danger-engaged: #8f1c13;
+  --on-danger: #ffffff;
+  --danger-soft: rgba(180, 35, 24, 0.08);
+  --danger-line: rgba(180, 35, 24, 0.55);
+  --danger-engaged-bg: rgba(180, 35, 24, 0.12);
+  --danger-engaged-border: rgba(180, 35, 24, 0.85);
+  /* The affirming green: the save confirm and "Logged for you." */
+  --success: #11702a;
+  --on-success: #ffffff;
+  --success-wash: rgba(17, 112, 42, 0.14);
+  --success-line: rgba(17, 112, 42, 0.35);
+  /* Injection pain. "None" is neutral, never green: no pain is an absence,
+     not a success. Moderate is orange and Severe magenta, far enough apart in
+     hue to tell at a glance (Alec found the old pair identical in light). */
+  --pain-none: #5f6670;
+  --pain-mild: #686200;
+  --pain-moderate: #a83800;
+  --pain-severe: #b0127a;
+  --pain-none-soft: rgba(95, 102, 112, 0.1);
+  --pain-mild-soft: rgba(104, 98, 0, 0.1);
+  --pain-moderate-soft: rgba(168, 56, 0, 0.1);
+  --pain-severe-soft: rgba(176, 18, 122, 0.1);
+  --surface-subtle: rgba(139, 132, 125, 0.12);
+  /* Off days on the mood answers' strips: the Trends "felt off" orange,
+     a step darker so it holds 3:1 on the answer rows. */
+  --strip-off: #c4520f;
+  --overlay: rgba(43, 38, 34, 0.45);
+  --scroll-shade: rgba(43, 38, 34, 0.22);
+  --shadow-soft: 0 1px 0 rgba(80, 60, 30, 0.05);
+  --shadow-pop: 0 4px 14px rgba(43, 38, 34, 0.18);
+  --switch-knob: #ffffff;
+  /* Charts. */
+  --chart-fine: #257de0;
+  --felt-off: #e0601f;
+  --not-answered: #7f858d;
+  --chart-rest: #7f858d;
+  --bleeding-bar: #7158e2;
+  --cramping-bar: #00977a;
+  --site-pain: #d6407e;
+  --site-lump: #b77800;
+  --site-sore: #005f8f;
+  --chart-baseline: #8b847d;
+  --chart-grid: rgba(43, 38, 34, 0.1);
+  --chart-selected: #2b2622;
+  --chart-select-wash: rgba(139, 132, 125, 0.14);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* The Appearance previews show each theme as it is, whichever is on. */
+  --preview-light: #f5f0e8;
+  --preview-light-mark: #2f6f6a;
+  --preview-dark: #171513;
+  --preview-dark-mark: #6cc4b9;
+  --bg: #171513;
+  --bg-card: #221f1c;
+  --bg-field: #221f1c;
+  --bg-sheet: #171513;
+  --bg-card-soft: #171513;
+  --border-subtle: #332e29;
+  --border-control: #7f776f;
+  --text: #f1ece5;
+  --text-muted: #a99f94;
+  --accent: #6cc4b9;
+  --accent-engaged: #8ad3ca;
+  --accent-soft: #1d3330;
+  --on-accent: #10201e;
+  --danger: #f58b8b;
+  --danger-engaged: #f8a8a8;
+  --on-danger: #2a0b0b;
+  --danger-soft: rgba(245, 139, 139, 0.12);
+  --danger-line: rgba(245, 139, 139, 0.6);
+  --danger-engaged-bg: rgba(245, 139, 139, 0.2);
+  --danger-engaged-border: rgba(245, 139, 139, 0.85);
+  --success: #6fd38a;
+  --on-success: #10201a;
+  --success-wash: rgba(111, 211, 138, 0.16);
+  --success-line: rgba(111, 211, 138, 0.3);
+  --pain-none: #a3abb5;
+  --pain-mild: #c9d24f;
+  --pain-moderate: #ff8a3d;
+  --pain-severe: #f77bdc;
+  --pain-none-soft: rgba(163, 171, 181, 0.14);
+  --pain-mild-soft: rgba(201, 210, 79, 0.14);
+  --pain-moderate-soft: rgba(255, 138, 61, 0.14);
+  --pain-severe-soft: rgba(247, 123, 220, 0.14);
+  --surface-subtle: rgba(169, 159, 148, 0.1);
+  --strip-off: #e76624;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --scroll-shade: rgba(241, 236, 229, 0.3);
+  --shadow-soft: none;
+  --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --switch-knob: #f1ece5;
+  --chart-fine: #338ced;
+  --felt-off: #e76624;
+  --not-answered: #7c858f;
+  --chart-rest: #7c858f;
+  --bleeding-bar: #8473e6;
+  --cramping-bar: #00a888;
+  --site-pain: #e24d8b;
+  --site-lump: #d28e05;
+  --site-sore: #48c8ec;
+  --chart-baseline: #7f776f;
+  --chart-grid: rgba(241, 236, 229, 0.08);
+  --chart-selected: #ffffff;
+  --chart-select-wash: rgba(169, 159, 148, 0.12);
 }
 
 *,
@@ -45,12 +167,9 @@
 }
 
 html {
-  /* Tells the browser this page is dark, which is not decoration: it is what
+  /* `color-scheme` (light or dark) is set by the theme blocks above: it is what
      paints the surfaces the page does not own — the canvas behind an elastic
-     overscroll bounce, the scrollbar track, and native form controls. Left at
-     `normal` the browser assumes light, which is why scrolling up past the top
-     revealed a white band above a black app. */
-  color-scheme: dark;
+     overscroll bounce, the scrollbar track, and native form controls. */
 
   /* A real base COLOUR, not just the gradient.
      `body` carried only a radial-gradient — a background *image* — and an image
@@ -67,7 +186,7 @@ html {
      This is the second time a gradient's missing base colour has cost a bug; the
      first was the row wash, which animated a background-color underneath an
      opaque background-image and was invisible for its whole 2.2s. */
-  background-color: #020617;
+  background-color: var(--bg);
 
   /* Reserve the scrollbar's space whether or not a scrollbar is showing, so that
      hiding it never changes the layout width. Modal locks the page with
@@ -90,7 +209,7 @@ html {
    under a host's own reset. Repeating it here costs one declaration and makes
    the page's own background independent of load order. */
 :root {
-  background-color: #020617;
+  background-color: var(--bg);
 }
 
 body {
@@ -103,8 +222,7 @@ body {
      it and `body` computed to rgba(0, 0, 0, 0) exactly as before: a comment
      describing the trap, directly above code walking into it. Folding the colour
      into the shorthand makes the ordering impossible to get wrong. */
-  background: radial-gradient(circle at top, #020617, #020617 40%, #000 100%)
-    #020617;
+  background: var(--bg);
   color: var(--text);
   min-height: 100vh;
 }
@@ -175,7 +293,7 @@ body {
 /* Cards */
 
 .shot-form {
-  background: radial-gradient(circle at top left, #111827, #020617 60%);
+  background: var(--bg-sheet);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   padding: 1.25rem 1.25rem 1.5rem;
@@ -288,12 +406,12 @@ input,
 textarea,
 select {
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   padding: 0.55rem 0.6rem;
   min-height: 44px; /* comfortable tap target for phone logging */
   font-size: 0.85rem;
   font-family: inherit;
-  background: var(--bg-card-soft);
+  background: var(--bg-field);
   color: var(--text);
   outline: none;
 }
@@ -341,14 +459,14 @@ select:disabled {
 
 input::placeholder,
 textarea::placeholder {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 textarea {
@@ -381,9 +499,9 @@ textarea {
   align-items: center;
   font-family: inherit;
   font-size: 0.8rem;
-  color: #cbd5e1;
+  color: var(--text);
   background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: 999px;
   padding: 0.4rem 0.85rem;
   min-height: 44px; /* Apple HIG minimum tap target */
@@ -399,7 +517,7 @@ textarea {
    accent FILL is reserved for the selected `--active` value, below). */
 @media (hover: hover) {
   .suggestion-chips .chip:hover {
-    border-color: #334155;
+    border-color: var(--accent);
   }
 }
 /* Press feedback is the squeeze only — no border change, so it never fights the
@@ -410,8 +528,8 @@ textarea {
 
 .suggestion-chips .chip--active {
   background: var(--accent-soft);
-  border-color: rgba(56, 189, 248, 0.6);
-  color: #e0f2fe;
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 /* The cadence row only. Three chips plus the free-entry box do not fit on one
@@ -495,21 +613,21 @@ select {
 }
 
 .primary-button {
-  background: linear-gradient(135deg, var(--accent), #22c55e);
-  color: #020617;
+  background: var(--accent);
+  color: var(--on-accent);
   margin-top: 0.25rem;
 }
 
 .secondary-button {
   background: transparent;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   color: var(--text-muted);
   padding-inline: 0.9rem;
 }
 
 .secondary-button--danger {
-  border-color: rgba(248, 113, 113, 0.6);
-  color: #fecaca;
+  border-color: var(--danger-line);
+  color: var(--danger);
   font-size: 0.78rem;
 }
 
@@ -547,13 +665,13 @@ select {
 @media (hover: hover) {
   .secondary-button--danger:hover {
     border-color: var(--danger-engaged-border);
-    color: #fecaca;
+    color: var(--danger);
     background: var(--danger-engaged-bg);
   }
 }
 .secondary-button--danger:active {
   border-color: var(--danger-engaged-border);
-  color: #fecaca;
+  color: var(--danger);
   background: var(--danger-engaged-bg);
 }
 
@@ -577,8 +695,8 @@ select {
   position: relative;
   padding: 0.75rem 0.85rem;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(31, 41, 55, 0.9);
-  background: radial-gradient(circle at top left, #020617, #020617 60%);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
 }
 
 /* Focus rings for the elements the app moves focus to ITSELF, none of which is a
@@ -610,6 +728,9 @@ select {
 .manage-values:focus-visible,
 .shot-form__title:focus-visible,
 .app-title:focus-visible,
+/* Home's visible top since the redesign (its h1 is visually hidden), so
+   where Home hands focus that has nowhere better to go. */
+.greeting:focus-visible,
 /* Where "Remove start date" hands focus once it removes itself — added with
    that control, because a hand-off target with no ring is a keyboard user
    losing their place silently (WCAG 2.4.7). */
@@ -647,7 +768,7 @@ select {
 
 .shot-list-item__pill {
   background: var(--accent-soft);
-  color: #e0f2fe;
+  color: var(--text);
   border-radius: 999px;
   padding: 0.2rem 0.6rem;
   font-size: 0.75rem;
@@ -668,7 +789,7 @@ select {
 }
 
 .first-shot-card {
-  background: radial-gradient(circle at top left, #111827, #020617 60%);
+  background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 1.1rem;
@@ -812,7 +933,7 @@ select {
   justify-content: center;
   background: var(--accent);
   border: none;
-  color: #04121c;
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 0.95rem;
   min-height: 48px;
@@ -820,7 +941,7 @@ select {
 
 @media (hover: hover) {
   .first-shot-card__done-button:hover {
-    background: #38bdf8;
+    background: var(--accent-engaged);
   }
 }
 
@@ -842,7 +963,7 @@ select {
    is pinned by a test. */
 .first-shot-card__done-button--confirmed {
   background: var(--success);
-  color: #052e16;
+  color: var(--on-success);
   /* The confirmation SNAPS. Buttons share a 0.15s background-color transition,
      which spends most of CONFIRM_MS fading in — screenshotted at 40 / 90 / 150 /
      195ms, the green was only fully there on the last frame before the card
@@ -868,7 +989,7 @@ select {
 .first-shot-card__done-button--confirmed:hover,
 .first-shot-card__done-button--confirmed:active {
   background: var(--success);
-  color: #052e16;
+  color: var(--on-success);
   transform: none;
   filter: none;
 }
@@ -891,7 +1012,7 @@ select {
 /* A note that explains why the control under it is disabled, so it reads before
    the thing that looks broken rather than after. */
 .field-hint--notice {
-  color: #e0f2fe;
+  color: var(--text);
   background: var(--accent-soft);
   border-left: 3px solid var(--accent);
   border-radius: 0 6px 6px 0;
@@ -924,7 +1045,7 @@ select {
 }
 
 .settings-section {
-  background: radial-gradient(circle at top left, #111827, #020617 60%);
+  background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 1.25rem;
@@ -1018,7 +1139,7 @@ select {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* ---- Injection pain chips ------------------------------------------------ */
@@ -1074,7 +1195,7 @@ select {
   justify-content: center;
   padding: 0 0.45rem;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background: var(--surface-subtle);
   color: var(--pain);
   font-size: 0.8rem;
@@ -1122,16 +1243,16 @@ select {
   font-weight: 600;
 }
 .pain-chip--none.pain-chip--on {
-  background: rgba(148, 163, 184, 0.16);
+  background: var(--pain-none-soft);
 }
 .pain-chip--mild.pain-chip--on {
-  background: rgba(252, 211, 77, 0.16);
+  background: var(--pain-mild-soft);
 }
 .pain-chip--moderate.pain-chip--on {
-  background: rgba(251, 146, 60, 0.16);
+  background: var(--pain-moderate-soft);
 }
 .pain-chip--severe.pain-chip--on {
-  background: rgba(248, 113, 113, 0.16);
+  background: var(--pain-severe-soft);
 }
 
 /* The ring goes on the LABEL, because the input it belongs to is transparent
@@ -1296,7 +1417,7 @@ select {
   min-height: 44px; /* Apple HIG, same as every other chip here */
   padding: 0.3rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background: var(--surface-subtle);
   color: var(--text);
   font-size: 0.8rem;
@@ -1322,7 +1443,7 @@ select {
 .prev-shot__chip--on {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: #e0f2fe;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -1402,7 +1523,7 @@ select {
   min-height: 48px;
   padding: 0.4rem 0.65rem;
   border-radius: 10px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background: var(--surface-subtle);
   color: var(--text-muted);
   font-size: 0.8rem;
@@ -1436,7 +1557,7 @@ select {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid var(--border-subtle);
+  border: 2px solid var(--text-muted);
   display: grid;
   place-items: center;
 }
@@ -1459,16 +1580,21 @@ select {
 .off-days-row__strip {
   flex: none;
   display: flex;
-  gap: 2px;
+  gap: 3px;
 }
+/* Fine days are hollow rings and off days are filled (Alec picked this,
+   2026-12-20): filled versus empty carries the meaning, not color alone, and
+   the orange is the one that means "felt off" on Trends. */
 .off-days-row__strip i {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--border-subtle);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
 }
 .off-days-row__strip i.is-off {
-  background: var(--accent);
+  background: var(--strip-off);
+  box-shadow: none;
 }
 
 /* AFTER the base rule: both are a single class, so at equal specificity source
@@ -1476,7 +1602,7 @@ select {
    weight AND the mark together — never one signal, never hue alone. */
 .off-days-row--on {
   border-color: var(--accent);
-  background: rgba(56, 189, 248, 0.16);
+  background: var(--accent-soft);
   color: var(--text);
   font-weight: 600;
 }
@@ -1485,12 +1611,6 @@ select {
 }
 .off-days-row--on .off-days-row__mark::after {
   transform: scale(1);
-}
-.off-days-row--on .off-days-row__strip i {
-  background: rgba(148, 163, 184, 0.35);
-}
-.off-days-row--on .off-days-row__strip i.is-off {
-  background: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1546,7 +1666,7 @@ select {
 .manage-empty {
   margin: 0;
   font-size: 0.82rem;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .manage-list {
@@ -1562,7 +1682,7 @@ select {
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0.15rem;
-  border-bottom: 1px solid rgba(31, 41, 55, 0.7);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .manage-row:last-child {
@@ -1597,7 +1717,7 @@ select {
   font-family: inherit;
   font-size: 0.75rem;
   padding: 0.4rem 0.75rem;
-  min-height: 36px;
+  min-height: 44px;
   cursor: pointer;
   transition:
     color 0.15s ease,
@@ -1623,15 +1743,15 @@ select {
 
 .manage-row__remove {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  border: 1px solid rgba(248, 113, 113, 0.35);
+  border: 1px solid var(--danger-line);
   background: transparent;
-  color: #fecaca;
+  color: var(--danger);
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -1644,12 +1764,12 @@ select {
 /* Destructive */
 @media (hover: hover) {
   .manage-row__remove:hover {
-    border-color: rgba(248, 113, 113, 0.6);
+    border-color: var(--danger-engaged-border);
     background: var(--danger-engaged-bg);
   }
 }
 .manage-row__remove:active {
-  border-color: rgba(248, 113, 113, 0.6);
+  border-color: var(--danger-engaged-border);
   background: var(--danger-engaged-bg);
   transform: scale(0.97);
 }
@@ -1665,7 +1785,7 @@ select {
 .dialog-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.72);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1728,7 +1848,7 @@ select {
 
 .dialog-field input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .dialog-actions {
@@ -1774,26 +1894,26 @@ select {
 }
 
 .dialog-danger {
-  background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(248, 113, 113, 0.5);
-  color: #fecaca;
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+  color: var(--danger);
 }
 
 .dialog-go {
-  background: linear-gradient(135deg, var(--accent), #22c55e);
-  color: #020617;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Destructive confirm */
 @media (hover: hover) {
   .dialog-danger:hover {
-    background: rgba(248, 113, 113, 0.22);
-    border-color: rgba(248, 113, 113, 0.7);
+    background: var(--danger-engaged-bg);
+    border-color: var(--danger-engaged-border);
   }
 }
 .dialog-danger:active {
-  background: rgba(248, 113, 113, 0.22);
-  border-color: rgba(248, 113, 113, 0.7);
+  background: var(--danger-engaged-bg);
+  border-color: var(--danger-engaged-border);
   transform: scale(0.97);
 }
 
@@ -1826,8 +1946,8 @@ select {
 /* Confirmed-export state: mirrors the reuse chip's selected accent look. */
 .secondary-button--flash {
   background: var(--accent-soft);
-  border-color: rgba(56, 189, 248, 0.6);
-  color: #e0f2fe;
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .data-warning {
@@ -1845,7 +1965,7 @@ select {
 }
 
 .data-status--ok {
-  color: #86efac;
+  color: var(--success);
 }
 
 .data-status--error {
@@ -1950,7 +2070,7 @@ select {
   border-top: 1px solid var(--border-subtle);
   /* Opaque, not translucent: content scrolls underneath and must not show
      through and reduce the labels' contrast. */
-  background: #020617;
+  background: var(--bg-card);
 }
 
 .tab {
@@ -2007,7 +2127,7 @@ select {
 }
 
 .recent-shots {
-  background: radial-gradient(circle at top left, #111827, #020617 60%);
+  background: none;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   padding: 1.1rem 1.1rem 1.25rem;
@@ -2207,7 +2327,7 @@ select {
   align-items: center;
   gap: 0.6rem;
   padding: 0.7rem 0.9rem;
-  background: var(--bg-card);
+  background: var(--bg-sheet);
 }
 
 .shot-form__bar--top {
@@ -2317,20 +2437,20 @@ select {
      Content being visibly cut off does the rest of the work, and the two
      together are what say "there is more of this". */
   background:
-    linear-gradient(var(--bg-card) 30%, rgba(17, 24, 39, 0)) top / 100% 14px
+    linear-gradient(var(--bg-sheet) 30%, transparent) top / 100% 14px
       no-repeat local,
-    linear-gradient(rgba(17, 24, 39, 0), var(--bg-card) 70%) bottom / 100% 14px
+    linear-gradient(transparent, var(--bg-sheet) 70%) bottom / 100% 14px
       no-repeat local,
     radial-gradient(
         farthest-side at 50% 0,
-        rgba(148, 163, 184, 0.5),
-        rgba(148, 163, 184, 0)
+        var(--scroll-shade),
+        transparent
       )
       top / 100% 10px no-repeat scroll,
     radial-gradient(
         farthest-side at 50% 100%,
-        rgba(148, 163, 184, 0.5),
-        rgba(148, 163, 184, 0)
+        var(--scroll-shade),
+        transparent
       )
       bottom / 100% 10px no-repeat scroll;
 }
@@ -2504,7 +2624,7 @@ select {
   padding: 0.7rem 2.1rem 0.75rem 0.8rem;
   border: 1px solid var(--danger);
   border-radius: var(--radius-md);
-  background: rgba(248, 113, 113, 0.13);
+  background: var(--danger-soft);
   font-size: 0.85rem;
   line-height: 1.45;
   color: var(--text);
@@ -2544,7 +2664,7 @@ select {
 
 .storage-banner__go {
   background: var(--danger);
-  color: #2a0b0b;
+  color: var(--on-danger);
 }
 
 .storage-banner__alt {
@@ -2576,8 +2696,8 @@ select {
 }
 
 .storage-banner__go:hover {
-  background: #fca5a5;
-  border-color: #fca5a5;
+  background: var(--danger-engaged);
+  border-color: var(--danger-engaged);
 }
 
 .storage-banner__go:focus-visible,
@@ -2797,7 +2917,7 @@ select {
    land flat, not fade in. */
 .shot-form__save--confirmed {
   background: var(--success);
-  color: #052e16;
+  color: var(--on-success);
   transition: none;
   cursor: default;
 }
@@ -2934,7 +3054,7 @@ select {
 }
 
 .cadence__row--on .cadence__row-sub {
-  color: #bae6fd;
+  color: var(--text);
 }
 
 /* Flush with every other field's left margin. Indenting under the radio shows
@@ -2972,7 +3092,7 @@ select {
   font-weight: 600;
   color: var(--text-muted);
   background: var(--bg-card-soft);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   border-radius: 999px;
   padding: 0.5rem 0;
   min-height: 44px;
@@ -2993,7 +3113,7 @@ select {
 .cadence__day[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #04121c;
+  color: var(--on-accent);
 }
 
 /* `.suggestion-chips` carries no margin of its own — it relies on a parent
@@ -3015,9 +3135,9 @@ select {
   padding: 0.55rem 0.7rem;
   border-radius: var(--radius-md);
   background: var(--success-wash);
-  border: 1px solid rgba(74, 222, 128, 0.3);
+  border: 1px solid var(--success-line);
   font-size: 0.82rem;
-  color: #d9f5e3;
+  color: var(--text);
 }
 
 /* Neutral rather than the app's success green. The base rule above IS that
@@ -3057,15 +3177,6 @@ select {
    Settled in the charts prototype; colours validated there for colour-vision
    deficiency (blue against the soft orange) and against the card surface.
    ------------------------------------------------------------------------ */
-:root {
-  /* "Mood or energy felt off" — a soft orange, deliberately not alarm red: an
-     off day is information, not a warning. */
-  --felt-off: #e76624;
-  /* Not answered is its own colour, never folded into "fine". */
-  --not-answered: #64748b;
-  --bleeding-bar: #8473e6;
-  --cramping-bar: #00a888;
-}
 
 .segments {
   display: grid;
@@ -3126,7 +3237,7 @@ select {
   gap: 6px;
   margin: 0 -1.25rem;
   padding: 0.5rem 1.25rem;
-  background: #020617;
+  background: var(--bg);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -3250,7 +3361,7 @@ select {
 /* Solid, not dashed: a dashed rule reads as a forecast or a threshold. This
    is the plan itself, a reference line (dataviz review, 2026-12-20). */
 .trends__grid--zero {
-  stroke: #475569;
+  stroke: var(--chart-baseline);
 }
 
 .trends__axis {
@@ -3259,7 +3370,7 @@ select {
 }
 
 .trends__axis--strong {
-  fill: #cbd5e1;
+  fill: var(--text);
 }
 
 .trends__cursor {
@@ -3285,7 +3396,7 @@ select {
 /* The date a callout leads with, bold so it stands out of the sentence. */
 .trends__readout-date {
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text);
 }
 
 /* The pinned callout (TrendsPin.tsx). A lane above each plot holds the hint,
@@ -3329,7 +3440,7 @@ select {
   border-radius: 10px;
   background: none;
   font: inherit;
-  color: #e5e7eb;
+  color: var(--text);
   text-align: left;
   cursor: pointer;
 }
@@ -3342,9 +3453,9 @@ select {
   box-sizing: border-box;
   padding: 3px 0.6rem;
   border-radius: 10px;
-  border: 1px solid #475569;
-  background: #1e293b;
-  box-shadow: 0 4px 14px #00000073;
+  border: 1px solid var(--border-control);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-pop);
   font-size: 0.8rem;
   line-height: 1.22;
 }
@@ -3380,7 +3491,7 @@ select {
   margin: 0.6rem 0 0.15rem;
   font-size: 0.88rem;
   font-weight: 600;
-  color: #e5e7eb;
+  color: var(--text);
 }
 
 .trends__svg {
@@ -3392,11 +3503,11 @@ select {
 .trends__strip-label {
   font-size: 12px;
   font-weight: 600;
-  fill: #cbd5e1;
+  fill: var(--text);
 }
 
 .trends__baseline {
-  stroke: #475569;
+  stroke: var(--chart-baseline);
 }
 
 .trends__fieldbar--bleeding {
@@ -3408,7 +3519,7 @@ select {
 }
 
 .trends__fieldbar--on {
-  fill: #fff;
+  fill: var(--chart-selected);
 }
 
 /* The mood and energy columns: the site chart's columns, one per answer.
@@ -3433,7 +3544,7 @@ select {
 }
 
 .sitebars__bar--rest {
-  --c: #64748b;
+  --c: var(--chart-rest);
 }
 
 /* A whole site, or a whole answer, is one tap target: its bars, label and
@@ -3449,7 +3560,7 @@ select {
 }
 
 .sitebars__group--tap.is-selected .sitebars__bars {
-  background-color: #94a3b81f;
+  background-color: var(--chart-select-wash);
 }
 
 .sitebars__group--tap:focus-visible {
@@ -3487,7 +3598,7 @@ select {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  background: var(--bg-card);
+  background: var(--bg-sheet);
 }
 
 .shot-details__list {
@@ -3514,7 +3625,7 @@ select {
 }
 
 .shot-details__blank {
-  color: #64748b;
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -3570,7 +3681,7 @@ select {
   align-items: flex-end;
   justify-content: center;
   gap: 3px;
-  border-bottom: 1px solid #64748b;
+  border-bottom: 1px solid var(--chart-baseline);
   background: linear-gradient(var(--border-subtle), var(--border-subtle)) 0 0 / 100% 1px no-repeat,
     linear-gradient(var(--border-subtle), var(--border-subtle)) 0 65px / 100% 1px no-repeat;
 }
@@ -3618,7 +3729,7 @@ select {
   margin-top: 6px;
   font-size: 0.75rem;
   line-height: 1.25;
-  color: #cbd5e1;
+  color: var(--text);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -3639,7 +3750,7 @@ select {
 
 .dose__gap {
   fill: var(--bg-card);
-  stroke: #94a3b8;
+  stroke: var(--text-muted);
   stroke-width: 2;
 }
 
@@ -3703,8 +3814,8 @@ select {
   width: 52px;
   height: 32px;
   border-radius: 999px;
-  border: 1px solid #334155;
-  background: #0f172a;
+  border: 1px solid var(--border-control);
+  background: var(--border-control);
   cursor: pointer;
   padding: 0;
 }
@@ -3716,7 +3827,7 @@ select {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #94a3b8;
+  background: var(--switch-knob);
   transition:
     transform 0.18s ease,
     background-color 0.18s ease;
@@ -3727,7 +3838,7 @@ select {
 }
 .opt-switch[aria-checked="true"]::after {
   transform: translateX(20px);
-  background: #fff;
+  background: var(--switch-knob);
 }
 .opt-switch:focus-visible {
   outline: 2px solid var(--accent);
@@ -3737,4 +3848,269 @@ select {
   .opt-switch::after {
     transition: none;
   }
+}
+
+/* ------------------------------------------------------------------------
+   The redesign's look: "Cozy sketchbook" (Alec, 2026-12-20). Colors come
+   from the theme blocks at the top; this is the shape.
+   ------------------------------------------------------------------------ */
+
+/* Page titles: Home's greeting and Settings' heading, upright and rounded.
+   No italics or handwriting anywhere: Alec finds them hard to read. */
+.app-title,
+.greeting {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+/* The wavy line under a title runs the title's full width and stops where
+   the text ends (TitleWave.tsx). */
+.title-wave {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+  padding-bottom: 10px;
+  margin-bottom: 0.35rem;
+}
+
+.title-wave--off {
+  display: block;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.title-wave__line {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.greeting--acknowledged + .title-wave__line {
+  stroke: var(--success);
+}
+
+/* Cards: flat paper with a pencil-drawn edge. The edge is its own layer, so
+   the slight wobble (an SVG displacement filter, defined in index.html)
+   never touches the text inside. */
+.first-shot-card,
+.settings-section,
+.trends__card,
+.shot-list-item,
+.segments,
+.dialog {
+  position: relative;
+  border-color: transparent;
+}
+
+.first-shot-card::before,
+.settings-section::before,
+.trends__card::before,
+.shot-list-item::before,
+.segments::before,
+.dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.7px solid var(--border-control);
+  border-radius: inherit;
+  filter: url(#rough);
+  pointer-events: none;
+}
+
+/* Recent shots on Home: the rows are the cards, with no box around them. */
+.recent-shots {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+/* The primary action: a solid pill. */
+.primary-button,
+.log-cta {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+/* The selected tab sits on a soft pill. */
+.tab[aria-current="page"] {
+  border-radius: 999px;
+}
+
+/* Full-screen sheets (Log a shot, See this shot) are the page, not a card:
+   paper color, no pencil edge round the whole screen. */
+.dialog--sheet {
+  background: var(--bg-sheet);
+}
+
+.dialog--sheet::before {
+  content: none;
+}
+
+/* The title is a fit-to-text box even inside a flex column, so the wavy line
+   ends where the words do. */
+.title-wave {
+  align-self: flex-start;
+  width: fit-content;
+}
+
+/* The pain pill on a row says the level in its own color, with a matching
+   outline, so Moderate and Severe read apart at a glance (WCAG 1.4.1: the
+   word still carries it). */
+.shot-list-item__pill {
+  background: transparent;
+  border: 1px solid currentColor;
+  font-weight: 700;
+}
+
+.shot-list-item__pill--none {
+  color: var(--pain-none);
+}
+
+.shot-list-item__pill--mild {
+  color: var(--pain-mild);
+}
+
+.shot-list-item__pill--moderate {
+  color: var(--pain-moderate);
+}
+
+.shot-list-item__pill--severe {
+  color: var(--pain-severe);
+}
+
+/* Settings → Appearance: three choice cards per row, each a native radio
+   laid over the whole card so the card is the tap target. */
+.settings-subtitle {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.look-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 0.5rem;
+}
+
+.look-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 6px 10px;
+  border: 1px solid var(--border-control);
+  border-radius: 14px;
+  background: var(--bg-field);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.look-choice:has(.look-choice__input:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+
+.look-choice:has(.look-choice__input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.look-choice__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.look-swatch {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.look-swatch__half {
+  flex: 1;
+  position: relative;
+}
+
+.look-swatch__half::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 8px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+.look-swatch__half--light {
+  background: var(--preview-light);
+}
+
+.look-swatch__half--light::after {
+  background: var(--preview-light-mark);
+}
+
+.look-swatch__half--dark {
+  background: var(--preview-dark);
+}
+
+.look-swatch__half--dark::after {
+  background: var(--preview-dark-mark);
+}
+
+.look-choice__icon {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+/* Delete sits apart from Edit as a quiet text link (NN/g: keep consequential
+   actions away from frequent ones). The confirm still follows. */
+.shot-list-item__actions .secondary-button--danger {
+  margin-left: auto;
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Its own engaged states, AFTER the reset above: at equal specificity the
+   reset would otherwise win over `.secondary-button--danger:hover/:active`
+   and Delete would give no feedback when hovered or pressed. */
+@media (hover: hover) {
+  .shot-list-item__actions .secondary-button--danger:hover {
+    border-color: var(--danger-engaged-border);
+    background: var(--danger-engaged-bg);
+  }
+}
+.shot-list-item__actions .secondary-button--danger:active {
+  border-color: var(--danger-engaged-border);
+  background: var(--danger-engaged-bg);
 }

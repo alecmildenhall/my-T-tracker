@@ -1689,7 +1689,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             assuming wrongly that a checkout field is optional blocks the order.
             So: one sentence for the ten, an explicit flag on the one. */}
         <p className="field-hint">
-          Only the date is needed — fill in as much or as little of the rest as
+          Only the date is needed. Fill in as much or as little of the rest as
           is useful to you.
         </p>
         <div className="form-row">

@@ -178,8 +178,9 @@ describe("App — navigation", () => {
     // The Trends / History segments at the top of that tab already say where
     // you are, so a visible "History" heading above them was a third label for
     // the same place. The <h1> stays in the document — it is the page's name
-    // for screen readers and headings navigation — but only Trends hides it;
-    // Home and Settings keep theirs on screen.
+    // for screen readers and headings navigation. Since the redesign (Alec,
+    // 2026-12-20) only Settings shows it: on Home the greeting is the title
+    // you see.
     renderApp();
     const title = () => screen.getByRole("heading", { level: 1 });
 
@@ -193,7 +194,7 @@ describe("App — navigation", () => {
     expect(title()).not.toHaveClass("visually-hidden");
 
     goTo("Home");
-    expect(title()).not.toHaveClass("visually-hidden");
+    expect(title()).toHaveClass("visually-hidden");
   });
 
   it("hands dropped focus to the selected segment on Trends, never the hidden title", async () => {
@@ -879,6 +880,21 @@ describe("App — editing from History", () => {
     swipeRightGesture();
 
     await expectFocusSettled("after swiping back from History");
+  });
+
+  it("lands a swipe back on the greeting, never on Home's hidden title", () => {
+    // The swipe parks focus on the page title, which stays mounted. Home's
+    // title is visually hidden since the redesign, so a ring there is a ring
+    // nobody can see (WAI-ARIA APG, WCAG 2.4.7): focus moves on to the
+    // greeting, Home's visible title.
+    seedShots([{ id: "a", date: "2026-06-01", notes: "an entry" }]);
+    renderApp();
+    goToHistoryList();
+    screen.getByLabelText("Search notes").focus();
+
+    swipeRightGesture();
+
+    expect(document.querySelector(".greeting")).toHaveFocus();
   });
 
   it("animates the arrival only when a swipe caused it", () => {
@@ -3241,5 +3257,20 @@ describe("dismissing the first-run card", () => {
     seedShots([{ id: "a", date: "2026-08-05" }]);
     renderApp();
     expect(card()).toBeNull();
+  });
+});
+
+describe("App — copy without dashes", () => {
+  it("8: says the log sheet's intro and the footer as plain sentences", () => {
+    renderApp();
+    expect(
+      screen.getByText(/^Stored only in this browser\. No accounts, no analytics, no servers\./),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Log a shot/ }));
+    expect(
+      screen.getByText(
+        "Only the date is needed. Fill in as much or as little of the rest as is useful to you.",
+      ),
+    ).toBeInTheDocument();
   });
 });
