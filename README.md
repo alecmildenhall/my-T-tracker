@@ -248,10 +248,10 @@ The preferred path is to keep one React app as the core product and avoid buildi
    Keep the current browser app simple and useful, but design and test the interface primarily for phones. Focus on trustworthy logging, editing, export, import, accessibility, and privacy language.
 
 2. **PWA**  
-   Make the same app installable and offline-friendly on phones. This gives an app-like mobile experience without maintaining separate native code. It is the best next step before app stores.
+   Make the same app installable and offline-friendly on phones. This gives an app-like mobile experience without maintaining separate native code. It is the best next step before app stores. **In progress; see *The distribution plan* below.**
 
-3. **Capacitor mobile wrapper, only when needed**  
-   Use Capacitor later if App Store / Google Play distribution, native reminders, or more reliable device storage become important enough to justify the added maintenance. Avoid a separate desktop app unless a specific desktop-only need appears.
+3. **Capacitor mobile wrapper**  
+   Wrap the same app for the App Store and Google Play. **This is now a committed milestone, not a maybe** (decided 2026-12-21): being in the stores is part of the end goal. It comes after the PWA, for the reasons in *The distribution plan* below. Avoid a separate desktop app unless a specific desktop-only need appears.
 
    **A native app does genuinely fix durability.** App-sandbox storage is not subject to browser eviction — no ITP, no 7-day timer — so it survives until the user deletes the app. Capacitor gets there by wrapping this same React app rather than forking a second codebase, so it is packaging work, not a rewrite.
 
@@ -269,6 +269,61 @@ The preferred path is to keep one React app as the core product and avoid buildi
    What legitimately differs between targets is narrow and belongs behind the seams that already exist: **storage** (localStorage vs a native store), **notifications** (Web Notifications vs a native scheduler), and **biometrics** (nothing vs a native API). Each is a small adapter chosen at runtime, not a parallel implementation. The selector layer added in slice A is the same idea and the same seam.
 
    Practical notes for whoever picks this up: keep one version number across both, since a user comparing them will assume they match; the store build still needs the PWA's install/export flows because people move between them; and test the *web* build first, since it is the one that can ship the same day.
+
+### The distribution plan: web, then PWA, then the stores (decided 2026-12-21)
+
+**The end goal is three ways to get the same app, all built from this one repo:** a website you open in any phone browser, that same website installed to your home screen (the PWA), and native apps on the **App Store** and **Google Play**. The store apps add a few native-only extras, reminders first. Nobody has to use the stores, and nobody has to use the web version.
+
+**Order: a lean PWA first, then Capacitor as its own milestone.** Going straight to Capacitor was considered and rejected:
+
+- **The PWA is free and fast.** No developer accounts, no store review, no fees. It gets the app onto a real phone within days and gives a link anyone can open.
+- **Almost none of it is thrown away.** The icons, the offline-first design, export and import, and most of the install guide carry over to the store apps. Only the manifest and the service worker go unused inside a store build, about a day of work, and they keep serving the web version anyway.
+- **The web version stays after the stores arrive.** It is the version with no account trail (see the privacy cost above), and it is the one that can ship a fix the same day.
+
+Neither works on basic "dumb" phones. Both need a smartphone with a modern browser.
+
+#### Milestone 1: the lean PWA
+
+Three parts, built in parallel by separate threads because they touch different files. Each starts with a plan and a clickable prototype for Alec to approve, and is built test-first.
+
+1. **Hosting.** A deploy workflow that publishes the built app to a public HTTPS address (GitHub Pages). A PWA has to be served over HTTPS to be installable. Touches CI only.
+2. **Install and offline.** A web app manifest (name, icons, colors, full-screen display), the 192, 512 and maskable icon sizes, and a service worker that caches the app so it opens with no connection. Updates arrive as a **"New version ready"** prompt rather than silently swapping the app mid-log. Touches the build setup.
+3. **Install guide.** An in-app "Add to your home screen" screen, plus a written guide for users with screenshots. Touches app screens and docs.
+
+**Install first, and say why (decided 2026-12-21).** The guide and the app both recommend installing to the home screen rather than just using the link, and give the reason plainly: on iPhone, Safari can clear a site's saved data if you haven't opened it for about a week, and an app added to the home screen is exempt from that rule. When the app is opened in an iPhone browser tab rather than from the home screen, it says so and points to the install steps, before any shots are logged if possible. Installing doesn't make data permanent: it can still go if the phone runs very low on space, if you delete the app from the home screen, or if you clear website data. So the backup advice stays either way.
+
+**Ask the browser to keep the data, in Milestone 1 (decided 2026-12-21).** The app calls `navigator.storage.persist()` on launch. That asks the browser not to clear the app's data on its own when the phone runs low on space. It does **not** protect against deleting the app or clearing website data: deleting a home-screen app always deletes its data. Only a backup survives that.
+
+**The browser-tab notice is the at-risk warning.** No separate warning banner: when the app is opened in a browser tab instead of from the home screen, it says so clearly and shows the install steps with pictures, step by step. Android people use the same manual path (the browser menu's Install or Add to Home Screen), so there is no custom Install button.
+
+**Say plainly what deleting the app means (decided 2026-12-21), instead of a backup reminder.** Once installed, deleting the app is the main way the data goes, so the install steps and Settings → Your data both say it clearly, and frame it as the upside it is: everything stays on this phone, nothing is sent to a server or a cloud, and nobody else holds a copy. That also means nobody can bring it back. So export a backup file before deleting the app or moving to a new phone, and import it afterwards to get everything back. The wording must stay accurate: never "your data is safe forever", and never imply a copy exists anywhere else. No timed backup reminder: Alec decided the clear explanation covers it.
+
+Nice to have later: an in-app Install button on Android, screenshots and a description in Android's install dialog, a "Log a shot" shortcut when you long-press the icon, and opening a backup file straight from Android's Files app. Not possible in any PWA without breaking the privacy rules: shot reminders (they need a server that knows your schedule), so those stay a store-app feature.
+
+**Then, later: a video walkthrough.** An Android/Chrome walkthrough can be recorded in a browser. An iPhone one is best done with the phone's own screen recording, from a written script.
+
+**The iPhone storage catch, which the guide and the app must both explain.** On iPhone, the home-screen app keeps its data **separately from Safari**. Shots logged in a Safari tab do not appear in the installed app, and the reverse. The way across is the JSON backup: export in Safari, import in the installed app. This is also why installing early matters, and why the install guide should come before anyone has many shots to move.
+
+**How it is tested.** Automated: the manifest's contents, Lighthouse's installability check, and a real Chrome with the network switched off to prove the app still loads and saves. On a real phone, by Alec, with a short checklist from each thread: installing on iPhone and Android, the home-screen icon, opening offline, and the update prompt.
+
+#### Milestone 2: Capacitor and the stores
+
+Capacitor puts this same web build inside a native app shell. The app's files ship **inside the download**, so the store apps need no hosted website. The steps:
+
+1. **Add Capacitor to this repo.** It adds `ios/` and `android/` folders beside the existing app. No second codebase.
+2. **Add the native extras**, each behind a small adapter so the web version keeps working:
+   - **Local notifications** for the shot reminder (see Mid-Term). They are scheduled on the phone itself: free, offline, and no server.
+   - **Native storage**, so the phone cannot evict saved shots the way a browser can (see **Data Durability**).
+   - Later, possibly a **biometric app lock**.
+3. **Developer accounts.** Apple Developer is **$99 a year**; Google Play is **$25 once**.
+4. **Build for iOS on a Mac.** iOS apps can only be built with Xcode, which only runs on macOS. The plan is **Alec's 2020 Mac**: wiped or slimmed down, updated, with Xcode installed (it needs roughly 40 to 50 GB free). An M1 model handles it well; an Intel one will be slow but fine for an app this size. _Check which chip it has (Apple menu > About This Mac) before starting this milestone._ With the Claude desktop app signed in on that Mac, a Claude thread can run there and drive Xcode's command-line tools: build, run in the iPhone simulator, take screenshots, and prepare the upload. Alec steps in only for Apple sign-ins and a few clicks in Xcode. Android builds need no Mac.
+5. **Store review.** Apple sometimes rejects apps that are "just a website". Native features like reminders help it pass. Health apps get extra scrutiny, so the privacy wording needs to be ready.
+
+**Automatic cloud backup is off for this app, on both platforms (decided 2026-12-21).** By default Android's Auto Backup copies an app's data to the person's Google Drive and restores it on reinstall, and an iCloud device backup does the same on iPhone. Either would put shot data in Apple's or Google's cloud, which breaks the promise that nothing leaves the phone. So the store apps opt out (Android: `allowBackup="false"` or backup rules that exclude the data; iOS: exclude the stored data from backup).
+
+**Say so plainly, in the store listing and in the app.** The App Store and Google Play descriptions, the first-run setup, and Settings → Your data all explain it the same way as the PWA: your data stays on this phone and isn't backed up to any cloud, so deleting the app deletes all of it, and reinstalling starts empty. Export a backup file first, and import it after reinstalling or on a new phone.
+
+**Before submitting, decide the remaining privacy question in the Long-Term list**: the account trail a store install leaves.
 
 ### UI Timing And Responsiveness
 
@@ -863,7 +918,7 @@ Local-only storage is a privacy guarantee, not a persistence one, and the browse
 
 ### Mid-Term (v0.3 → v0.5)
 
-- Add **PWA support** (installable, offline-first) — _also the durability fix for iOS: see **Data Durability** above. Pair it with an install prompt and `navigator.storage.persist()`, and treat install as the point at which the data becomes reasonably safe._
+- Add **PWA support** (installable, offline-first) — _**in progress as Milestone 1 of *The distribution plan*** (hosting, install and offline, install guide). Also the durability fix for iOS: see **Data Durability** above. Pair it with an install prompt and `navigator.storage.persist()`, and treat install as the point at which the data becomes reasonably safe._
 
   **The install icons are listed here, but the PWA is not what gates them — the icon choice is.** Worth separating, because an earlier draft of this item filed them all under "PWA work" and that would send someone looking for a blocker that isn't there:
 
@@ -907,10 +962,10 @@ Local-only storage is a privacy guarantee, not a persistence one, and the browse
 ### Long-Term (Post-MVP)
 
 - Optional **encrypted sync** for recovery and cross-device use — _the first time a lost device or an evicted browser store stops meaning lost data, and the point at which the project meets the local-first "long now" ideal of a secondary copy. Until it exists, backup export carries that entire burden alone (see **Data Durability**)._
-- Native mobile packaging with Capacitor if app-store distribution is needed — _also the point at which storage stops being evictable at all (see the Capacitor note under Recommended Product Path); weigh that against the account trail a store install leaves_
-- **Offer PWA and store builds side by side** as two distributions of one app, from one repo — _the store build is more durable and gets real notifications; the PWA leaves no account trail. Let people choose; don't retire either._
-- App Store / Google Play distribution if native packaging is justified — _decide deliberately: a store listing ties the app to the user's Apple/Google account, which a home-screen PWA never does. Also check whether the OS's automatic cloud backup (iCloud / Google Drive) is on for app data, since that would quietly move health data off the device and contradict the local-only promise; both can be disabled per-app, at the cost of losing free device-restore._
-- Native reminder support if PWA reminders are not reliable enough
+- Native mobile packaging with Capacitor — _**committed: Milestone 2 of *The distribution plan***. Also the point at which storage stops being evictable at all (see the Capacitor note under Recommended Product Path); weigh that against the account trail a store install leaves_
+- **Offer PWA and store builds side by side** as two distributions of one app, from one repo — _**the end goal.** The store build is more durable and gets real notifications; the PWA leaves no account trail. Let people choose; don't retire either._
+- App Store / Google Play distribution — _planned, as part of Milestone 2. Decide deliberately: a store listing ties the app to the user's Apple/Google account, which a home-screen PWA never does. The OS's automatic cloud backup (iCloud / Google Drive) will be switched off for this app's data (decided 2026-12-21, see Milestone 2), at the cost of losing free device-restore, and the listing says so._
+- Native reminder support — _planned for the store apps in Milestone 2; a PWA cannot schedule them without a server (see the shot reminder in Mid-Term)_
 - Cross-device sync using private keys
 - StoryGraph-style **trend analytics** and correlations
 - Optional **user-defined custom fields**
