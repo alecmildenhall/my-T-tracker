@@ -319,7 +319,11 @@ Capacitor puts this same web build inside a native app shell. The app's files sh
 4. **Build for iOS on a Mac.** iOS apps can only be built with Xcode, which only runs on macOS. The plan is **Alec's 2020 Mac**: wiped or slimmed down, updated, with Xcode installed (it needs roughly 40 to 50 GB free). An M1 model handles it well; an Intel one will be slow but fine for an app this size. _Check which chip it has (Apple menu > About This Mac) before starting this milestone._ With the Claude desktop app signed in on that Mac, a Claude thread can run there and drive Xcode's command-line tools: build, run in the iPhone simulator, take screenshots, and prepare the upload. Alec steps in only for Apple sign-ins and a few clicks in Xcode. Android builds need no Mac.
 5. **Store review.** Apple sometimes rejects apps that are "just a website". Native features like reminders help it pass. Health apps get extra scrutiny, so the privacy wording needs to be ready.
 
-**Before submitting, decide the privacy questions in the Long-Term list**: the account trail a store install leaves, and whether the phone's automatic cloud backup should be switched off for this app's data.
+**Automatic cloud backup is off for this app, on both platforms (decided 2026-12-21).** By default Android's Auto Backup copies an app's data to the person's Google Drive and restores it on reinstall, and an iCloud device backup does the same on iPhone. Either would put shot data in Apple's or Google's cloud, which breaks the promise that nothing leaves the phone. So the store apps opt out (Android: `allowBackup="false"` or backup rules that exclude the data; iOS: exclude the stored data from backup).
+
+**Say so plainly, in the store listing and in the app.** The App Store and Google Play descriptions, the first-run setup, and Settings → Your data all explain it the same way as the PWA: your data stays on this phone and isn't backed up to any cloud, so deleting the app deletes all of it, and reinstalling starts empty. Export a backup file first, and import it after reinstalling or on a new phone.
+
+**Before submitting, decide the remaining privacy question in the Long-Term list**: the account trail a store install leaves.
 
 ### UI Timing And Responsiveness
 
@@ -960,7 +964,7 @@ Local-only storage is a privacy guarantee, not a persistence one, and the browse
 - Optional **encrypted sync** for recovery and cross-device use — _the first time a lost device or an evicted browser store stops meaning lost data, and the point at which the project meets the local-first "long now" ideal of a secondary copy. Until it exists, backup export carries that entire burden alone (see **Data Durability**)._
 - Native mobile packaging with Capacitor — _**committed: Milestone 2 of *The distribution plan***. Also the point at which storage stops being evictable at all (see the Capacitor note under Recommended Product Path); weigh that against the account trail a store install leaves_
 - **Offer PWA and store builds side by side** as two distributions of one app, from one repo — _**the end goal.** The store build is more durable and gets real notifications; the PWA leaves no account trail. Let people choose; don't retire either._
-- App Store / Google Play distribution — _planned, as part of Milestone 2. Decide deliberately: a store listing ties the app to the user's Apple/Google account, which a home-screen PWA never does. Also check whether the OS's automatic cloud backup (iCloud / Google Drive) is on for app data, since that would quietly move health data off the device and contradict the local-only promise; both can be disabled per-app, at the cost of losing free device-restore._
+- App Store / Google Play distribution — _planned, as part of Milestone 2. Decide deliberately: a store listing ties the app to the user's Apple/Google account, which a home-screen PWA never does. The OS's automatic cloud backup (iCloud / Google Drive) will be switched off for this app's data (decided 2026-12-21, see Milestone 2), at the cost of losing free device-restore, and the listing says so._
 - Native reminder support — _planned for the store apps in Milestone 2; a PWA cannot schedule them without a server (see the shot reminder in Mid-Term)_
 - Cross-device sync using private keys
 - StoryGraph-style **trend analytics** and correlations
