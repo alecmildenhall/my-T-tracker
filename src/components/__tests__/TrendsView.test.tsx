@@ -92,7 +92,7 @@ describe("TrendsView — empty and short histories", () => {
     ];
     for (const profile of [weekly, notTracking]) {
       const { unmount } = render(<Harness shots={old} profile={profile} />);
-      expect(screen.getByText("0 shots logged in the last 6 months.")).toBeInTheDocument();
+      expect(screen.getByText("No shots logged in the last 6 months.")).toBeInTheDocument();
       expect(screen.getByText("No shots in this time range.")).toBeInTheDocument();
       expect(screen.queryByText(/appears here/)).toBeNull();
       expect(screen.queryByRole("slider")).toBeNull();
@@ -851,6 +851,25 @@ describe("TrendsView — dose", () => {
     // Joined to another day, the line shows them and the dots go.
     render(<Harness shots={[...pair, { id: "c", date: "2026-12-16", doseMg: 50 }]} />);
     expect(doseSlider().querySelectorAll(".dose__dot")).toHaveLength(0);
+  });
+
+  it("draws the picked shot over its split-dose twin, never under it", () => {
+    // Both dots sit on one spot; a tap picks the first, which the second covered.
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-12-09", time: "09:00", doseMg: 50 },
+          { id: "b", date: "2026-12-09", time: "21:00", doseMg: 50 },
+        ]}
+      />,
+    );
+    const s = doseSlider();
+    fireEvent.keyDown(s, { key: "Home" });
+    const dots = [...s.querySelectorAll(".dose__dot")];
+    expect(dots).toHaveLength(2);
+    // SVG paints in document order, so the last one is on top.
+    expect(dots[1]).toHaveClass("trends__dot--on");
+    expect(dots[0]).not.toHaveClass("trends__dot--on");
   });
 
   it("keeps the chart for one dose when a shot is missing it, so the dose can be added", () => {

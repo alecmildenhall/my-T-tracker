@@ -76,6 +76,7 @@ describe("shotsLoggedSentence", () => {
   it("says \"in total\" for All, so it reads as the all-time count, and is singular for one", () => {
     // Alec, 2026-12-20: "26 shots logged." read as ambiguous next to the
     // ranged sentences; "in total" makes the all-time sum obvious.
+    expect(shotsLoggedSentence(0, "3m")).toBe("No shots logged in the last 3 months.");
     expect(shotsLoggedSentence(1, "all")).toBe("1 shot logged in total.");
     expect(shotsLoggedSentence(26, "all")).toBe("26 shots logged in total.");
   });

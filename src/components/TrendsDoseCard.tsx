@@ -113,6 +113,10 @@ export const DoseCard: React.FC<{
   );
 
   const selected = index >= 0 ? shots[index] : null;
+  // The picked shot draws last, so its ring is never under a same-day twin.
+  const order = selected
+    ? [...shots.filter((s) => s !== selected), selected]
+    : shots;
   const r = Math.max(2.5, Math.min(4, (plotW / shots.length) * 0.35));
 
   return (
@@ -182,7 +186,7 @@ export const DoseCard: React.FC<{
             />
           )}
           <path d={path} className="dose__line" />
-          {shots.map((s) => {
+          {order.map((s) => {
             const on = s === selected;
             // Only the picked shot gets a dot: a dot per shot crowds a busy
             // line. The exception is a dosed shot with no line to sit on.

@@ -95,7 +95,7 @@ const RANGE_PHRASE: Record<Exclude<TrendsRange, "all">, string> = {
 export function shotsLoggedSentence(count: number, range: TrendsRange): string {
   const noun = count === 1 ? "shot" : "shots";
   const where = range === "all" ? " in total" : ` in ${RANGE_PHRASE[range]}`;
-  return `${count} ${noun} logged${where}.`;
+  return `${count === 0 ? "No" : count} ${noun} logged${where}.`;
 }
 
 /**
