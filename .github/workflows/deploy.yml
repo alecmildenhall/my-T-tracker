@@ -1,0 +1,98 @@
+# Publishes the app to GitHub Pages: https://alecmildenhall.github.io/my-T-tracker/
+#
+# On every pull request: lint, tests, the production build, and a real-browser
+# check of that build served the way Pages serves it. Nothing is published.
+# On every push to main (a merged PR), or when run by hand from the Actions
+# tab: the same checks, then publish, then open the live address and confirm
+# it is serving this build. A failure at any step stops it, so a red test
+# never goes live.
+#
+# One-time setup, in the repo: Settings > Pages > Source = "GitHub Actions".
+
+name: Deploy to GitHub Pages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time, and never cancel one halfway through.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pages serves a project site under /<repo name>/, so the build needs that
+  # prefix to find its own files. Read from the repo, so a rename follows.
+  BASE_PATH: /${{ github.event.repository.name }}/
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --run
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Open the build in a browser, served under the Pages path
+        run: npm run smoke
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The exact files that were published, so the check compares the live
+      # page against them rather than against a rebuild.
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: github-pages
+      - run: mkdir dist && tar -xf artifact.tar -C dist
+      - name: Open the live address and confirm it serves this build
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        # Pages' cache can serve the previous version for a few minutes after
+        # a publish, so retry for up to ten minutes before calling it failed.
+        run: |
+          for attempt in $(seq 1 20); do
+            if node scripts/smoke-pages.mjs "$PAGE_URL"; then exit 0; fi
+            echo "Attempt $attempt did not see this build yet; waiting 30s."
+            sleep 30
+          done
+          exit 1
