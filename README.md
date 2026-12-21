@@ -292,16 +292,15 @@ Three parts, built in parallel by separate threads because they touch different 
 
 **Install first, and say why (decided 2026-12-21).** The guide and the app both recommend installing to the home screen rather than just using the link, and give the reason plainly: on iPhone, Safari can clear a site's saved data if you haven't opened it for about a week, and an app added to the home screen is exempt from that rule. When the app is opened in an iPhone browser tab rather than from the home screen, it says so and points to the install steps, before any shots are logged if possible. Installing doesn't make data permanent: it can still go if the phone runs very low on space, if you delete the app from the home screen, or if you clear website data. So the backup advice stays either way.
 
-#### Milestone 1b: protecting the data
+**Ask the browser to keep the data, in Milestone 1 (decided 2026-12-21).** The app calls `navigator.storage.persist()` on launch. That asks the browser not to clear the app's data on its own when the phone runs low on space. It does **not** protect against deleting the app or clearing website data: deleting a home-screen app always deletes its data. Only a backup survives that.
 
-Recommended right after Milestone 1, because the PWA will be the main version for a while:
+**The browser-tab notice is the at-risk warning.** No separate warning banner: when the app is opened in a browser tab instead of from the home screen, it says so clearly and shows the install steps with pictures, step by step. Android people use the same manual path (the browser menu's Install or Add to Home Screen), so there is no custom Install button.
 
-- **Ask the browser to keep the data** with `navigator.storage.persist()`.
-- **Warn while the data is at risk**, such as in a browser tab on iPhone, with Install and Export as the actions (see **Data Durability**).
-- **Remind people to back up** when their last export is old.
-- **An in-app Install button on Android**, where the browser allows one. iPhone has none, so the app points to Share > Add to Home Screen.
+#### Milestone 1b: backup reminder
 
-Nice to have later: screenshots and a description in Android's install dialog, a "Log a shot" shortcut when you long-press the icon, and opening a backup file straight from Android's Files app. Not possible in any PWA without breaking the privacy rules: shot reminders (they need a server that knows your schedule), so those stay a store-app feature.
+Recommended right after Milestone 1: a gentle reminder to export a backup when the last one is old. It is the only protection against deleting the app, losing the phone, or clearing website data.
+
+Nice to have later: an in-app Install button on Android, screenshots and a description in Android's install dialog, a "Log a shot" shortcut when you long-press the icon, and opening a backup file straight from Android's Files app. Not possible in any PWA without breaking the privacy rules: shot reminders (they need a server that knows your schedule), so those stay a store-app feature.
 
 **Then, later: a video walkthrough.** An Android/Chrome walkthrough can be recorded in a browser. An iPhone one is best done with the phone's own screen recording, from a written script.
 
