@@ -207,7 +207,10 @@ describe("pain, lumps and soreness by site", () => {
   it("words each measure as a count sentence", () => {
     const [pain, lump, sore] = SITE_MEASURES;
     expect(measureSentence(pain, 2, 5)).toBe("2 of 5 shots had moderate or severe pain.");
-    expect(measureSentence(lump, 0, 1)).toBe("0 of 1 shot left a lump.");
+    // Zero is words, whatever the total: "0 of 1 shot" was hard to read (Alec).
+    expect(measureSentence(pain, 0, 1)).toBe("No shots had moderate or severe pain.");
+    expect(measureSentence(lump, 0, 5)).toBe("No shots left a lump.");
+    expect(measureSentence(sore, 0, 1)).toBe("No shots were sore for days.");
     expect(measureSentence(sore, 3, 4)).toBe("3 of 4 shots were sore for days.");
     expect(measureSentence(sore, 1, 1)).toBe("1 of 1 shot was sore for days.");
   });

@@ -13,6 +13,7 @@ import { effectiveScheduleMode } from "../utils/schedule";
 import { todayLocalISO } from "../utils/datetime";
 import {
   availableRanges,
+  countOfShots,
   effectiveRange,
   feltOff,
   offDaysHeadline,
@@ -501,7 +502,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
     );
   }
   const total = tally.answered;
-  const of = (n: number) => `${n} of ${total} ${total === 1 ? "shot" : "shots"}`;
+  const of = (n: number) => countOfShots(n, total);
   const text = (x: { label: string; count: number }) => `${x.label}: ${of(x.count)}.`;
   const sel = segments.find((s) => s.pattern === picked) ?? null;
   return (

@@ -87,8 +87,14 @@ export const DoseCard: React.FC<{
   // The line breaks at a shot with no dose rather than bridging it.
   let path = "";
   let pen = false;
+  // Each unbroken run of dosed shots. A run whose shots all share one day and
+  // one dose (a lone shot, or a split dose) has a line with no length, so its
+  // shots are marked with a dot instead.
+  const runs: (ShotEntry & { doseMg: number })[][] = [];
   for (const s of shots) {
     if (hasDose(s)) {
+      if (!pen) runs.push([]);
+      runs[runs.length - 1].push(s);
       // A step: the dose holds until the shot that changed it.
       path += pen ? `H${X(s.date)}V${Y(s.doseMg)}` : `M${X(s.date)},${Y(s.doseMg)}`;
       pen = true;
@@ -97,15 +103,16 @@ export const DoseCard: React.FC<{
     }
   }
 
+  const lineless = new Set(
+    runs
+      .filter((run) =>
+        run.every((s) => s.date === run[0].date && s.doseMg === run[0].doseMg),
+      )
+      .flat()
+      .map((s) => s.id),
+  );
+
   const selected = index >= 0 ? shots[index] : null;
-  // One dose, every shot answered: the sentence says it all, so no chart.
-  if (values.length === 1 && !missing) {
-    return (
-      <section className="trends__card">
-        <p className="trends__headline">{headline}</p>
-      </section>
-    );
-  }
   const r = Math.max(2.5, Math.min(4, (plotW / shots.length) * 0.35));
 
   return (
@@ -175,15 +182,12 @@ export const DoseCard: React.FC<{
             />
           )}
           <path d={path} className="dose__line" />
-          {shots.map((s, i) => {
+          {shots.map((s) => {
             const on = s === selected;
             // Only the picked shot gets a dot: a dot per shot crowds a busy
-            // line. The exception is a dosed shot with no dosed neighbour,
-            // whose line is a bare moveto that paints nothing.
-            const dosedAt = (j: number) => j >= 0 && j < shots.length && hasDose(shots[j]);
-            const alone = !dosedAt(i - 1) && !dosedAt(i + 1);
+            // line. The exception is a dosed shot with no line to sit on.
             return hasDose(s) ? (
-              (on || alone) && <circle
+              (on || lineless.has(s.id)) && <circle
                 key={s.id}
                 cx={X(s.date)}
                 cy={Y(s.doseMg)}

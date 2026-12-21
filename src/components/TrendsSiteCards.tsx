@@ -17,6 +17,7 @@ import {
   sitesUsed,
   SITE_MEASURES,
 } from "../utils/trendsSites";
+import { countOfShots } from "../utils/trends";
 
 /** "right glute" → "Right glute", to lead a callout like the charts' dates. */
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -88,7 +89,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     b.cols
       .map(({ m, st }) =>
         st.total
-          ? `${m.label.toLowerCase()} ${st.yes} of ${st.total} ${st.total === 1 ? "shot" : "shots"}`
+          ? `${m.label.toLowerCase()} ${countOfShots(st.yes, st.total)}`
           : `${m.label.toLowerCase()} not answered`,
       )
       .join(", ") +

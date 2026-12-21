@@ -640,7 +640,7 @@ describe("TrendsView — shot sites", () => {
     expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
     // A tap anywhere on a site picks the whole site, and says all three counts.
     const right =
-      "Right glute: moderate/severe pain 2 of 3 shots, lump 0 of 2 shots, sore for days 2 of 2 shots.";
+      "Right glute: moderate/severe pain 2 of 3 shots, lump no shots, sore for days 2 of 2 shots.";
     const group = within(card).getByRole("button", { name: right });
     fireEvent.click(group);
     expect(group).toHaveAttribute("aria-pressed", "true");
@@ -809,7 +809,17 @@ describe("TrendsView — dose", () => {
     expect(d).toMatch(/H[\d.]+V[\d.]+/);
   });
 
-  it("is only the sentence when every shot has the same dose", () => {
+  it("draws the chart from the first dosed shot, as a dot, like the other charts", () => {
+    render(<Harness shots={[{ id: "a", date: "2026-12-16", doseMg: 72 }]} />);
+    expect(screen.getByText("Dose has stayed at 72 mg.")).toBeInTheDocument();
+    const s = doseSlider();
+    expect(s.querySelectorAll(".dose__dot")).toHaveLength(1);
+    expect(s.querySelector(".trends__axis--label")).toHaveTextContent("72 mg");
+    fireEvent.keyDown(s, { key: "End" });
+    expect(s).toHaveAttribute("aria-valuetext", `${fmt("2026-12-16")}: dose was 72\u00a0mg.`);
+  });
+
+  it("draws a level line when every shot has the same dose", () => {
     render(
       <Harness
         shots={[
@@ -819,7 +829,28 @@ describe("TrendsView — dose", () => {
       />,
     );
     expect(screen.getByText("Dose has stayed at 50 mg.")).toBeInTheDocument();
-    expect(screen.queryByRole("slider", { name: /dose/i })).toBeNull();
+    const [, x0, y0, x1, y1] = doseSlider()
+      .querySelector(".dose__line")!
+      .getAttribute("d")!
+      .match(/^M([\d.]+),([\d.]+)H([\d.]+)V([\d.]+)$/)!
+      .map(Number);
+    expect(x1).toBeGreaterThan(x0);
+    expect(y1).toBe(y0);
+    // The line shows them, so neither shot needs a dot.
+    expect(doseSlider().querySelectorAll(".dose__dot")).toHaveLength(0);
+  });
+
+  it("marks a split dose, two equal shots on one day, whose line has no length", () => {
+    const pair: ShotEntry[] = [
+      { id: "a", date: "2026-12-09", time: "09:00", doseMg: 50 },
+      { id: "b", date: "2026-12-09", time: "21:00", doseMg: 50 },
+    ];
+    const { unmount } = render(<Harness shots={pair} />);
+    expect(doseSlider().querySelectorAll(".dose__dot").length).toBeGreaterThan(0);
+    unmount();
+    // Joined to another day, the line shows them and the dots go.
+    render(<Harness shots={[...pair, { id: "c", date: "2026-12-16", doseMg: 50 }]} />);
+    expect(doseSlider().querySelectorAll(".dose__dot")).toHaveLength(0);
   });
 
   it("keeps the chart for one dose when a shot is missing it, so the dose can be added", () => {

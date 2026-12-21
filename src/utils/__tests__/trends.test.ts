@@ -123,7 +123,7 @@ describe("timing", () => {
       "Your shot wasn't taken on the planned day.",
     );
     expect(timingHeadline(timingPoints([late, late]))).toBe(
-      "None of your 2 shots were taken on the planned day.",
+      "No shots were taken on the planned day.",
     );
   });
 

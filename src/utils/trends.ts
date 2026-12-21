@@ -124,6 +124,13 @@ export function timingPoints(shots: readonly ShotEntry[]): TimingPoint[] {
   return out;
 }
 
+/** "2 of 5 shots", "1 of 1 shot", or "no shots" when the count is zero: "0 of 1
+ *  shot" was harder to read (Alec, 2026-12-21). Every count in Trends uses it. */
+export function countOfShots(count: number, total: number): string {
+  if (count === 0) return "no shots";
+  return `${count} of ${total} ${total === 1 ? "shot" : "shots"}`;
+}
+
 /** The timing chart's headline, as a full sentence in one of three shapes. */
 export function timingHeadline(points: readonly TimingPoint[]): string {
   const total = points.length;
@@ -136,7 +143,7 @@ export function timingHeadline(points: readonly TimingPoint[]): string {
       : "Your shot wasn't taken on the planned day.";
   }
   if (on === total) return `All ${total} shots were taken on the planned day.`;
-  if (on === 0) return `None of your ${total} shots were taken on the planned day.`;
+  if (on === 0) return "No shots were taken on the planned day.";
   return `${on} of ${total} shots were taken on the planned day.`;
 }
 

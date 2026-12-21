@@ -212,10 +212,10 @@ describe("Trends — the mood and energy columns", () => {
     render(<Harness list={withMore} profile={rolling} />);
     // Five shots answered the question: two right before, one here and there.
     expect(columns().map((c) => c.getAttribute("aria-label"))).toEqual([
-      "Right after: 0 of 5 shots",
+      "Right after: no shots",
       "Here and there: 1 of 5 shots",
       "Right before: 2 of 5 shots",
-      "Most days: 0 of 5 shots",
+      "Most days: no shots",
     ]);
     const card = offCard() as HTMLElement;
     for (const label of ["Right after", "Here and there", "Right before", "Most days"]) {
@@ -290,10 +290,10 @@ describe("Trends — the mood and energy columns", () => {
   it("without a rhythm, shows the same columns as with one: no 'Felt fine', the biggest orange", () => {
     render(<Harness profile={none} />);
     expect(columns().map((c) => [c.getAttribute("aria-label"), bar(c).getAttribute("data-tone")])).toEqual([
-      ["Right after: 0 of 3 shots", "rest"],
-      ["Here and there: 0 of 3 shots", "rest"],
+      ["Right after: no shots", "rest"],
+      ["Here and there: no shots", "rest"],
       ["Right before: 1 of 3 shots", "top"],
-      ["Most days: 0 of 3 shots", "rest"],
+      ["Most days: no shots", "rest"],
     ]);
     expect(screen.queryByText("Felt fine")).toBeNull();
   });
