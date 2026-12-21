@@ -430,3 +430,21 @@ describe("a state rule has to come after the rule it overrides", () => {
     }
   });
 });
+
+describe("the row's Delete link still answers hover and press", () => {
+  it("shows the destructive engaged fill when hovered or pressed", () => {
+    // Making Delete a quiet text link reset its border and background with a
+    // rule that sat AFTER `.secondary-button--danger:hover/:active` at equal
+    // specificity, so the reset won in every state and Delete gave no feedback
+    // at all when engaged. Ask which value wins, per the cascade.
+    document.body.innerHTML =
+      '<li class="shot-list-item"><div class="shot-list-item__actions">' +
+      '<button class="secondary-button secondary-button--danger">Delete</button></div></li>';
+    const del = document.querySelector("button")!;
+    expect(winningValue(del, "background")).toBe("none");
+    for (const state of ["hover", "active"]) {
+      expect(winningValue(del, "background", [state]), state).toBe("var(--danger-engaged-bg)");
+    }
+    document.body.innerHTML = "";
+  });
+});

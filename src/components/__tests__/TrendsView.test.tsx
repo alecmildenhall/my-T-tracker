@@ -784,6 +784,24 @@ describe("TrendsView — dose", () => {
     expect(s.querySelector(".dose__dot")).toHaveClass("trends__dot--on");
   });
 
+  it("7: still marks a dosed shot that has no line to sit on", () => {
+    // With dots only on the picked shot, a dosed shot between two undosed ones
+    // drew nothing at all: its line is a bare moveto, which paints nothing.
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-11-04", doseMg: 100 },
+          { id: "b", date: "2026-11-11" },
+          { id: "c", date: "2026-11-18" },
+          { id: "d", date: "2026-11-25", doseMg: 50 },
+          { id: "e", date: "2026-12-02", doseMg: 60 },
+        ]}
+      />,
+    );
+    // "a" stands alone; "d" and "e" are joined by a line, so need no dot.
+    expect(doseSlider().querySelectorAll(".dose__dot")).toHaveLength(1);
+  });
+
   it("steps: a dose holds level until the shot that changed it, never a slope", () => {
     render(<Harness shots={sited} />);
     const d = doseSlider().querySelector(".dose__line")!.getAttribute("d")!;

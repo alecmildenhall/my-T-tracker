@@ -175,11 +175,15 @@ export const DoseCard: React.FC<{
             />
           )}
           <path d={path} className="dose__line" />
-          {shots.map((s) => {
+          {shots.map((s, i) => {
             const on = s === selected;
-            // Only the picked shot gets a dot: a dot per shot crowds a busy line.
+            // Only the picked shot gets a dot: a dot per shot crowds a busy
+            // line. The exception is a dosed shot with no dosed neighbour,
+            // whose line is a bare moveto that paints nothing.
+            const dosedAt = (j: number) => j >= 0 && j < shots.length && hasDose(shots[j]);
+            const alone = !dosedAt(i - 1) && !dosedAt(i + 1);
             return hasDose(s) ? (
-              on && <circle
+              (on || alone) && <circle
                 key={s.id}
                 cx={X(s.date)}
                 cy={Y(s.doseMg)}

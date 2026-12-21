@@ -4101,3 +4101,16 @@ select {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Its own engaged states, AFTER the reset above: at equal specificity the
+   reset would otherwise win over `.secondary-button--danger:hover/:active`
+   and Delete would give no feedback when hovered or pressed. */
+@media (hover: hover) {
+  .shot-list-item__actions .secondary-button--danger:hover {
+    border-color: var(--danger-engaged-border);
+    background: var(--danger-engaged-bg);
+  }
+}
+.shot-list-item__actions .secondary-button--danger:active {
+  border-color: var(--danger-engaged-border);
+  background: var(--danger-engaged-bg);
+}
