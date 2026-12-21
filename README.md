@@ -169,6 +169,8 @@ npm run preview
 
 The app is published to **https://alecmildenhall.github.io/my-T-tracker/** by GitHub Pages. `.github/workflows/deploy.yml` does it on every merge to `main` (or by hand from the Actions tab): lint, tests, build, a real-browser check, publish, then a check that the live address serves the new build. Pull requests run the same checks without publishing.
 
+**While the app lives at this address, never publish another GitHub Pages site from this account.** Browser storage belongs to the whole `alecmildenhall.github.io` address, not to the `/my-T-tracker/` part, so any other site published there could read and change every logged shot. A domain of the app's own removes this risk. Change the address only before people rely on it: data saved at the old address stays there.
+
 Pages serves the app under `/my-T-tracker/`, so the build reads that prefix from `BASE_PATH`. Left unset, as in `npm run dev`, it serves from `/`. To check a build the way Pages serves it:
 
 ```bash
