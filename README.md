@@ -165,6 +165,17 @@ npm run build
 npm run preview
 ```
 
+### Deploying
+
+The app is published to **https://alecmildenhall.github.io/my-T-tracker/** by GitHub Pages. `.github/workflows/deploy.yml` does it on every merge to `main` (or by hand from the Actions tab): lint, tests, build, a real-browser check, publish, then a check that the live address serves the new build. Pull requests run the same checks without publishing.
+
+Pages serves the app under `/my-T-tracker/`, so the build reads that prefix from `BASE_PATH`. Left unset, as in `npm run dev`, it serves from `/`. To check a build the way Pages serves it:
+
+```bash
+BASE_PATH=/my-T-tracker/ npm run build
+BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
+```
+
 ---
 
 ## Testing

@@ -1,0 +1,144 @@
+// Opens the built app the way GitHub Pages serves it, in a real browser, and
+// fails if anything it needs does not load.
+//
+//   node scripts/smoke-pages.mjs            serve ./dist under BASE_PATH locally
+//   node scripts/smoke-pages.mjs <url>      check a live deploy instead
+//
+// Pages serves this repo from a sub-path (/my-T-tracker/), not from the root
+// of a domain. A build that assumes the root still works on `npm run dev` and
+// on `vite preview`, and then 404s every script, stylesheet, font and icon
+// once it is deployed. So this does not inspect the build's config, which is a
+// stand-in for the question (CLAUDE.md, "ask the real question"): it LOADS the
+// page and records every request that failed.
+//
+// The local server deliberately has no fallback. `vite preview` answers a
+// missing file with index.html and a 200, which is exactly the masking this
+// check exists to rule out; Pages answers it with a 404, and so does this.
+//
+// With a URL, it also checks the live page is the build in ./dist, so a deploy
+// that "succeeded" but still serves the previous version fails.
+
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { chromium } from "playwright";
+
+const DIST = new URL("../dist/", import.meta.url).pathname;
+const BASE = process.env.BASE_PATH ?? "/my-T-tracker/";
+const liveUrl = process.argv[2];
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+};
+
+function serveDist() {
+  const server = createServer(async (req, res) => {
+    const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (!path.startsWith(BASE)) {
+      res.writeHead(404).end();
+      return;
+    }
+    let file = normalize(join(DIST, path.slice(BASE.length)));
+    if (!file.startsWith(DIST)) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      if ((await stat(file)).isDirectory()) file = join(file, "index.html");
+      const body = await readFile(file);
+      res.writeHead(200, {
+        "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+      });
+      res.end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  return new Promise((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve(server)),
+  );
+}
+
+// The hashed asset names the local build points at. Identical names mean the
+// live page is this build.
+async function assetNames(html) {
+  return [...html.matchAll(/assets\/[\w.-]+\.(?:js|css)/g)]
+    .map((m) => m[0])
+    .sort();
+}
+
+const problems = [];
+let server;
+let url = liveUrl;
+if (!url) {
+  server = await serveDist();
+  url = `http://127.0.0.1:${server.address().port}${BASE}`;
+}
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+  page.on("requestfailed", (r) =>
+    problems.push(`failed ${r.url()} (${r.failure()?.errorText})`),
+  );
+  page.on("pageerror", (e) => problems.push(`script error: ${e.message}`));
+
+  const res = await page.goto(url, { waitUntil: "networkidle" });
+  if (!res || !res.ok()) problems.push(`page itself: ${res?.status()}`);
+
+  // The app rendered Home, rather than a blank page with a 200.
+  try {
+    await page
+      .getByRole("button", { name: "Log a shot" })
+      .waitFor({ timeout: 10_000 });
+  } catch {
+    problems.push('Home did not render (no "Log a shot" button)');
+  }
+
+  // The fonts and icons are not all fetched on load (an app icon is only
+  // fetched when someone adds the app to a home screen), so fetch every file
+  // the page points at and check each one really arrives.
+  const refs = await page.evaluate(() =>
+    [...document.querySelectorAll("link[href], script[src]")].map(
+      (el) => el.href || el.src,
+    ),
+  );
+  for (const ref of refs) {
+    const r = await page.request.get(ref);
+    if (!r.ok()) problems.push(`${r.status()} ${ref}`);
+  }
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].map((f) => `${f.family} ${f.status}`);
+  });
+  for (const f of fonts) if (f.endsWith("error")) problems.push(`font ${f}`);
+
+  if (liveUrl) {
+    const live = await assetNames(await (await page.request.get(url)).text());
+    const built = await assetNames(await readFile(join(DIST, "index.html"), "utf8"));
+    if (built.length === 0 || live.join() !== built.join()) {
+      problems.push(
+        `live page is not this build: serves [${live}], built [${built}]`,
+      );
+    }
+  }
+} finally {
+  await browser.close();
+  server?.close();
+}
+
+if (problems.length) {
+  console.error(`Smoke check FAILED for ${url}:\n  ${problems.join("\n  ")}`);
+  process.exit(1);
+}
+console.log(`Smoke check passed for ${url}`);
