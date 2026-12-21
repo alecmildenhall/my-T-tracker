@@ -296,9 +296,7 @@ Three parts, built in parallel by separate threads because they touch different 
 
 **The browser-tab notice is the at-risk warning.** No separate warning banner: when the app is opened in a browser tab instead of from the home screen, it says so clearly and shows the install steps with pictures, step by step. Android people use the same manual path (the browser menu's Install or Add to Home Screen), so there is no custom Install button.
 
-#### Milestone 1b: backup reminder
-
-Recommended right after Milestone 1: a gentle reminder to export a backup when the last one is old. It is the only protection against deleting the app, losing the phone, or clearing website data.
+**Say plainly what deleting the app means (decided 2026-12-21), instead of a backup reminder.** Once installed, deleting the app is the main way the data goes, so the install steps and Settings → Your data both say it clearly, and frame it as the upside it is: everything stays on this phone, nothing is sent to a server or a cloud, and nobody else holds a copy. That also means nobody can bring it back. So export a backup file before deleting the app or moving to a new phone, and import it afterwards to get everything back. The wording must stay accurate: never "your data is safe forever", and never imply a copy exists anywhere else. No timed backup reminder: Alec decided the clear explanation covers it.
 
 Nice to have later: an in-app Install button on Android, screenshots and a description in Android's install dialog, a "Log a shot" shortcut when you long-press the icon, and opening a backup file straight from Android's Files app. Not possible in any PWA without breaking the privacy rules: shot reminders (they need a server that knows your schedule), so those stay a store-app feature.
 
