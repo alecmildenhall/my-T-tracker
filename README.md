@@ -290,6 +290,19 @@ Three parts, built in parallel by separate threads because they touch different 
 2. **Install and offline.** A web app manifest (name, icons, colors, full-screen display), the 192, 512 and maskable icon sizes, and a service worker that caches the app so it opens with no connection. Updates arrive as a **"New version ready"** prompt rather than silently swapping the app mid-log. Touches the build setup.
 3. **Install guide.** An in-app "Add to your home screen" screen, plus a written guide for users with screenshots. Touches app screens and docs.
 
+**Install first, and say why (decided 2026-12-21).** The guide and the app both recommend installing to the home screen rather than just using the link, and give the reason plainly: on iPhone, Safari can clear a site's saved data if you haven't opened it for about a week, and an app added to the home screen is exempt from that rule. When the app is opened in an iPhone browser tab rather than from the home screen, it says so and points to the install steps, before any shots are logged if possible. Installing doesn't make data permanent: it can still go if the phone runs very low on space, if you delete the app from the home screen, or if you clear website data. So the backup advice stays either way.
+
+#### Milestone 1b: protecting the data
+
+Recommended right after Milestone 1, because the PWA will be the main version for a while:
+
+- **Ask the browser to keep the data** with `navigator.storage.persist()`.
+- **Warn while the data is at risk**, such as in a browser tab on iPhone, with Install and Export as the actions (see **Data Durability**).
+- **Remind people to back up** when their last export is old.
+- **An in-app Install button on Android**, where the browser allows one. iPhone has none, so the app points to Share > Add to Home Screen.
+
+Nice to have later: screenshots and a description in Android's install dialog, a "Log a shot" shortcut when you long-press the icon, and opening a backup file straight from Android's Files app. Not possible in any PWA without breaking the privacy rules: shot reminders (they need a server that knows your schedule), so those stay a store-app feature.
+
 **Then, later: a video walkthrough.** An Android/Chrome walkthrough can be recorded in a browser. An iPhone one is best done with the phone's own screen recording, from a written script.
 
 **The iPhone storage catch, which the guide and the app must both explain.** On iPhone, the home-screen app keeps its data **separately from Safari**. Shots logged in a Safari tab do not appear in the installed app, and the reverse. The way across is the JSON backup: export in Safari, import in the installed app. This is also why installing early matters, and why the install guide should come before anyone has many shots to move.
