@@ -75,7 +75,9 @@
   --pain-moderate-soft: rgba(168, 56, 0, 0.1);
   --pain-severe-soft: rgba(176, 18, 122, 0.1);
   --surface-subtle: rgba(139, 132, 125, 0.12);
-  --strip-dot: rgba(103, 93, 85, 0.35);
+  /* Off days on the mood answers' strips: the Trends "felt off" orange,
+     a step darker so it holds 3:1 on the answer rows. */
+  --strip-off: #c4520f;
   --overlay: rgba(43, 38, 34, 0.45);
   --scroll-shade: rgba(43, 38, 34, 0.22);
   --shadow-soft: 0 1px 0 rgba(80, 60, 30, 0.05);
@@ -137,7 +139,7 @@
   --pain-moderate-soft: rgba(255, 138, 61, 0.14);
   --pain-severe-soft: rgba(247, 123, 220, 0.14);
   --surface-subtle: rgba(169, 159, 148, 0.1);
-  --strip-dot: rgba(169, 159, 148, 0.35);
+  --strip-off: #e76624;
   --overlay: rgba(0, 0, 0, 0.6);
   --scroll-shade: rgba(241, 236, 229, 0.3);
   --shadow-soft: none;
@@ -1555,7 +1557,7 @@ select {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid var(--border-subtle);
+  border: 2px solid var(--text-muted);
   display: grid;
   place-items: center;
 }
@@ -1578,16 +1580,21 @@ select {
 .off-days-row__strip {
   flex: none;
   display: flex;
-  gap: 2px;
+  gap: 3px;
 }
+/* Fine days are hollow rings and off days are filled (Alec picked this,
+   2026-12-20): filled versus empty carries the meaning, not color alone, and
+   the orange is the one that means "felt off" on Trends. */
 .off-days-row__strip i {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--border-subtle);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
 }
 .off-days-row__strip i.is-off {
-  background: var(--accent);
+  background: var(--strip-off);
+  box-shadow: none;
 }
 
 /* AFTER the base rule: both are a single class, so at equal specificity source
@@ -1604,12 +1611,6 @@ select {
 }
 .off-days-row--on .off-days-row__mark::after {
   transform: scale(1);
-}
-.off-days-row--on .off-days-row__strip i {
-  background: var(--strip-dot);
-}
-.off-days-row--on .off-days-row__strip i.is-off {
-  background: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

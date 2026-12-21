@@ -285,6 +285,45 @@ describe("theme tokens", () => {
       }
     });
 
+    it("draws the mood answers' day dots visibly: hollow gray fine days, orange off days (3:1)", () => {
+      // Alec could not see the fine days in light mode (1.02:1 against the
+      // row). Picked option C: fine days are hollow rings, off days are filled
+      // in the orange that means "felt off" on Trends. Check both, on an
+      // unpicked row (the subtle wash over the sheet) and a picked one.
+      const t = tokens(theme);
+      const rows = [
+        over(t["--surface-subtle"], hex(theme, "--bg-sheet")),
+        hex(theme, "--accent-soft"),
+      ];
+      const tokenIn = (decls: string, prop: string) =>
+        decls.match(new RegExp(`${prop}:[^;]*var\\((--[\\w-]+)\\)`))?.[1];
+      const states = (sel: string) =>
+        [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+          .filter((m) => m[1].split(",").some((x) => x.trim() === sel))
+          .map((m) => m[2]);
+
+      for (const prefix of ["", ".off-days-row--on "]) {
+        // Fine days: no fill, and a ring that stands out.
+        for (const d of states(`${prefix}.off-days-row__strip i`)) {
+          if (/background:/.test(d)) expect(d).toMatch(/background:\s*transparent/);
+          const ring = tokenIn(d, "box-shadow");
+          if (prefix === "") expect(ring, "fine-day ring").toBeTruthy();
+          if (ring) for (const r of rows) expect(contrast(hex(theme, ring), r), `${prefix}ring`).toBeGreaterThanOrEqual(3);
+        }
+        // Off days: filled orange.
+        for (const d of states(`${prefix}.off-days-row__strip i.is-off`)) {
+          const fill = tokenIn(d, "background");
+          expect(fill, `${prefix}off-day fill`).toBeTruthy();
+          for (const r of rows) expect(contrast(hex(theme, fill!), r), `${prefix}off-day`).toBeGreaterThanOrEqual(3);
+          expect(deltaE(hex(theme, fill!), hex(theme, "--felt-off")), "same orange as Trends").toBeLessThan(12);
+        }
+      }
+      expect(states(".off-days-row__strip i.is-off").length).toBeGreaterThan(0);
+      // And the unpicked answer's radio circle, which was as faint.
+      const mark = tokenIn(ruleWith(".off-days-row__mark", "border"), "border");
+      for (const r of rows) expect(contrast(hex(theme, mark!), r), "radio circle").toBeGreaterThanOrEqual(3);
+    });
+
     it("tells Moderate from Severe pain apart at a glance", () => {
       // Alec found them identical in light mode in the prototype. Luminance
       // alone cannot carry it (both must be dark enough for text), so the hues
