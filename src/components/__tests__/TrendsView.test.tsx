@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, act } from "@testing-library/react";
+import { render, screen, fireEvent, within, act, cleanup } from "@testing-library/react";
 import { useState } from "react";
 import { TrendsView, type ShotField } from "../TrendsView";
 import type { TrendsRange } from "../../utils/trends";
 import type { ShotEntry } from "../../types/shot";
 import type { Profile } from "../../types/profile";
-import { formatDateForDisplay } from "../../utils/datetime";
+import { formatDateForDisplay, formatTimeForDisplay } from "../../utils/datetime";
 import { expectFocusSettled, withFocusGuard } from "../../test/focus";
 
 beforeEach(() => localStorage.clear());
@@ -197,7 +197,7 @@ describe("TrendsView — timing", () => {
       screen.getByText("Mood or energy felt off before this shot"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Shot logged without mood or energy"),
+      screen.getByText("Mood and energy weren't answered for this shot"),
     ).toBeInTheDocument();
     // The off-days bar now sits under the timing chart for a rhythm tracker
     // too, since the dots can't say WHEN the off days fell (Alec, 2026-12-18).
@@ -215,7 +215,7 @@ describe("TrendsView — timing", () => {
       />,
     );
     expect(
-      screen.queryByText("Shot logged without mood or energy"),
+      screen.queryByText("Mood and energy weren't answered for this shot"),
     ).not.toBeInTheDocument();
   });
 
@@ -445,6 +445,119 @@ describe("TrendsView — line chart lanes fit their longest callout", () => {
       expect(parseFloat(lane.style.height)).toBe(before);
     });
   }
+});
+
+describe("TrendsView — two shots on one spot", () => {
+  const pair = (first: Partial<ShotEntry> = {}, second: Partial<ShotEntry> = {}): ShotEntry[] => [
+    { id: "z", date: "2026-12-02", plannedFor: "2026-12-02", doseMg: 50, offDays: "none" },
+    { id: "am", date: "2026-12-09", plannedFor: "2026-12-09", time: "09:00", doseMg: 25, offDays: "right-before", ...first },
+    { id: "pm", date: "2026-12-09", plannedFor: "2026-12-09", time: "21:00", doseMg: 25, ...second },
+  ];
+  const day = fmt("2026-12-09");
+  const charts = [
+    ["timing-callout", slider, "taken on the planned day."],
+    ["dose-callout", () => doseSlider(), "25\u00a0mg each."],
+  ] as const;
+  const rows = (id: string) => within(screen.getByTestId(id)).getAllByRole("button");
+
+  it.each(charts)("%s: lists both, whichever is picked, and each opens its own shot", (id, chart, says) => {
+    render(<Harness shots={pair()} />);
+    for (const [back, row] of [[0, 0], [1, 1]] as const) {
+      fireEvent.keyDown(chart(), { key: "End" });
+      if (back) fireEvent.keyDown(chart(), { key: "ArrowLeft" });
+      const lane = screen.getByTestId(id);
+      expect(lane.querySelector(".pin__box")).toHaveTextContent(`${day}: 2 shots, ${says.replace("\u00a0", " ")}`);
+      expect(within(lane).getByText(`${day}:`).tagName).toBe("STRONG");
+      expect(rows(id)).toHaveLength(2);
+      for (const b of rows(id)) expect(b).toHaveAccessibleName(/See this shot$/);
+      fireEvent.click(rows(id)[row]);
+      const dialog = screen.getByRole("dialog", { name: `Shot on ${day}` });
+      expect(dialog).toHaveTextContent(formatTimeForDisplay(["09:00", "21:00"][row]));
+      cleanup();
+      render(<Harness shots={pair()} />);
+    }
+  });
+
+  it.each(charts)("%s: focus comes back to the row that opened the shot", async (id, chart) => {
+    render(<Harness shots={pair()} />);
+    fireEvent.keyDown(chart(), { key: "End" });
+    const row = rows(id)[1];
+    row.focus();
+    fireEvent.click(row);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await expectFocusSettled("closing a shot opened from a two-shot callout");
+    expect(row).toHaveFocus();
+  });
+
+  it("keeps the usual callout when the two shots sit on different spots", () => {
+    render(<Harness shots={pair({}, { doseMg: 40, plannedFor: "2026-12-08" })} />);
+    for (const [id, chart] of charts) {
+      fireEvent.keyDown(chart(), { key: "End" });
+      expect(rows(id)).toHaveLength(1);
+      fireEvent.pointerDown(document.body);
+    }
+  });
+
+  it("picks the same-day dot you tap on the timing chart", () => {
+    render(<Harness shots={pair({}, { plannedFor: "2026-12-08" })} />);
+    const s = slider();
+    const width = Number(s.querySelector("svg")!.getAttribute("width"));
+    // Taller than the dots' own chart, as it is with a bleeding strip below.
+    vi.spyOn(s, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 100, right: width, bottom: 400, width, height: 300, x: 0, y: 100, toJSON: () => ({}),
+    });
+    const spots = ["1", "0"].map((back) => {
+      fireEvent.keyDown(s, { key: "End" });
+      if (back === "1") fireEvent.keyDown(s, { key: "ArrowLeft" });
+      const on = s.querySelector(".trends__dot--on")!;
+      return { now: s.getAttribute("aria-valuenow"), x: Number(on.getAttribute("cx")), y: Number(on.getAttribute("cy")) };
+    });
+    expect(spots.map((p) => p.now)).toEqual(["2", "3"]);
+    for (const { now, x, y } of [...spots, spots[0]]) {
+      fireEvent.pointerDown(s, { clientX: x, clientY: 100 + y, pointerId: 1 });
+      fireEvent.pointerUp(s, { pointerId: 1 });
+      expect(s).toHaveAttribute("aria-valuenow", now);
+    }
+  });
+
+  it.each([
+    ["nothing picked", null],
+    ["the first picked", 1],
+    ["the second picked", 0],
+  ])("keeps the answered dot on top of the unanswered one (%s)", (_, back) => {
+    render(<Harness shots={pair()} />);
+    const s = slider();
+    if (back !== null) fireEvent.keyDown(s, { key: "End" });
+    if (back) fireEvent.keyDown(s, { key: "ArrowLeft" });
+    const dots = [...s.querySelectorAll(".trends__dot")];
+    const x = dots.map((d) => d.getAttribute("cx"));
+    const spot = x.find((v) => x.filter((o) => o === v).length === 2);
+    const stacked = dots.filter((d) => d.getAttribute("cx") === spot);
+    expect(stacked).toHaveLength(2);
+    // SVG paints in document order, so the last one is what you see.
+    expect(stacked[1]).toHaveAttribute("fill", "var(--felt-off)");
+    expect(s.querySelectorAll(".trends__dot--on")).toHaveLength(back === null ? 0 : 1);
+    if (back !== null) expect(stacked[1]).toHaveClass("trends__dot--on");
+  });
+
+  it.each(charts)("%s: makes room for the list before anything is picked", (id) => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest(".pin__measure") && this.querySelector("li") ? 90 : 0;
+      },
+    });
+    try {
+      render(<Harness shots={pair()} />);
+      expect(parseFloat(screen.getByTestId(id).style.height)).toBeGreaterThanOrEqual(94);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", desc);
+    }
+  });
 });
 
 describe("TrendsView — callout dismissal keeps focus somewhere useful", () => {

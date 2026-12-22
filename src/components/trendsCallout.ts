@@ -6,6 +6,7 @@ import type React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useWidth } from "./trendsChart";
 import { handOffFocus } from "../utils/focus";
+import type { GroupText } from "../utils/trendsGroup";
 
 export const BAR_HINT = "Tap a bar to see the number of shots.";
 
@@ -13,6 +14,47 @@ export const BAR_HINT = "Tap a bar to see the number of shots.";
 export function useLaneWidth(): [number, (el: HTMLDivElement | null) => void] {
   const [ref, w] = useWidth<HTMLDivElement>();
   return [w, ref];
+}
+
+/** A callout for several shots on one spot: a title, then a button for each. */
+export interface PinGroup {
+  title: string;
+  rows: { id: string; label: string; onOpen: (el: HTMLButtonElement) => void }[];
+}
+
+/**
+ * For each shot, the callout it shares with the others drawn on exactly its
+ * spot, or undefined when it has the spot to itself. Without it, only one of
+ * the shots could be read or opened: they are one dot to look at and to tap.
+ */
+export function groupsBySpot(
+  ids: readonly string[],
+  xs: readonly number[],
+  ys: readonly number[],
+  describe: (indices: number[]) => GroupText,
+  open: (id: string, el: HTMLButtonElement) => void,
+): (PinGroup | undefined)[] {
+  const spots = new Map<string, number[]>();
+  const spot = (i: number) => `${xs[i]},${ys[i]}`;
+  ids.forEach((_, i) => {
+    const at = spots.get(spot(i));
+    if (at) at.push(i);
+    else spots.set(spot(i), [i]);
+  });
+  const groups = new Map<string, PinGroup>();
+  for (const [key, at] of spots) {
+    if (at.length < 2) continue;
+    const { title, labels } = describe(at);
+    groups.set(key, {
+      title,
+      rows: at.map((i, k) => ({
+        id: ids[i],
+        label: labels[k],
+        onOpen: (el) => open(ids[i], el),
+      })),
+    });
+  }
+  return ids.map((_, i) => groups.get(spot(i)));
 }
 
 /** A press on any of these keeps a callout open. */

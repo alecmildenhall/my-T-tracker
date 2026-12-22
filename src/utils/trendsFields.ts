@@ -66,6 +66,15 @@ export function loggedPhrase(
 
 const shotsWord = (n: number) => (n === 1 ? "shot" : "shots");
 
+/** How mood and energy were before a shot, worded the same in every callout. */
+export function moodPhrase(shot: ShotEntry): string {
+  const off = feltOff(shot);
+  if (off === null) return "mood and energy weren't answered";
+  return off
+    ? "mood or energy felt off before it"
+    : "mood and energy felt fine before it";
+}
+
 /**
  * A picked dot on the timing chart: "Dec 13: taken 4 days later than planned.
  * Mood or energy felt off before it." Measures and never grades ("later", not
@@ -73,14 +82,8 @@ const shotsWord = (n: number) => (n === 1 ? "shot" : "shots");
  * mood and energy weren't answered, which is what a grey dot means.
  */
 export function timingCallout(point: TimingPoint, today: string): string {
-  const off = feltOff(point.shot);
-  const mood =
-    off === null
-      ? "Mood and energy weren't answered."
-      : off
-        ? "Mood or energy felt off before it."
-        : "Mood and energy felt fine before it.";
-  return `${formatDateForDisplay(point.shot.date, today)}: ${timingPhrase(point.daysFrom)}. ${mood}`;
+  const mood = moodPhrase(point.shot);
+  return `${formatDateForDisplay(point.shot.date, today)}: ${timingPhrase(point.daysFrom)}. ${mood[0].toUpperCase()}${mood.slice(1)}.`;
 }
 
 /**

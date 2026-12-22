@@ -149,9 +149,9 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
 });
 
 describe("Trends — the timing card's readout and key", () => {
-  it("calls an unanswered dot a shot logged without mood or energy", () => {
+  it("words an unanswered dot like the other two", () => {
     render(<Harness profile={{ ...rolling, ...both }} />);
-    expect(screen.getByText("Shot logged without mood or energy")).toBeInTheDocument();
+    expect(screen.getByText("Mood and energy weren't answered for this shot")).toBeInTheDocument();
     expect(screen.queryByText("Not answered")).toBeNull();
   });
 

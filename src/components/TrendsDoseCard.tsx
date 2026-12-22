@@ -16,7 +16,8 @@ import {
 import type { OpenShot } from "./TrendsView";
 import { useRef } from "react";
 import { PinLane } from "./TrendsPin";
-import { useDismiss } from "./trendsCallout";
+import { groupsBySpot, useDismiss } from "./trendsCallout";
+import { doseGroup } from "../utils/trendsGroup";
 
 const GUTTER = 64;
 const PAD_R = 10;
@@ -114,6 +115,14 @@ export const DoseCard: React.FC<{
   );
 
   const selected = index >= 0 ? shots[index] : null;
+  const groups = groupsBySpot(
+    shots.map((s) => s.id),
+    xs,
+    ys,
+    (at) => doseGroup(at.map((i) => shots[i]), today),
+    onOpen,
+  );
+
   // The picked shot draws last, so its ring is never under a same-day twin.
   const order = selected
     ? [...shots.filter((s) => s !== selected), selected]
@@ -127,11 +136,16 @@ export const DoseCard: React.FC<{
         W={W}
         testId="dose-callout"
         hint="Tap or drag along the chart to see the dose of a particular shot."
-        reserve={{ texts: shots.map((s) => doseReadout(s, today)), see: true }}
+        reserve={{
+          texts: shots.filter((_, i) => !groups[i]).map((s) => doseReadout(s, today)),
+          groups: [...new Set(groups)].filter((g) => g !== undefined),
+          see: true,
+        }}
         pick={
           selected && {
             cx: X(selected.date),
             text: doseReadout(selected, today),
+            group: groups[index],
             onOpen: (el) => onOpen(selected.id, el),
           }
         }
