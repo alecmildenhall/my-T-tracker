@@ -31,6 +31,7 @@ import {
   checkFirstInstallRetry,
   checkHardReload,
   checkInstallable,
+  checkIPhone,
   checkMixedPublish,
   checkOffline,
   checkUpdate,
@@ -150,6 +151,7 @@ try {
   }
 
   problems.push(...(await checkInstallable(url)));
+  problems.push(...(await checkIPhone(browser, url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {
     // Local only: it needs a server that can publish a second version.

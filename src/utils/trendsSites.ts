@@ -65,6 +65,8 @@ export interface SiteMeasure {
   label: string;
   /** "the most pain" — the noun in the headline. */
   noun: string;
+  /** Whether that noun takes "were" on its own ("Lumps were", "Pain was"). */
+  plural: boolean;
   /** "the injection pain question" — what a hint asks you to answer. */
   question: string;
   colour: string;
@@ -86,6 +88,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "pain",
     label: "Moderate/severe pain",
     noun: "pain",
+    plural: false,
     question: "injection pain",
     colour: "var(--site-pain)",
     answered: (s) => isPainLevel(s.pain),
@@ -96,6 +99,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "lump",
     label: "Lump",
     noun: "lumps",
+    plural: true,
     question: "lump",
     colour: "var(--site-lump)",
     answered: (s) => typeof s.afterLump === "boolean",
@@ -106,6 +110,7 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "sore",
     label: "Sore for days",
     noun: "soreness",
+    plural: false,
     question: "soreness",
     colour: "var(--site-sore)",
     answered: (s) => isSorenessDuration(s.afterSoreness),
@@ -191,7 +196,7 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
       })
       .join(" ");
   }
-  const winners = new Map<string, string[]>(); // site key -> nouns
+  const winners = new Map<string, SiteMeasure[]>(); // site key -> measures
   for (const m of ms) {
     const rates = used.map((u) => {
       const st = siteStats(sited, u.key, m);
@@ -202,16 +207,16 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
     const top = rates.filter((r) => r.rate === best);
     if (top.length !== 1) continue;
     const key = top[0].u.key;
-    winners.set(key, [...(winners.get(key) ?? []), m.noun]);
+    winners.set(key, [...(winners.get(key) ?? []), m]);
   }
   if (winners.size === 0) return "No shot site stood out.";
   // Measure first: "Pain was most common in your left thigh, and lumps and
   // soreness in your right glute." Groups follow the fixed measure order.
-  const clauses = [...winners.entries()].map(([key, nouns], i) => {
+  const clauses = [...winners.entries()].map(([key, led], i) => {
     const label = used.find((u) => u.key === key)!.label;
-    const subject = listJoin(nouns);
+    const subject = listJoin(led.map((m) => m.noun));
     if (i > 0) return `${subject} in your ${label}`;
-    const verb = nouns.length > 1 ? "were" : "was";
+    const verb = led.length > 1 || led[0].plural ? "were" : "was";
     return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} most common in your ${label}`;
   });
   const last = clauses.pop()!;

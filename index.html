@@ -4,12 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icons/shot.svg" />
     <link rel="apple-touch-icon" href="/icons/shot-180.png" />
-    <!-- What a phone needs to add the app to the home screen: Android reads the
-         manifest, iPhone reads the icon above and this name. All three follow
-         the icon chosen in Settings. -->
-    <link rel="manifest" href="/manifest-shot.webmanifest" />
+    <!-- What an iPhone needs to add the app to the home screen: the icon above
+         and this name, both following the icon chosen in Settings, and to be
+         told it opens as an app. The manifest other phones read is linked by
+         applyAppIcon, never here: Safari keeps the first one a page links, so
+         one here would name every copy "T Tracker" whatever was chosen. -->
     <meta name="apple-mobile-web-app-title" content="T Tracker" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- viewport-fit=cover is what makes a phone report the space its clock,
+         home bar and rounded corners take (the safe areas in styles.css).
+         Without it an installed app is told there is none. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <!-- Tints the browser's own chrome on phones (the bar above the page on
          iOS Safari and Android Chrome) to the page color. Both of these are
          set again below and by the app, to match light or dark. -->
@@ -66,15 +75,6 @@
           touch.setAttribute(
             "href",
             touch.getAttribute("href").replace(/shot-180\.png$/, icon + "-180.png"),
-          );
-        }
-        var manifest = document.querySelector('link[rel="manifest"]');
-        if (manifest) {
-          manifest.setAttribute(
-            "href",
-            manifest
-              .getAttribute("href")
-              .replace(/shot\.webmanifest$/, icon + ".webmanifest"),
           );
         }
         var name = document.querySelector(

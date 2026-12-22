@@ -14,7 +14,7 @@ import {
   type AppIconId,
   type Appearance,
 } from "../utils/appearance";
-import { appKeepsItsOwnShots, isOnHomeScreen } from "../utils/device";
+import { appKeepsItsOwnShots, appPage, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -30,10 +30,14 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
   </span>
 );
 
+/** Which copy of the app some words about a backup are for: this one, the one
+ *  on the home screen (read in the browser), or a new one being added. */
+export type BackupCopy = "this" | "installed" | "new";
+
 /** Moves to Your data, further down the page, where the backup buttons are.
- *  `aboutTheApp`: the words tapped were about the installed app's own buttons,
- *  not the ones on this page. */
-type GoToData = (aboutTheApp: boolean) => void;
+ *  When the words were about another copy, Your data says so, because the
+ *  buttons there only reach this one's shots. */
+type GoToData = (copy: BackupCopy) => void;
 
 /** How to get a new icon onto the home screen without losing any shots. The
  *  same words everywhere, then steps that fit the device.
@@ -49,64 +53,93 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
   const [showSteps, setShowSteps] = useState(false);
   const stepsLink = useId();
   const separate = appKeepsItsOwnShots();
-  const inBrowserTab = separate && !isOnHomeScreen();
-  const dataLink = (words: string) => (
+  const installed = isOnHomeScreen();
+  const dataLink = (words: string, copy: BackupCopy) => (
     <button
       type="button"
       className="text-link"
-      onClick={() => onGoToData(inBrowserTab)}
+      onClick={() => onGoToData(copy)}
     >
       {words}
     </button>
   );
-  const exportLink = dataLink("export a JSON backup");
-  const importLink = dataLink("import your backup");
+  const otherCopy = installed ? "new" : "installed";
+  const importLink = dataLink(
+    "import your backup",
+    separate ? otherCopy : "this",
+  );
+
+  const page = appPage();
+  const address = <span className="icon-steps__address">{page.address}</span>;
+  // Last, because it also deletes these steps when they're read in the app. An
+  // iPhone allows two copies at once, each with its own shots.
+  const importThenDelete = (
+    <>
+      <li>Open the new app. In Settings, {importLink}.</li>
+      <li>
+        Once you see your shots in the new app, delete the old one from your home
+        screen. This also deletes every shot saved in it, which is why you moved
+        them first.
+      </li>
+    </>
+  );
 
   let steps: React.ReactNode;
-  if (inBrowserTab)
+  if (separate && !installed)
     steps = (
       <>
-        <li>Open the app from your home screen. In Settings, {exportLink}.</li>
         <li>
-          Delete the app from your home screen. This also deletes every shot
-          saved in it, which is why you made a backup in step 1.
+          Open the app from your home screen. In Settings,{" "}
+          {dataLink("export a JSON backup", "installed")}.
         </li>
         <li>
-          Come back to this page, pick your icon here and add the app again.
+          Come back to this page, pick your icon here and add the app to your
+          home screen again.
         </li>
-        <li>Open the new app. In Settings, {importLink}.</li>
+        {importThenDelete}
       </>
     );
   else if (separate)
     steps = (
       <>
-        <li>{dataLink("Export a JSON backup")}.</li>
+        <li>{dataLink("Export a JSON backup", "this")}.</li>
         <li>
-          Delete the app from your home screen. This also deletes every shot
-          saved in it, which is why you made a backup in step 1.
+          {/* An ordinary link to the app's own page stays in the app. This is
+              Safari's own prefix, which works from iOS 17. Apple doesn't
+              document it, so the address is given as well. */}
+          <a className="text-link" href={`x-safari-${page.href}`}>
+            Open this app’s page in Safari
+          </a>
+          , pick your icon in Settings there and add the app to your home screen
+          again. The address is {address}.
         </li>
-        <li>
-          Open this app’s page in Safari, pick your icon in Settings and add the
-          app again.
-        </li>
-        <li>Open the new app. In Settings, {importLink}.</li>
+        {importThenDelete}
       </>
     );
   else
+    // Chrome won't add the same app twice, so here the old one goes first.
     steps = (
       <>
         <li>
           Pick your icon here, then give it a day or two to change on your home
           screen.
         </li>
-        <li>If it doesn’t change, {exportLink}.</li>
+        <li>
+          If it doesn’t change, {dataLink("export a JSON backup", "this")}.
+        </li>
+        {/* No link: Android may open the app's own page inside the app, and it
+            would go with the app in the next step. */}
+        {installed && (
+          <li>Open your browser, go to {address} and keep that page open.</li>
+        )}
         <li>
           Delete the app from your home screen. This can also delete your shots,
           which is why you made a backup in step 2.
         </li>
         <li>
-          Open this app’s page in your browser, pick your icon in Settings and
-          add the app again.
+          {installed
+            ? "On the page in your browser, pick your icon in Settings and add the app again."
+            : "Come back to this page, pick your icon here and add the app again."}
         </li>
         <li>If your shots are missing, {importLink}.</li>
       </>

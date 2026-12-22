@@ -1,6 +1,6 @@
 // src/utils/__tests__/appearance.test.ts
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APP_ICONS,
   THEME_PAGE_COLOR,
@@ -22,12 +22,14 @@ beforeEach(() => {
     '<meta name="color-scheme" content="dark">' +
     '<link rel="icon" type="image/svg+xml" href="/icons/shot.svg">' +
     '<link rel="apple-touch-icon" href="/icons/shot-180.png">' +
-    '<link rel="manifest" href="/manifest-shot.webmanifest">' +
     '<meta name="apple-mobile-web-app-title" content="T Tracker">';
   delete document.documentElement.dataset.theme;
 });
 afterEach(() => {
   delete document.documentElement.dataset.theme;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("resolveTheme", () => {
@@ -151,6 +153,55 @@ describe("applyAppIcon", () => {
   });
 });
 
+// iPhone, iPad and Mac Safari keep the first manifest a page links, so a choice
+// made afterwards never reaches the copy being added. With none, they take the
+// name and icon from the page as it is now, and open the address it shows.
+describe("applyAppIcon in Safari", () => {
+  const safari = {
+    iPhone:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+    "Chrome on iPhone":
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0 Mobile/15E148 Safari/604.1",
+    Mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+  };
+
+  it.each(Object.entries(safari))(
+    "on %s, puts the choice in the page and its address, with no manifest",
+    (_, userAgent) => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+      window.history.replaceState({ kept: true }, "", "/app/?a=1");
+      for (const id of ["notebook", "lines"] as const) {
+        applyAppIcon(id);
+        const icon = APP_ICONS.find((i) => i.id === id)!;
+        expect(document.head.querySelector('link[rel="manifest"]')).toBeNull();
+        expect(meta("apple-mobile-web-app-title")?.content).toBe(icon.homeName);
+        expect(window.location.href).toMatch(/\/app\/\?a=1#/);
+        // What the new copy will read to know its own icon.
+        expect(iconFromAddress(window.location.hash)).toBe(id);
+      }
+      // The entry Back relies on (useBackToClose) is left as it was.
+      expect(window.history.state).toEqual({ kept: true });
+      applyAppIcon("shot");
+      expect(window.location.href).toMatch(/\/app\/\?a=1$/);
+    },
+  );
+
+  it("leaves the address alone inside the installed app", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(safari.iPhone);
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: q === "(display-mode: standalone)",
+    }));
+    window.history.replaceState(null, "", "/#notebook");
+    applyAppIcon("lines");
+    expect(window.location.hash).toBe("#notebook");
+  });
+
+  it("leaves other browsers' address alone, since they read the manifest", () => {
+    applyAppIcon("notebook");
+    expect(window.location.hash).toBe("");
+  });
+});
+
 describe("the pre-paint script in index.html", () => {
   // It runs before React, so the first frame is already in the right theme
   // (no flash of dark on a light phone, or the reverse). It cannot import
@@ -208,13 +259,9 @@ describe("the pre-paint script in index.html", () => {
           .querySelector('link[rel="apple-touch-icon"]')
           ?.getAttribute("href"),
       ).toBe(icon.png);
-      expect(
-        document.head.querySelector('link[rel="manifest"]')?.getAttribute("href"),
-      ).toBe(icon.manifest);
       expect(meta("apple-mobile-web-app-title")?.content).toBe(icon.homeName);
       expect(document.title).toBe(icon.pageTitle);
       // Reset to the shipped links for the next run.
-      document.head.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest-shot.webmanifest");
       document.head.querySelector('link[rel="icon"]')?.setAttribute("href", "/icons/shot.svg");
       document.head
         .querySelector('link[rel="apple-touch-icon"]')

@@ -166,6 +166,29 @@ describe("pain, lumps and soreness by site", () => {
     expect(siteHeadline(same)).toBe("Pain, lumps and soreness were most common in your left thigh.");
   });
 
+  it("says lumps were, but pain and soreness was, when each leads on its own", () => {
+    const led = (left: Partial<ShotEntry>, right: Partial<ShotEntry>) =>
+      siteHeadline([
+        at("2026-11-04", "left", "thigh", left),
+        at("2026-11-11", "right", "thigh", right),
+      ]);
+    expect(led({ afterLump: true }, { afterLump: false })).toBe(
+      "Lumps were most common in your left thigh.",
+    );
+    expect(led({ pain: "severe" }, { pain: "none" })).toBe(
+      "Pain was most common in your left thigh.",
+    );
+    expect(led({ afterSoreness: "week-plus" }, { afterSoreness: "none" })).toBe(
+      "Soreness was most common in your left thigh.",
+    );
+    expect(
+      led(
+        { afterLump: true, afterSoreness: "none" },
+        { afterLump: false, afterSoreness: "week-plus" },
+      ),
+    ).toBe("Lumps were most common in your left thigh, and soreness in your right thigh.");
+  });
+
   it("names nothing for a tie, and says so when nothing stands out", () => {
     const tied = [
       at("2026-11-04", "right", "glute", { afterLump: true }),
