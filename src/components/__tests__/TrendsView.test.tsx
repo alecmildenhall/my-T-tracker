@@ -872,6 +872,43 @@ describe("TrendsView — dose", () => {
     expect(dots[0]).not.toHaveClass("trends__dot--on");
   });
 
+  it.each([
+    ["dose first", 50, undefined],
+    ["blank first", undefined, 50],
+    ["two doses", 40, 60],
+  ])("picks the same-day dot you tap, not always the day's first shot (%s)", (_, first, second) => {
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-12-09", time: "09:00", doseMg: first },
+          { id: "b", date: "2026-12-09", time: "21:00", doseMg: second },
+          { id: "c", date: "2026-12-16", doseMg: 50 },
+        ]}
+      />,
+    );
+    const s = doseSlider();
+    const width = Number(s.getAttribute("width"));
+    const height = Number(s.getAttribute("height"));
+    vi.spyOn(s, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 100, right: width, bottom: 100 + height, width, height, x: 0, y: 100, toJSON: () => ({}),
+    });
+    const says = (mg: number | undefined) =>
+      `${fmt("2026-12-09")}: ${mg === undefined ? "no dose entered" : `dose was ${mg}\u00a0mg`}.`;
+    // Where each shot is drawn, read off the chart: pick it by keyboard first.
+    const spots = [first, second].map((mg, i) => {
+      fireEvent.keyDown(s, { key: "Home" });
+      if (i) fireEvent.keyDown(s, { key: "ArrowRight" });
+      expect(s).toHaveAttribute("aria-valuetext", says(mg));
+      const on = s.querySelector(".trends__dot--on")!;
+      return { mg, x: Number(on.getAttribute("cx")), y: Number(on.getAttribute("cy")) };
+    });
+    for (const { mg, x, y } of [...spots, spots[0]]) {
+      fireEvent.pointerDown(s, { clientX: x + 3, clientY: 100 + y, pointerId: 1 });
+      fireEvent.pointerUp(s, { pointerId: 1 });
+      expect(s).toHaveAttribute("aria-valuetext", says(mg));
+    }
+  });
+
   it("keeps the chart for one dose when a shot is missing it, so the dose can be added", () => {
     render(
       <Harness

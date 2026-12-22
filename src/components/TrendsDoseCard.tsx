@@ -9,7 +9,7 @@ import {
   DAY,
   at,
   monthTicks,
-  pickNearest,
+  pickNearestDot,
   useScrub,
   useWidth,
 } from "./trendsChart";
@@ -70,6 +70,7 @@ export const DoseCard: React.FC<{
   const plotW = W - GUTTER - PAD_R - 8;
   const X = (iso: string) => GUTTER + 8 + ((at(iso) - x0) / span) * plotW;
   const xs = shots.map((s) => X(s.date));
+  const ys = shots.map((s) => (hasDose(s) ? Y(s.doseMg) : laneY));
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
 
   // A label for each dose used, dropping any that would overprint another —
@@ -141,7 +142,9 @@ export const DoseCard: React.FC<{
           width={W}
           height={H}
           viewBox={`0 0 ${W} ${H}`}
-          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
+          {...scrubProps((clientX, el, clientY) =>
+            pickNearestDot(xs, ys, W, H, clientX, clientY, el),
+          )}
           aria-label="Dose at each shot. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={shots.length}
