@@ -272,11 +272,21 @@ export async function checkCrashFix(browser, url, publish) {
       if (broken === text) throw new Error("could not break the app");
       return broken;
     });
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "load" });
     const reload = page.getByRole("button", { name: "Reload" });
     await reload.waitFor({ timeout: TIMEOUT });
+    const gaps = await page.evaluate(() => {
+      const range = document.createRange();
+      return [...document.querySelectorAll('[role="alert"] > *')].flatMap((el) => {
+        range.selectNodeContents(el);
+        const { left, right, top } = range.getBoundingClientRect();
+        return [left, innerWidth - right, top];
+      });
+    });
+    if (!(Math.min(...gaps) >= 16))
+      problems.push(`crash: the text is ${Math.min(...gaps)}px from the edge of the screen`);
     // The crash took App with it, and the registering App does. Someone who
     // already had the app has a service worker, so stand in for that.
     await page.evaluate(async () => {

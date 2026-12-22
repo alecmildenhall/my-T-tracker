@@ -227,7 +227,10 @@ body {
   min-height: 100vh;
 }
 
-.app-root {
+/* The crash screen (ErrorBoundary) replaces .app-root, so it needs the same
+   space around it. */
+.app-root,
+.app-error {
   max-width: 960px;
   margin: 0 auto;
   /* Bottom padding clears the fixed tab bar (plus the iOS home indicator) so the
