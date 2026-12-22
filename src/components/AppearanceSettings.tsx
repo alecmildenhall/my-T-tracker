@@ -35,12 +35,13 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
  *  not the ones on this page. */
 type GoToData = (aboutTheApp: boolean) => void;
 
-/** How to get a new icon onto the home screen without losing any shots. All
- *  three notes open the same way, then differ in what to do once it's added.
+/** How to get a new icon onto the home screen without losing any shots. The
+ *  same words everywhere, then steps that fit the device.
  *  On iPhone (and in Safari on a Mac) the app and the browser keep separate
- *  shots, and each copy is the only one that can export its own, so the browser
- *  shows steps to follow in the app. Their links show where the buttons are, and
- *  Your data then says that the ones here use the browser's shots. */
+ *  shots, and each copy is the only one that can export its own, so the
+ *  browser's steps are ones to follow in the app. Their links show where the
+ *  buttons are, and Your data then says that the ones here use the browser's
+ *  shots. */
 const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
   id,
   onGoToData,
@@ -60,50 +61,66 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
   );
   const exportLink = dataLink("export a JSON backup");
   const importLink = dataLink("import your backup");
+
+  let steps: React.ReactNode;
+  if (inBrowserTab)
+    steps = (
+      <>
+        <li>Open the app from your home screen. In Settings, {exportLink}.</li>
+        <li>Delete the app from your home screen. This clears its shots.</li>
+        <li>
+          Come back to this page, pick your icon here and add the app again.
+        </li>
+        <li>Open the new app. In Settings, {importLink}.</li>
+      </>
+    );
+  else if (separate)
+    steps = (
+      <>
+        <li>{dataLink("Export a JSON backup")}.</li>
+        <li>Delete the app from your home screen. This clears its shots.</li>
+        <li>
+          Open this app’s page in Safari, pick your icon in Settings and add the
+          app again.
+        </li>
+        <li>Open the new app. In Settings, {importLink}.</li>
+      </>
+    );
+  else
+    steps = (
+      <>
+        <li>
+          Pick your icon here, then give it a day or two to change on your home
+          screen.
+        </li>
+        <li>If it doesn’t change, {exportLink}.</li>
+        <li>Delete the app from your home screen and add it again.</li>
+        <li>If your shots are missing, {importLink}.</li>
+      </>
+    );
+
   return (
     <>
       <p className="settings-section__desc" id={id}>
         Pick your icon before you add the app to your home screen. Already added
         it?{" "}
-        {!separate ? (
-          <>
-            The icon can take a day or two to change. If it doesn’t,{" "}
-            {exportLink}, then delete the app and add it again.
-          </>
-        ) : inBrowserTab ? (
-          <>
-            <button
-              type="button"
-              className="text-link"
-              id={stepsLink}
-              aria-expanded={showSteps}
-              onClick={() => setShowSteps((shown) => !shown)}
-            >
-              See how to change it
-            </button>
-            .
-          </>
-        ) : (
-          <>
-            To change it, {exportLink} first, because deleting the app clears
-            your shots. Then delete the app, pick your icon in Safari, add the
-            app again and {importLink}.
-          </>
-        )}
+        <button
+          type="button"
+          className="text-link"
+          id={stepsLink}
+          aria-expanded={showSteps}
+          onClick={() => setShowSteps((shown) => !shown)}
+        >
+          See how to change it
+        </button>
+        .
       </p>
-      {inBrowserTab && showSteps && (
+      {showSteps && (
         <ol
           className="settings-section__desc icon-steps"
           aria-labelledby={stepsLink}
         >
-          <li>
-            Open the app from your home screen. In Settings, {exportLink}.
-          </li>
-          <li>Delete the app from your home screen. This clears its shots.</li>
-          <li>
-            Come back to this page, pick your icon here and add the app again.
-          </li>
-          <li>Open the new app. In Settings, {importLink}.</li>
+          {steps}
         </ol>
       )}
     </>

@@ -174,49 +174,55 @@ describe("Settings: App icon", () => {
       removeEventListener: () => {},
     }));
 
-  it("in the iPhone app, says to back up before adding the app again", () => {
-    // There the new copy starts empty, and deleting the old one deletes its
-    // shots.
+  const onMac = () =>
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+    );
+  const onAndroid = () =>
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+    );
+  const inIPhoneApp = () => {
     onIPhone();
     fromHomeScreen();
-    renderApp();
-    goTo("Settings");
-    expect(iconHint()).toBe(
-      "Pick your icon before you add the app to your home screen. Already added it? To change it, export a JSON backup first, because deleting the app clears your shots. Then delete the app, pick your icon in Safari, add the app again and import your backup.",
-    );
-  });
+  };
 
-  it("in Safari on iPhone, sends you to the app for the backup", () => {
-    // Safari and the app keep separate shots. A backup made here would hold
-    // Safari's, and the app's would be deleted with it.
-    onIPhone();
+  // Safari and the installed app keep separate shots. A backup made in Safari
+  // would hold Safari's, and the app's would be deleted with it.
+  const FROM_THE_BROWSER = [
+    "Open the app from your home screen. In Settings, export a JSON backup.",
+    "Delete the app from your home screen. This clears its shots.",
+    "Come back to this page, pick your icon here and add the app again.",
+    "Open the new app. In Settings, import your backup.",
+  ];
+  // The new copy starts empty, and deleting the old one deletes its shots.
+  const FROM_THE_APP = [
+    "Export a JSON backup.",
+    "Delete the app from your home screen. This clears its shots.",
+    "Open this app’s page in Safari, pick your icon in Settings and add the app again.",
+    "Open the new app. In Settings, import your backup.",
+  ];
+  // Chrome updates an installed app's icon by itself, and won't add the same
+  // app twice.
+  const BY_ITSELF = [
+    "Pick your icon here, then give it a day or two to change on your home screen.",
+    "If it doesn’t change, export a JSON backup.",
+    "Delete the app from your home screen and add it again.",
+    "If your shots are missing, import your backup.",
+  ];
+
+  it.each([
+    ["in the iPhone app", inIPhoneApp, FROM_THE_APP],
+    ["in Safari on iPhone", onIPhone, FROM_THE_BROWSER],
+    ["in Safari on a Mac", onMac, FROM_THE_BROWSER],
+    ["on Android", onAndroid, BY_ITSELF],
+  ])("%s, shows the steps when asked, backup first", (_, device, expected) => {
+    device();
     renderApp();
     goTo("Settings");
     expect(iconHint()).toBe(
       "Pick your icon before you add the app to your home screen. Already added it? See how to change it.",
     );
-    expect(
-      screen.queryByRole("button", { name: /export a JSON backup/i }),
-    ).toBeNull();
-  });
-
-  it("in Safari on a Mac, never offers to back up the browser's own shots", () => {
-    // An app added to the Dock keeps separate shots, as on iPhone.
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
-    );
-    renderApp();
-    goTo("Settings");
-    expect(iconHint()).toMatch(/See how to change it\.$/);
-    expect(
-      screen.queryByRole("button", { name: /export a JSON backup/i }),
-    ).toBeNull();
-  });
-
-  it("in Safari on iPhone, shows the steps when asked, backup first", () => {
-    onIPhone();
-    renderApp();
-    goTo("Settings");
     const link = screen.getByRole("button", { name: "See how to change it" });
     const steps = () => screen.queryByRole("list", { name: "See how to change it" });
     expect(link).toHaveAttribute("aria-expanded", "false");
@@ -228,12 +234,7 @@ describe("Settings: App icon", () => {
       within(steps()!)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual([
-      "Open the app from your home screen. In Settings, export a JSON backup.",
-      "Delete the app from your home screen. This clears its shots.",
-      "Come back to this page, pick your icon here and add the app again.",
-      "Open the new app. In Settings, import your backup.",
-    ]);
+    ).toEqual(expected);
 
     fireEvent.click(link);
     expect(link).toHaveAttribute("aria-expanded", "false");
@@ -244,18 +245,22 @@ describe("Settings: App icon", () => {
     /You’re in the browser, so these buttons use the shots saved here/;
 
   it.each([
-    ["in the iPhone app", true, "export a JSON backup"],
-    ["in the iPhone app", true, "import your backup"],
-    ["on Android", false, "export a JSON backup"],
-  ])("%s (iPhone: %s), \"%s\" takes you to the buttons", (_, iPhone, label) => {
-    if (iPhone) {
-      onIPhone();
-      fromHomeScreen();
-    }
+    ["in the iPhone app", inIPhoneApp, /^export a JSON backup$/i, false],
+    ["in the iPhone app", inIPhoneApp, /^import your backup$/, false],
+    ["on Android", onAndroid, /^export a JSON backup$/, false],
+    ["on Android", onAndroid, /^import your backup$/, false],
+    // The browser's buttons can't reach the app's shots, so using them here and
+    // then deleting the app would lose everything.
+    ["in Safari", onIPhone, /^export a JSON backup$/, true],
+    ["in Safari", onIPhone, /^import your backup$/, true],
+  ])("%s, a step's backup link takes you to the buttons (%#)", (_, device, label, warns) => {
+    device();
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
     renderApp();
     goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
     const link = screen.getByRole("button", { name: label });
     link.focus();
     fireEvent.click(link);
@@ -265,41 +270,8 @@ describe("Settings: App icon", () => {
     // Focus alone can leave the heading at the very bottom of the screen.
     expect(scrolled.mock.contexts).toEqual([heading]);
     expect(scrolled).toHaveBeenCalledWith({ block: "start" });
-    // Here the buttons are the right ones.
-    expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
-  });
-
-  it.each(["export a JSON backup", "import your backup"])(
-    "in Safari's steps, \"%s\" shows the buttons and says whose shots they use",
-    (label) => {
-      // The browser's buttons can't reach the app's shots, so using them here
-      // and then deleting the app would lose everything.
-      onIPhone();
-      const scrolled = vi.fn();
-      Element.prototype.scrollIntoView = scrolled;
-      renderApp();
-      goTo("Settings");
-      expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
-      fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
-      const link = screen.getByRole("button", { name: label });
-      link.focus();
-      fireEvent.click(link);
-      const heading = screen.getByRole("heading", { name: "Your data" });
-      expect(heading).toHaveFocus();
-      expect(scrolled.mock.contexts).toEqual([heading]);
-      expect(screen.getByText(BROWSER_NOTE)).toBeInTheDocument();
-      expect(heading).toHaveAccessibleDescription(BROWSER_NOTE);
-    },
-  );
-
-  it("everywhere else, says the icon can take a while", () => {
-    // Chrome updates an installed app's icon by itself, and won't add the same
-    // app twice.
-    renderApp();
-    goTo("Settings");
-    expect(iconHint()).toBe(
-      "Pick your icon before you add the app to your home screen. Already added it? The icon can take a day or two to change. If it doesn’t, export a JSON backup, then delete the app and add it again.",
-    );
+    if (warns) expect(heading).toHaveAccessibleDescription(BROWSER_NOTE);
+    else expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
   });
 
   it("points the browser's icons at the chosen one, and remembers it", () => {
