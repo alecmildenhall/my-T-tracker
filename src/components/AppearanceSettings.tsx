@@ -14,6 +14,7 @@ import {
   type AppIconId,
   type Appearance,
 } from "../utils/appearance";
+import { isAppleMobile } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -65,9 +66,10 @@ export const AppearanceSettings: React.FC<{ display: UseDisplaySettings }> = ({
 
       <h3 className="settings-subtitle">App icon</h3>
       <p className="settings-section__desc" id={iconHint}>
-        To change it on your home screen, add the app again. On iPhone the new
-        app starts empty, so export a backup first, choose the icon here in
-        Safari before adding it, then import the backup.
+        {/* On iPhone the added app keeps its own data, separate from Safari's. */}
+        {isAppleMobile()
+          ? "To change it on your home screen, add the app again. The new app starts empty, so export a backup first, choose the icon in Safari before adding it, then import the backup."
+          : "If the app is already on your home screen, add it again to see the new icon."}
       </p>
       <div
         role="radiogroup"

@@ -41,6 +41,7 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -149,12 +150,28 @@ describe("Settings: App icon", () => {
       .map((r) => r.closest("label")?.textContent);
     expect(names).toEqual(["Shot", "Notebook", "Lines and dots"]);
     expect(within(icons()).getByRole("radio", { name: "Shot" })).toBeChecked();
-    expect(
-      screen.getByText(
-        "To change it on your home screen, add the app again. On iPhone the new app starts empty, so export a backup first, choose the icon here in Safari before adding it, then import the backup.",
-      ),
-    ).toBeInTheDocument();
     expect(screen.queryByText(/show what the app is for/)).toBeNull();
+  });
+
+  it("on iPhone, says to back up before adding the app again", () => {
+    // There the new copy starts empty, and deleting the old one deletes its
+    // shots.
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15",
+    );
+    renderApp();
+    goTo("Settings");
+    expect(icons()).toHaveAccessibleDescription(
+      "To change it on your home screen, add the app again. The new app starts empty, so export a backup first, choose the icon in Safari before adding it, then import the backup.",
+    );
+  });
+
+  it("everywhere else, keeps the short hint", () => {
+    renderApp();
+    goTo("Settings");
+    expect(icons()).toHaveAccessibleDescription(
+      "If the app is already on your home screen, add it again to see the new icon.",
+    );
   });
 
   it("points the browser's icons at the chosen one, and remembers it", () => {

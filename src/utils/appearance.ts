@@ -135,7 +135,7 @@ function linkTag(doc: Document, rel: string): HTMLLinkElement {
  *  screen web app keeps the icon it was added with, so this shows on the home
  *  screen only once the app is added again. On iPhone that copy starts empty
  *  and takes its icon from Safari's own Settings, not the installed app's, so
- *  the Settings hint says to back up first and choose the icon in Safari. */
+ *  the Settings hint there says to back up first and choose it in Safari. */
 export function applyAppIcon(id: AppIconId, doc: Document = document): void {
   const icon = APP_ICONS.find((i) => i.id === id) ?? APP_ICONS[0];
   const tab = linkTag(doc, "icon");
