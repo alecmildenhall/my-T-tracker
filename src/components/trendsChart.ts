@@ -138,6 +138,29 @@ export function pickNearest(
 }
 
 /**
+ * `pickNearest`, for a chart where shots on one day sit at different heights:
+ * the nearest day by x, then among that day's shots the nearest by y. By x
+ * alone the day's first shot always won, so a tap on its second dot picked the
+ * wrong shot.
+ */
+export function pickNearestDot(
+  xs: readonly number[],
+  ys: readonly number[],
+  drawnWidth: number,
+  drawnHeight: number,
+  clientX: number,
+  clientY: number,
+  el: Element,
+): number | null {
+  const nearest = pickNearest(xs, drawnWidth, clientX, el);
+  const rect = el.getBoundingClientRect();
+  if (nearest === null || rect.height <= 0) return nearest;
+  const py = ((clientY - rect.top) * drawnHeight) / rect.height;
+  const sameDay = xs.flatMap((x, i) => (x === xs[nearest] ? [i] : []));
+  return sameDay[nearestIndex(sameDay.map((i) => ys[i]), py)];
+}
+
+/**
  * One value — which shot — moved along an axis: a slider. Gives arrow keys,
  * Home and End a meaning assistive tech already announces, and lets a finger
  * or mouse drag through the shots. Swipe-back ignores anything with
@@ -181,9 +204,11 @@ export function useScrub(ids: readonly string[]) {
     setSelectedId(ids[next]);
   };
 
-  const props = (pick: (clientX: number, el: Element) => number | null) => {
-    const choose = (clientX: number, el: Element) => {
-      const i = pick(clientX, el);
+  const props = (
+    pick: (clientX: number, el: Element, clientY: number) => number | null,
+  ) => {
+    const choose = (clientX: number, el: Element, clientY: number) => {
+      const i = pick(clientX, el, clientY);
       if (i !== null && ids[i] !== undefined) setSelectedId(ids[i]);
     };
     return {
@@ -200,10 +225,10 @@ export function useScrub(ids: readonly string[]) {
         } catch {
           /* capture refused; scrubbing still works on the chart itself */
         }
-        choose(e.clientX, e.currentTarget);
+        choose(e.clientX, e.currentTarget, e.clientY);
       },
       onPointerMove: (e: React.PointerEvent<Element>) => {
-        if (dragging.current) choose(e.clientX, e.currentTarget);
+        if (dragging.current) choose(e.clientX, e.currentTarget, e.clientY);
       },
       onPointerUp: () => {
         dragging.current = false;
@@ -214,5 +239,5 @@ export function useScrub(ids: readonly string[]) {
     };
   };
 
-  return { index, props, clear: () => setSelectedId(null) };
+  return { index, props, select: setSelectedId, clear: () => setSelectedId(null) };
 }

@@ -9,7 +9,7 @@
 // callout really lands on it.
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ReadoutText } from "./TrendsStrips";
-import { barTop, type Rest } from "./trendsCallout";
+import { barTop, type PinGroup, type Rest } from "./trendsCallout";
 
 /** Below this lane width "See this shot" is spoken but not shown: "›" only. */
 const NARROW = 480;
@@ -25,7 +25,37 @@ export interface Pick {
   onOpen?: (el: HTMLButtonElement) => void;
   /** Bar charts: where the callout rests above the tapped bar. */
   rest?: Rest;
+  /** Several shots on one spot: shown in place of `text` and `onOpen`. */
+  group?: PinGroup;
 }
+
+/** The date and what the shots share, then a tight list of them. */
+const GroupBox: React.FC<{ group: PinGroup }> = ({ group }) => (
+  <div className="pin__box pin__box--group">
+    <span>
+      <ReadoutText text={group.title} />
+    </span>
+    <ul className="pin__rows">
+      {group.rows.map((r) => (
+        <li key={r.id}>
+          <button
+            type="button"
+            className="pin__row"
+            onClick={(e) => r.onOpen(e.currentTarget)}
+          >
+            {r.label}
+            <span className="visually-hidden">. See this shot</span>
+            <span aria-hidden="true" className="pin__see">
+              {"\u00a0"}›
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+const groupKey = (g: PinGroup) => [g.title, ...g.rows.map((r) => r.label)].join("|");
 
 export const PinLane: React.FC<{
   laneRef?: (el: HTMLDivElement | null) => void;
@@ -37,8 +67,14 @@ export const PinLane: React.FC<{
    *  tallest bar leaves; line charts get the whole callout plus a short
    *  leader, so a callout that wraps on a narrow phone never lands on the
    *  dots or moves the plot under a dragging finger. `see` measures the
-   *  "See this shot ›" a line chart's callout ends with. */
-  reserve?: { texts: string[]; chart?: () => HTMLElement | null; see?: boolean };
+   *  "See this shot ›" a line chart's callout ends with. A shot sharing its
+   *  spot passes its group instead of a text. */
+  reserve?: {
+    texts: string[];
+    groups?: PinGroup[];
+    chart?: () => HTMLElement | null;
+    see?: boolean;
+  };
   pick: Pick | null;
 }> = ({ laneRef, W, hint, testId, reserve, pick }) => {
   const measure = useRef<HTMLDivElement | null>(null);
@@ -56,7 +92,10 @@ export const PinLane: React.FC<{
   useLayoutEffect(() => {
     reserveRef.current = reserve;
   });
-  const key = reserve ? reserve.texts.join("|") : "";
+  const key = [
+    ...(reserve?.texts ?? []),
+    ...(reserve?.groups ?? []).map(groupKey),
+  ].join("|");
 
   useLayoutEffect(() => {
     const r = reserveRef.current;
@@ -111,6 +150,12 @@ export const PinLane: React.FC<{
               </span>
             </span>
           ))}
+          {/* In a box as wide as the lane, so it wraps as the callout will. */}
+          {reserve.groups?.map((g) => (
+            <div key={g.rows[0].id} style={{ width: W }}>
+              <GroupBox group={g} />
+            </div>
+          ))}
         </div>
       )}
       <div
@@ -147,7 +192,8 @@ const SeeThisShot: React.FC<{ W: number }> = ({ W }) => (
 
 const Pin: React.FC<
   Pick & { W: number; onPlaced?: (box: DOMRect | null) => void }
-> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor }) => {
+> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor, group }) => {
+  const content = group ? groupKey(group) : text;
   const ref = useRef<HTMLElement | null>(null);
   const latest = useRef({ rest, onPlaced, anchor });
   useLayoutEffect(() => {
@@ -165,6 +211,9 @@ const Pin: React.FC<
       const r = bar.getBoundingClientRect();
       cx = r.left + r.width / 2 - lane.left;
     }
+    // Measured from the left edge: left where the last callout sat, it could
+    // only be as wide as the room beside it, and would wrap onto the plot.
+    el.style.left = "0px";
     const w = el.offsetWidth;
     const left = Math.max(0, Math.min(W - w, cx - w / 2));
     el.style.left = `${left}px`;
@@ -183,10 +232,24 @@ const Pin: React.FC<
       el.style.setProperty("--leader-h", `${Math.max(4, laneH - boxH)}px`);
     }
     latest.current.onPlaced?.(box?.getBoundingClientRect() ?? null);
-  }, [givenCx, W, text]);
+  }, [givenCx, W, content]);
 
   const style = { maxWidth: W } as React.CSSProperties;
   const leader = <span className="pin__leader" aria-hidden="true" />;
+  if (group) {
+    return (
+      <div
+        ref={(el) => {
+          ref.current = el;
+        }}
+        className="pin pin--group"
+        style={style}
+      >
+        <GroupBox group={group} />
+        {leader}
+      </div>
+    );
+  }
   if (onOpen) {
     return (
       <button

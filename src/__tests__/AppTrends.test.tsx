@@ -363,7 +363,8 @@ describe("App — the opt-in fields on See this shot", () => {
     // test opened that one and relied on it finding b as its previous shot.)
     const s = screen.getByRole("slider", { name: /timing/i });
     fireEvent.keyDown(s, { key: "End" });
-    fireEvent.click(screen.getByRole("button", { name: /See this shot$/ }));
+    // Both of the day's shots are listed; the second is the one with no question.
+    fireEvent.click(screen.getAllByRole("button", { name: /See this shot$/ })[1]);
     const d = screen.getByRole("dialog");
     expect(within(d).queryByRole("button", { name: "Add bleeding" })).toBeNull();
   });
