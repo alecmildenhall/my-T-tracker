@@ -447,6 +447,42 @@ describe("TrendsView — line chart lanes fit their longest callout", () => {
   }
 });
 
+describe("TrendsView — a callout is measured at its full width", () => {
+  it("is not squeezed by where the last callout sat", () => {
+    // A box placed near the right edge can only be as wide as the room left
+    // of it, so a longer callout measured there wrapped onto the dots.
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")!;
+    let W = 0;
+    const natural = (el: HTMLElement) => (/no dose/.test(el.textContent ?? "") ? 100 : 250);
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return Math.min(natural(this), W - (parseFloat(this.style.left) || 0));
+      },
+    });
+    try {
+      render(
+        <Harness
+          shots={[
+            { id: "a", date: "2026-11-01", doseMg: 50 },
+            { id: "b", date: "2026-12-15", doseMg: 60 },
+            { id: "c", date: "2026-12-16" },
+          ]}
+        />,
+      );
+      W = Number(doseSlider().getAttribute("width"));
+      fireEvent.keyDown(doseSlider(), { key: "End" });
+      const pin = () => screen.getByTestId("dose-callout").querySelector<HTMLElement>(".pin")!;
+      expect(parseFloat(pin().style.left)).toBeGreaterThan(W - 250);
+      fireEvent.keyDown(doseSlider(), { key: "ArrowLeft" });
+      expect(pin()).toHaveTextContent("dose was 60");
+      expect(parseFloat(pin().style.left)).toBe(W - 250);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", desc);
+    }
+  });
+});
+
 describe("TrendsView — two shots on one spot", () => {
   const pair = (first: Partial<ShotEntry> = {}, second: Partial<ShotEntry> = {}): ShotEntry[] => [
     { id: "z", date: "2026-12-02", plannedFor: "2026-12-02", doseMg: 50, offDays: "none" },

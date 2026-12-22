@@ -211,6 +211,9 @@ const Pin: React.FC<
       const r = bar.getBoundingClientRect();
       cx = r.left + r.width / 2 - lane.left;
     }
+    // Measured from the left edge: left where the last callout sat, it could
+    // only be as wide as the room beside it, and would wrap onto the plot.
+    el.style.left = "0px";
     const w = el.offsetWidth;
     const left = Math.max(0, Math.min(W - w, cx - w / 2));
     el.style.left = `${left}px`;
