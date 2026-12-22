@@ -365,7 +365,7 @@ describe("a first install that fails", () => {
   });
 
   it("stops for good, even while still registering", async () => {
-    let done = (registration: unknown) => void registration;
+    let done: (registration: unknown) => void = () => {};
     const b = fakeBrowser();
     const register = vi.fn(() => new Promise((r) => (done = r)));
     const reload = watch(register, b.container);
