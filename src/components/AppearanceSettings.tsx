@@ -76,13 +76,13 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
         {/* On iPhone the added app keeps its own data, separate from Safari's. */}
         {isAppleMobile() ? (
           <>
-            To change it on your home screen, add the app again. The new app
-            starts empty, so first{" "}
+            Before you change the icon on your home screen,{" "}
             <button type="button" className="text-link" onClick={onGoToData}>
               export a JSON backup
             </button>
-            . Then choose the icon in Safari, add the app, and import the backup.
-            The CSV is only for reading, and can’t be imported.
+            . Changing it means deleting the app and adding it again, which
+            clears all your shots. Choose the icon in Safari, add the app from
+            there, then import your backup to get your shots back.
           </>
         ) : (
           "If the app is already on your home screen, add it again to see the new icon."

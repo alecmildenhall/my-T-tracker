@@ -169,7 +169,7 @@ describe("Settings: App icon", () => {
     // not on screen.
     const hint = document.getElementById(icons().getAttribute("aria-describedby")!);
     expect(hint).toHaveTextContent(
-      /^To change it on your home screen, add the app again\. The new app starts empty, so first export a JSON backup\. Then choose the icon in Safari, add the app, and import the backup\. The CSV is only for reading, and can’t be imported\.$/,
+      /^Before you change the icon on your home screen, export a JSON backup\. Changing it means deleting the app and adding it again, which clears all your shots\. Choose the icon in Safari, add the app from there, then import your backup to get your shots back\.$/,
     );
   });
 
