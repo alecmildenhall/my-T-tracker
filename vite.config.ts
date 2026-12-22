@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 import { appVersion } from './version'
 
 // Expose the app version (from package.json, see version.ts) as __APP_VERSION__
@@ -11,7 +12,29 @@ export default defineConfig({
   // unset, everything (dev, preview, tests) serves from the root as before.
   // scripts/smoke-pages.mjs loads a real build under the Pages path to check it.
   base: process.env.BASE_PATH || '/',
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Writes dist/sw.js, the service worker: it saves every file of the build
+    // on the first visit and serves the app from those after, so it opens
+    // offline. It only ever fetches the app's own files from its own address.
+    VitePWA({
+      // The app registers it itself (src/hooks/useAppUpdates.ts), and the
+      // manifests are plain files in public/, one per app icon.
+      injectRegister: false,
+      manifest: false,
+      // 'prompt' means a new version waits until the app says it is a good
+      // moment (src/utils/appUpdate.ts), never taking over by itself.
+      registerType: 'prompt',
+      workbox: {
+        globPatterns: ['**/*.{html,js,css,svg,png,woff2,webmanifest}'],
+        cleanupOutdatedCaches: true,
+        // Puts the first visit in the service worker's care right away, so
+        // the app works offline without having to be opened twice.
+        clientsClaim: true,
+        inlineWorkboxRuntime: true,
+      },
+    }),
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },

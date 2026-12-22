@@ -22,6 +22,9 @@ import type { TrendsRange } from "./utils/trends";
 import { emptyHistoryQuery, type HistoryQuery } from "./utils/historyQuery";
 import { Modal, SHEET_EXIT_MS } from "./components/Modal";
 import { StorageBanner } from "./components/StorageBanner";
+import { useAppUpdates } from "./hooks/useAppUpdates";
+import { useStorageHealth } from "./context/StorageHealthContext";
+import { isAnyDialogOpen } from "./utils/dialogStack";
 import { useBackupExport } from "./hooks/useBackupExport";
 import { handOffFocus } from "./utils/focus";
 import { useSwipeBack } from "./hooks/useSwipeBack";
@@ -253,6 +256,25 @@ const App: React.FC = () => {
   const activeEditingShot = editedShotExists ? editingShot : null;
 
   const sheetOpen = loggingNew || activeEditingShot !== null;
+
+  // Whether the app may reload itself into a new version right now. A reload
+  // keeps only what is in storage, so not while anything lives in memory
+  // alone: a shot started and closed (drafts are session-only), an edit
+  // likewise, or changes the device is refusing to save. Settings is left out
+  // whole, because a half-typed name or an unread restore report is held by
+  // the screens inside it. A "no" only delays the update: once the app is
+  // really closed, the next launch is on the new version anyway.
+  const { failingKeys } = useStorageHealth();
+  useAppUpdates(
+    () =>
+      view !== "settings" &&
+      draft === null &&
+      !shots.some((s) => draftForShot(s) !== null) &&
+      failingKeys.size === 0 &&
+      !sheetOpen &&
+      !isAnyDialogOpen() &&
+      !document.activeElement?.matches("input, textarea, select"),
+  );
 
   // Dismissing plays the sheet's exit animation before unmounting: React would
   // otherwise remove the element instantly, leaving nothing on screen to animate

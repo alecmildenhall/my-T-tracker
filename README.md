@@ -178,6 +178,8 @@ BASE_PATH=/my-T-tracker/ npm run build
 BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
 ```
 
+After changing a drawing in `public/icons/*.svg`, run `npm run icons` to redraw the Android home screen icons, and commit them.
+
 ---
 
 ## Testing
@@ -300,7 +302,9 @@ Neither works on basic "dumb" phones. Both need a smartphone with a modern brows
 Three parts, built in parallel by separate threads because they touch different files. Each starts with a plan and a clickable prototype for Alec to approve, and is built test-first.
 
 1. **Hosting.** A deploy workflow that publishes the built app to a public HTTPS address (GitHub Pages). A PWA has to be served over HTTPS to be installable. Touches CI only.
-2. **Install and offline.** A web app manifest (name, icons, colors, full-screen display), the 192, 512 and maskable icon sizes, and a service worker that caches the app so it opens with no connection. Updates arrive as a **"New version ready"** prompt rather than silently swapping the app mid-log. Touches the build setup.
+2. **Install and offline.** _Built._ Three manifests, one per app icon, so the icon and name on the home screen follow Settings → Appearance: Shot is "T Tracker", and the discreet ones are "Notebook" and "Tracker" (decided 2026-12-21). A service worker (`vite-plugin-pwa`) saves the app's own files so it opens with no connection.
+
+   **Updates are quiet, with no "New version ready" banner (decided 2026-12-21).** A phone pauses apps rather than closing them, so an open app would stay on the old version for days. Instead, when you come back after at least five minutes away, the app reloads itself into the new version (`src/utils/appUpdate.ts`). Five minutes, because coming back from the file picker looks the same as coming back to the app. It never reloads while something would be lost: an open sheet or dialog, a shot or edit you started and closed (drafts are kept in memory only), Settings, or changes that aren't being saved. **Anything new that lives only in memory has to be added to that list**, in `App.tsx`.
 3. **Install guide.** An in-app "Add to your home screen" screen, plus a written guide for users with screenshots. Touches app screens and docs.
 
 **Install first, and say why (decided 2026-12-21).** The guide and the app both recommend installing to the home screen rather than just using the link, and give the reason plainly: on iPhone, Safari can clear a site's saved data if you haven't opened it for about a week, and an app added to the home screen is exempt from that rule. When the app is opened in an iPhone browser tab rather than from the home screen, it says so and points to the install steps, before any shots are logged if possible. Installing doesn't make data permanent: it can still go if the phone runs very low on space, if you delete the app from the home screen, or if you clear website data. So the backup advice stays either way.
@@ -317,7 +321,7 @@ Nice to have later: an in-app Install button on Android, screenshots and a descr
 
 **The iPhone storage catch, which the guide and the app must both explain.** On iPhone, the home-screen app keeps its data **separately from Safari**. Shots logged in a Safari tab do not appear in the installed app, and the reverse. The way across is the JSON backup: export in Safari, import in the installed app. This is also why installing early matters, and why the install guide should come before anyone has many shots to move.
 
-**How it is tested.** Automated: the manifest's contents, Lighthouse's installability check, and a real Chrome with the network switched off to prove the app still loads and saves. On a real phone, by Alec, with a short checklist from each thread: installing on iPhone and Android, the home-screen icon, opening offline, and the update prompt.
+**How it is tested.** Automated: the manifests' contents in the unit tests, then `npm run smoke` on the real build in a real Chrome: Chrome's own answer to whether it would install the app (Lighthouse dropped its version of that check), opening and saving a shot with the network off, and moving an open app onto a new version. On a real phone, by Alec, with a short checklist from each thread: installing on iPhone and Android, the home-screen icon, opening offline, and updating.
 
 #### Milestone 2: Capacitor and the stores
 
@@ -540,7 +544,7 @@ Worth knowing what this rule is suspending, since it stops being free the day so
 - [x] Add saved custom injection site/position options for faster repeated logging — _reuse chips on the log form plus a Settings → Manage saved values panel to rename/remove them_
 - [x] Redesign the UI around a phone-first, warm, readable, non-corporate visual direction — _done as "Cozy sketchbook", picked by Alec from click-through prototypes (2026-12-20): warm paper colors, a teal accent, Nunito bundled locally (upright, no italics or handwriting, which Alec finds hard to read), cards with a pencil-line edge, and a wavy line under Home's greeting and the Settings title. Light and dark mode, chosen in Settings → Appearance (Match my device, the default, then Light or Dark); every color comes from a theme block in `styles.css`, which `themeTokens.test.ts` enforces. Three app icons: Shot (default), and the discreet Notebook and Lines and dots. The appearance and icon are stored per device under their own key, not in the profile or backups._
 
-  **Picked (2026-12-20):** three icons, Shot by default, Notebook and Lines and dots for discretion, each inside Android's 80% crop circle, with 180px PNGs for iOS in `public/icons/`. The manifest icons still wait for the PWA work. The note below is kept for the reasoning.
+  **Picked (2026-12-20):** three icons, Shot by default, Notebook and Lines and dots for discretion, each inside Android's 80% crop circle, with 180px PNGs for iOS in `public/icons/`. The manifest icons were added with the PWA work. The note below is kept for the reasoning.
 
   **Pick the app icon here.** It was a placeholder (`public/icon.svg`, the History tab's chart mark, standing in for Vite's logo), and it is the visual identity's most public surface, so it belongs with this work rather than with the PWA bullet that consumes it. Two constraints come from elsewhere and are not stylistic: it must **not announce what the app tracks** (the disguise-mode threat model — a home screen is visible to whoever is nearby), and it must **survive Android's adaptive-icon crop**, which cuts to a centred circle at 80% of the width. Deciding both while drawing is one judgement; discovering the crop afterwards is two. Everything raster follows from this choice in one mechanical pass — see **PWA support** in Mid-Term.
 
@@ -931,7 +935,7 @@ Local-only storage is a privacy guarantee, not a persistence one, and the browse
 
 ### Mid-Term (v0.3 → v0.5)
 
-- Add **PWA support** (installable, offline-first) — _**in progress as Milestone 1 of *The distribution plan*** (hosting, install and offline, install guide). Also the durability fix for iOS: see **Data Durability** above. Pair it with an install prompt and `navigator.storage.persist()`, and treat install as the point at which the data becomes reasonably safe._
+- Add **PWA support** (installable, offline-first) — _**in progress as Milestone 1 of *The distribution plan*** (hosting and install-and-offline are built; the install guide is in progress). Also the durability fix for iOS: see **Data Durability** above. Pair it with an install prompt and `navigator.storage.persist()`, and treat install as the point at which the data becomes reasonably safe._
 
   **The install icons are listed here, but the PWA is not what gates them — the icon choice is.** Worth separating, because an earlier draft of this item filed them all under "PWA work" and that would send someone looking for a blocker that isn't there:
 
@@ -948,7 +952,7 @@ Local-only storage is a privacy guarantee, not a persistence one, and the browse
   **What is settled here is the constraint, not the artwork — an earlier draft of this item said the icon was "already decided", and that was wrong.** The mark shipped today (`public/icon.svg`, the History tab's chart) is a **placeholder chosen to be safe rather than final**; the actual icon has not been picked. What holds regardless of what replaces it: the icon must not announce what the app tracks. Install is the moment that starts mattering — a tab is glanced at by its owner, a home screen is visible to whoever is nearby — so it belongs with the app-lock and disguise-mode items rather than with visual design.
 
   **Do the raster work in one pass, after the icon is chosen, not before.** The padding a maskable icon needs inside Android's safe circle is a property of the drawing, so exporting sizes from a placeholder means making that judgement twice. Nothing is lost by waiting: the icon has **no bearing on durability**, which comes from being installed, not from being pretty. Keeping a single source SVG until then is what makes the eventual export one mechanical step.
-- Add the **storage-at-risk defences**: an install offer that explains *why*, a `storage.persist()` request, a dismissible banner while `storage.persisted()` is false, and a backup nudge when the last export is stale — _eviction is silent and undetectable after the fact, so these are the only protection there is (see **Data Durability**)_
+- Add the **storage-at-risk defences**: an install offer that explains *why*, a `storage.persist()` request (built: `src/utils/keepData.ts`), a dismissible banner while `storage.persisted()` is false, and a backup nudge when the last export is stale — _eviction is silent and undetectable after the fact, so these are the only protection there is (see **Data Durability**)_
 - Add **encrypted backup files** with clear restore instructions — _the durability answer, not a convenience: manual export is the stopgap. Worth a gentle periodic reminder to export, since eviction is silent. Design the key-loss path up front (see **Data Durability**) — a key nobody can reset trades one kind of permanent loss for another._
 - Add **app disguise mode**: change app icon and name for discretion (presets: clock, calculator, football, weather). This is a _cover_ (hides that the app is a T tracker), not encryption — it does not make the stored data unreadable. _Platform limit: iOS supports alternate app icons but not renaming an installed app, so the name half of this only works on Android and on a home-screen PWA (where the user names the shortcut themselves)._
 - Add an **optional app lock**, off by default: gate opening the app behind the device biometric / passcode rather than a custom in-app password (nothing new for the user to forget, no recovery flow to build). Best implemented on the Capacitor build, where native biometric APIs exist; complements disguise mode (cover) and encrypted backups (secrecy).
