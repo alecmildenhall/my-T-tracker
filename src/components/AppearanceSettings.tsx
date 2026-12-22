@@ -58,11 +58,9 @@ const IconHint: React.FC<{ onGoToData: () => void }> = ({ onGoToData }) => {
     );
   return (
     <>
-      Choose your icon here before you add the app to your home screen. If
-      you’ve already added it, open it from your home screen and export a JSON
-      backup there first. Changing the icon means deleting the app and adding it
-      again, which clears all its shots. Then import your backup into the new
-      one to get them back.
+      Pick your icon before you add the app to your home screen. Already added
+      it? Open the app from your home screen and follow the steps in Settings
+      there.
     </>
   );
 };
