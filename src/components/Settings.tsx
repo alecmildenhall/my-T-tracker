@@ -58,14 +58,18 @@ export const Settings: React.FC<SettingsProps> = ({
   // `handOffFocus`, never a bare `.focus()` — it verifies the element actually
   // took focus instead of assuming, which is how focus reached <body> from
   // three different controls in slice B.
+  //
+  // Then position it. Focus alone scrolls the MINIMUM distance needed, which
+  // parks a heading at the very bottom edge of the viewport with its own
+  // section still below the fold — arriving at the name of the thing you
+  // wanted rather than at the thing. `block: "start"` puts it at the top with
+  // the export and import controls beneath it.
+  const goToData = () =>
+    handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
+
   useEffect(() => {
     if (landOn !== "data") return;
-    // Then position it. Focus alone scrolls the MINIMUM distance needed, which
-    // parks a heading at the very bottom edge of the viewport with its own
-    // section still below the fold — arriving at the name of the thing you
-    // wanted rather than at the thing. `block: "start"` puts it at the top with
-    // the export and import controls beneath it.
-    handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
+    goToData();
     onLanded?.();
     // `onLanded` is deliberately not a dependency: it is a fresh closure every
     // render, and including it would re-run this on every parent render — which
@@ -114,7 +118,7 @@ export const Settings: React.FC<SettingsProps> = ({
           app looks is closer to everyday use than renaming values or backups. */}
       <div className="settings-section">
         <h2 className="settings-section__title">Appearance</h2>
-        <AppearanceSettings display={display} />
+        <AppearanceSettings display={display} onGoToData={goToData} />
       </div>
 
       <div className="settings-section">

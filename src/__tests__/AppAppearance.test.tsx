@@ -10,6 +10,7 @@ import { ProfileProvider } from "../context/ProfileContext";
 import { StorageHealthProvider } from "../context/StorageHealthContext";
 import { STORAGE_KEYS } from "../storageKeys";
 import { APP_ICONS } from "../utils/appearance";
+import { expectVisibleFocusRing } from "../test/focusRing";
 
 // A controllable stand-in for the device's light/dark setting. jsdom has no
 // matchMedia at all.
@@ -153,17 +154,40 @@ describe("Settings: App icon", () => {
     expect(screen.queryByText(/show what the app is for/)).toBeNull();
   });
 
-  it("on iPhone, says to back up before adding the app again", () => {
-    // There the new copy starts empty, and deleting the old one deletes its
-    // shots.
+  const onIPhone = () =>
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15",
     );
+
+  it("on iPhone, says to back up before adding the app again", () => {
+    // There the new copy starts empty, and deleting the old one deletes its
+    // shots.
+    onIPhone();
     renderApp();
     goTo("Settings");
-    expect(icons()).toHaveAccessibleDescription(
-      "To change it on your home screen, add the app again. The new app starts empty, so export a backup first, choose the icon in Safari before adding it, then import the backup.",
+    // Not toHaveAccessibleDescription: it adds a space after the link that is
+    // not on screen.
+    const hint = document.getElementById(icons().getAttribute("aria-describedby")!);
+    expect(hint).toHaveTextContent(
+      /^To change it on your home screen, add the app again\. The new app starts empty, so first export a JSON backup\. Then choose the icon in Safari, add the app, and import the backup\. The CSV is only for reading, and can’t be imported\.$/,
     );
+  });
+
+  it("takes you from the hint to the export buttons", () => {
+    onIPhone();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    renderApp();
+    goTo("Settings");
+    const link = screen.getByRole("button", { name: "export a JSON backup" });
+    link.focus();
+    fireEvent.click(link);
+    const heading = screen.getByRole("heading", { name: "Your data" });
+    expect(heading).toHaveFocus();
+    expectVisibleFocusRing("after jumping to Your data");
+    // Focus alone can leave the heading at the very bottom of the screen.
+    expect(scrolled.mock.contexts).toEqual([heading]);
+    expect(scrolled).toHaveBeenCalledWith({ block: "start" });
   });
 
   it("everywhere else, keeps the short hint", () => {
