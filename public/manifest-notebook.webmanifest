@@ -1,7 +1,7 @@
 {
   "name": "Notebook",
   "short_name": "Notebook",
-  "start_url": "./",
+  "start_url": "./#notebook",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f0e8",

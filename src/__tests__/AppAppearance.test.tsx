@@ -207,7 +207,8 @@ describe("Settings: App icon", () => {
   const BY_ITSELF = [
     "Pick your icon here, then give it a day or two to change on your home screen.",
     "If it doesn’t change, export a JSON backup.",
-    "Delete the app from your home screen and add it again. This can also delete your shots, which is why you made a backup in step 2.",
+    "Delete the app from your home screen. This can also delete your shots, which is why you made a backup in step 2.",
+    "Open this app’s page in your browser, pick your icon in Settings and add the app again.",
     "If your shots are missing, import your backup.",
   ];
 
@@ -272,6 +273,24 @@ describe("Settings: App icon", () => {
     expect(scrolled).toHaveBeenCalledWith({ block: "start" });
     if (warns) expect(heading).toHaveAccessibleDescription(BROWSER_NOTE);
     else expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
+  });
+
+  it("opens a new copy with the icon it was added with, until another is picked", () => {
+    // Its storage starts empty, and the choice is not in a backup.
+    history.replaceState(null, "", "#notebook");
+    try {
+      const { unmount } = renderApp();
+      expect(document.title).toBe("Notebook");
+      goTo("Settings");
+      expect(within(icons()).getByRole("radio", { name: "Notebook" })).toBeChecked();
+      fireEvent.click(within(icons()).getByRole("radio", { name: "Shot" }));
+      expect(document.title).toBe("T-Shot Tracker");
+      unmount();
+      renderApp();
+      expect(document.title).toBe("T-Shot Tracker");
+    } finally {
+      history.replaceState(null, "", location.pathname);
+    }
   });
 
   it("points the browser's icons at the chosen one, and remembers it", () => {

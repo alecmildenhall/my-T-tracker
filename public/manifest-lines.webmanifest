@@ -1,7 +1,7 @@
 {
   "name": "Tracker",
   "short_name": "Tracker",
-  "start_url": "./",
+  "start_url": "./#lines",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f0e8",

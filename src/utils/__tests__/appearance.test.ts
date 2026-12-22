@@ -6,6 +6,7 @@ import {
   THEME_PAGE_COLOR,
   applyAppIcon,
   applyTheme,
+  iconFromAddress,
   resolveTheme,
   sanitizeDisplaySettings,
 } from "../appearance";
@@ -110,6 +111,15 @@ describe("APP_ICONS", () => {
   });
 });
 
+describe("iconFromAddress", () => {
+  it("knows the icons by name, and nothing else", () => {
+    expect(iconFromAddress("#notebook")).toBe("notebook");
+    expect(iconFromAddress("#lines")).toBe("lines");
+    expect(iconFromAddress("")).toBeUndefined();
+    expect(iconFromAddress("#main-content")).toBeUndefined();
+  });
+});
+
 describe("applyAppIcon", () => {
   it("points the tab icon and the home screen icon at the chosen drawing", () => {
     applyAppIcon("notebook");
@@ -148,7 +158,7 @@ describe("the pre-paint script in index.html", () => {
   const html = readFileSync(`${process.cwd()}/index.html`, "utf8");
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
 
-  const run = (stored: string | null, prefersDark: boolean) => {
+  const run = (stored: string | null, prefersDark: boolean, hash = "") => {
     document.title = "T-Shot Tracker";
     delete document.documentElement.dataset.theme;
     localStorage.clear();
@@ -156,7 +166,7 @@ describe("the pre-paint script in index.html", () => {
     const mm = (q: string) =>
       ({ matches: q.includes("dark") && prefersDark }) as MediaQueryList;
     new Function("window", "localStorage", "document", script ?? "")(
-      { matchMedia: mm },
+      { matchMedia: mm, location: { hash } },
       localStorage,
       document,
     );
@@ -210,6 +220,19 @@ describe("the pre-paint script in index.html", () => {
         .querySelector('link[rel="apple-touch-icon"]')
         ?.setAttribute("href", "/icons/shot-180.png");
     }
+  });
+
+  it("takes the icon from the address until one is chosen here", () => {
+    for (const icon of APP_ICONS) {
+      run(null, false, `#${icon.id}`);
+      expect(document.title).toBe(icon.pageTitle);
+    }
+    run(JSON.stringify({ appearance: "dark" }), false, "#lines");
+    expect(document.title).toBe("Tracker");
+    run(JSON.stringify({ appIcon: "shot" }), false, "#notebook");
+    expect(document.title).toBe("T-Shot Tracker");
+    run(null, false, "#main-content");
+    expect(document.title).toBe("T-Shot Tracker");
   });
 
   it("follows the device when nothing is stored, or what is stored is broken", () => {

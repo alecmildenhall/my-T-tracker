@@ -101,8 +101,12 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
         </li>
         <li>If it doesn’t change, {exportLink}.</li>
         <li>
-          Delete the app from your home screen and add it again. This can also
-          delete your shots, which is why you made a backup in step 2.
+          Delete the app from your home screen. This can also delete your shots,
+          which is why you made a backup in step 2.
+        </li>
+        <li>
+          Open this app’s page in your browser, pick your icon in Settings and
+          add the app again.
         </li>
         <li>If your shots are missing, {importLink}.</li>
       </>

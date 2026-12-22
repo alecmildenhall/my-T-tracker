@@ -98,6 +98,15 @@ const isAppearance = (v: unknown): v is Appearance =>
 const isAppIcon = (v: unknown): v is AppIconId =>
   APP_ICONS.some((i) => i.id === v);
 
+/** The icon an installed app was added with, from the `#` its manifest opens it
+ *  at. A new copy can start with empty storage (always on iPhone), and would
+ *  otherwise go by "T-Shot Tracker" behind a discreet icon. Only a starting
+ *  point: an icon chosen in Settings wins. */
+export function iconFromAddress(hash: string): AppIconId | undefined {
+  const id = hash.slice(1);
+  return isAppIcon(id) ? id : undefined;
+}
+
 /** Keeps only values it recognises: a value from a newer build or a hand-edit
  *  falls back to the default rather than being guessed at. */
 export function sanitizeDisplaySettings(raw: unknown): DisplaySettings {

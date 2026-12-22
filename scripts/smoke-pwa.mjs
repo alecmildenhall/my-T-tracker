@@ -42,6 +42,8 @@ const guard = async (what, problems, run) => {
 /** Chrome's own answer to "would you offer to install this?", per app icon. */
 export async function checkInstallable(url) {
   const problems = [];
+  const titles = { shot: "T-Shot Tracker", notebook: "Notebook", lines: "Tracker" };
+  const ids = new Set();
   for (const icon of ["shot", "notebook", "lines"]) {
     await guard(`install (${icon})`, problems, async () => {
       // Full Chromium with a real profile ("" is a temporary one). The default
@@ -71,9 +73,23 @@ export async function checkInstallable(url) {
         const r = await page.request.get(src);
         if (!r.ok()) problems.push(`install (${icon}): ${r.status()} ${src}`);
       }
+      ids.add((await cdp.send("Page.getAppId")).appId);
+      // What the installed app opens with when its own storage starts empty.
+      const opened = await chromium.launchPersistentContext("", {
+        channel: "chromium",
+      });
+      const app = await opened.newPage();
+      await app.goto(new URL(JSON.parse(manifest.data).start_url, manifest.url).href);
+      await logButton(app).waitFor({ timeout: TIMEOUT });
+      if ((await app.title()) !== titles[icon])
+        problems.push(`install (${icon}): a new copy is titled "${await app.title()}"`);
+      await opened.close();
       await context.close();
     });
   }
+  // One app whatever the icon, or changing it would leave two installed.
+  if (ids.size !== 1 || !/^https?:/.test([...ids][0]))
+    problems.push(`install: the icons are different apps to Chrome: ${[...ids]}`);
   return problems;
 }
 

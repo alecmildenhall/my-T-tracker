@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { APP_ICONS, THEME_PAGE_COLOR } from "../utils/appearance";
+import { APP_ICONS, THEME_PAGE_COLOR, iconFromAddress } from "../utils/appearance";
 
 const pub = (file: string) => resolve(__dirname, "../../public", `.${file}`);
 
@@ -69,14 +69,19 @@ describe("home screen manifests", () => {
     const m = readManifest(icon.manifest);
     for (const base of ["https://a.test/my-T-tracker/", "https://a.test/"]) {
       const at = new URL(icon.manifest.slice(1), base);
-      expect(new URL(m.start_url as string, at).href).toBe(base);
+      const start = new URL(m.start_url as string, at);
+      // An installed app can start with empty storage, so the address says
+      // which icon it was added with.
+      expect(iconFromAddress(start.hash) ?? "shot").toBe(icon.id);
+      start.hash = "";
+      expect(start.href).toBe(base);
       expect(new URL(m.scope as string, at).href).toBe(base);
       for (const i of m.icons)
         expect(new URL(i.src, at).href.startsWith(`${base}icons/`)).toBe(true);
     }
     // Left out on purpose. A phone resolves a relative `id` against the
     // DOMAIN, not this file, so "./" would claim the root of github.io. With
-    // none, the id is start_url, which is the same for all three.
+    // none, the id is start_url without its #, the same for all three.
     expect(m.id).toBeUndefined();
   });
 

@@ -26,6 +26,9 @@
       (function () {
         var appearance = "system";
         var icon = "shot";
+        // The icon an installed app was added with, until one is chosen here.
+        var added = /^#(notebook|lines)$/.exec(window.location.hash);
+        if (added) icon = added[1];
         try {
           var s = JSON.parse(
             localStorage.getItem("hrt-shot-tracker:v1:display") || "{}",
@@ -33,7 +36,7 @@
           if (s && (s.appearance === "light" || s.appearance === "dark")) {
             appearance = s.appearance;
           }
-          if (s && (s.appIcon === "notebook" || s.appIcon === "lines")) {
+          if (s && /^(shot|notebook|lines)$/.test(s.appIcon)) {
             icon = s.appIcon;
           }
         } catch (e) {}
