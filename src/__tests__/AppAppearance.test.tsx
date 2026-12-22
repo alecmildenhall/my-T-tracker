@@ -151,7 +151,7 @@ describe("Settings: App icon", () => {
     expect(within(icons()).getByRole("radio", { name: "Shot" })).toBeChecked();
     expect(
       screen.getByText(
-        "If the app is already on your home screen, add it again to see the new icon.",
+        "To change it on your home screen, add the app again. On iPhone the new app starts empty, so export a backup first, choose the icon here in Safari before adding it, then import the backup.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/show what the app is for/)).toBeNull();

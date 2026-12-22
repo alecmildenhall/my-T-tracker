@@ -5,6 +5,8 @@
 //
 // Each check returns a list of problems, empty when all is well.
 
+import { chromium } from "playwright";
+
 const DISPLAY_KEY = "hrt-shot-tracker:v1:display";
 const SHOTS_KEY = "hrt-shot-tracker:v1:shots";
 const TIMEOUT = 15_000;
@@ -36,11 +38,16 @@ const guard = async (what, problems, run) => {
 };
 
 /** Chrome's own answer to "would you offer to install this?", per app icon. */
-export async function checkInstallable(browser, url) {
+export async function checkInstallable(url) {
   const problems = [];
   for (const icon of ["shot", "notebook", "lines"]) {
     await guard(`install (${icon})`, problems, async () => {
-      const context = await browser.newContext();
+      // Full Chromium with a real profile ("" is a temporary one). The default
+      // headless shell answers "no problems" whatever the manifest says, and a
+      // private window is never offered an install.
+      const context = await chromium.launchPersistentContext("", {
+        channel: "chromium",
+      });
       await context.addInitScript(
         ([key, value]) => localStorage.setItem(key, value),
         [DISPLAY_KEY, JSON.stringify({ appIcon: icon })],
@@ -54,10 +61,7 @@ export async function checkInstallable(browser, url) {
         problems.push(`install (${icon}): manifest: ${e.message}`);
       const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
       for (const e of installabilityErrors)
-        // A clean test profile counts as private browsing, where Chrome never
-        // offers to install anything. It says nothing about the app.
-        if (e.errorId !== "in-incognito")
-          problems.push(`install (${icon}): ${e.errorId}`);
+        problems.push(`install (${icon}): ${e.errorId}`);
       // Chrome stops at one good icon; the phone may ask for any of them.
       const { icons } = JSON.parse(manifest.data);
       for (const i of icons) {
@@ -109,6 +113,116 @@ export async function checkOffline(browser, url) {
   return problems;
 }
 
+// Stand in for the phone's app switcher: hidden, time passes, visible.
+const leavePage = (page, minutes) =>
+  page.evaluate((ms) => {
+    const show = (v) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => v,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    const now = Date.now;
+    show("hidden");
+    const at = now() + ms;
+    Date.now = () => at;
+    show("visible");
+    Date.now = now;
+  }, minutes * 60_000);
+
+/** The same build dressed up as a newer one. */
+function newVersion(file, body) {
+  if (file === "index.html")
+    return String(body).replace("<html ", '<html data-version="new" ');
+  if (file === "sw.js") {
+    // The script gets a new revision too, so it is fetched again: the crash
+    // check serves a broken one under the same name.
+    const text = String(body);
+    const next = text
+      .replace(/(url:"index\.html",revision:")[^"]+/, "$1smoke-new-version")
+      .replace(/(url:"assets\/[^"]+\.js",revision:)null/g, '$1"smoke-new-version"');
+    if (next === text) throw new Error("could not make a new version of sw.js");
+    return next;
+  }
+  return body;
+}
+
+/** A page opened with a hard reload has no service worker in charge of it, and
+ *  must still move onto a new version. */
+export async function checkHardReload(browser, url, publish) {
+  const problems = [];
+  await guard("hard reload", problems, async () => {
+    const context = await browser.newContext();
+    const page = await openControlled(context, url);
+    const cdp = await context.newCDPSession(page);
+    const loaded = page.waitForEvent("load");
+    await cdp.send("Page.reload", { ignoreCache: true });
+    await loaded;
+    await logButton(page).waitFor({ timeout: TIMEOUT });
+    if (await page.evaluate(() => navigator.serviceWorker.controller !== null))
+      throw new Error("the hard reload did not skip the service worker");
+    publish(newVersion);
+    await leavePage(page, 1);
+    // Nothing is in charge of the page, so the new version takes over at once.
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+      null,
+      { timeout: TIMEOUT },
+    );
+    await leavePage(page, 10);
+    await page
+      .waitForFunction(
+        () => document.documentElement.dataset.version === "new",
+        null,
+        { timeout: TIMEOUT },
+      )
+      .catch(() => problems.push("hard reload: never moved onto the new version"));
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
+/** A version that crashes is out, its fix is published, and Reload on the
+ *  crash screen has to open the fix rather than the saved broken files. */
+export async function checkCrashFix(browser, url, publish) {
+  const problems = [];
+  await guard("crash", problems, async () => {
+    publish((file, body) => {
+      if (!/^assets\/index-.*\.js$/.test(file)) return body;
+      const text = String(body);
+      const broken = text.replaceAll(
+        '"+ Log a shot"',
+        '(()=>{throw new Error("broken release")})()',
+      );
+      if (broken === text) throw new Error("could not break the app");
+      return broken;
+    });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "load" });
+    const reload = page.getByRole("button", { name: "Reload" });
+    await reload.waitFor({ timeout: TIMEOUT });
+    // The crash took App with it, and the registering App does. Someone who
+    // already had the app has a service worker, so stand in for that.
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register("sw.js");
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload({ waitUntil: "load" });
+    await reload.waitFor({ timeout: TIMEOUT });
+    publish(newVersion);
+    await reload.click();
+    await logButton(page)
+      .waitFor({ timeout: TIMEOUT })
+      .catch(() => problems.push("crash: Reload opened the broken version again"));
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
 /**
  * Publish a second version while the app is open, leave, and come back.
  * `publish` sets how the server changes each file it sends.
@@ -123,39 +237,10 @@ export async function checkUpdate(browser, url, publish) {
     const version = () =>
       page.evaluate(() => document.documentElement.dataset.version ?? "old");
 
-    // Stand in for the phone's app switcher: hidden, time passes, visible.
-    const leaveFor = (minutes) =>
-      page.evaluate((ms) => {
-        const show = (v) => {
-          Object.defineProperty(document, "visibilityState", {
-            configurable: true,
-            get: () => v,
-          });
-          document.dispatchEvent(new Event("visibilitychange"));
-        };
-        const now = Date.now;
-        show("hidden");
-        const at = now() + ms;
-        Date.now = () => at;
-        show("visible");
-        Date.now = now;
-      }, minutes * 60_000);
+    const leaveFor = (minutes) => leavePage(page, minutes);
     const settle = () => page.waitForTimeout(1_000);
 
-    publish((file, body) => {
-      if (file === "index.html")
-        return String(body).replace("<html ", '<html data-version="new" ');
-      if (file === "sw.js") {
-        const text = String(body);
-        const next = text.replace(
-          /(url:"index\.html",revision:")[^"]+/,
-          "$1smoke-new-version",
-        );
-        if (next === text) throw new Error("could not make a new version of sw.js");
-        return next;
-      }
-      return body;
-    });
+    publish(newVersion);
 
     // Coming back looks for the new version and downloads it, no more.
     await leaveFor(1);

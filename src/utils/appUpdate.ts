@@ -30,9 +30,10 @@ export function watchForUpdates({
   reload,
 }: UpdateWatch): () => void {
   let hiddenAt: number | null = null;
-  // Whether a version has ever been in charge of this page. The first one to
-  // take over a page that had none is the install, not an update.
-  let hasController = container.controller !== null;
+  // Whether the app was already installed. If not, the first version to take
+  // over is the install, not an update. Not `controller` alone: a hard reload
+  // leaves the page without one although the app is installed.
+  let installed = container.controller !== null || registration.active !== null;
   // A newer version is in charge than the one this page was loaded from.
   let outdated = false;
   // This page asked for the handover, so it reloads as soon as it happens. A
@@ -46,8 +47,8 @@ export function watchForUpdates({
   };
 
   const onHandover = () => {
-    if (!hasController) {
-      hasController = true;
+    if (!installed) {
+      installed = true;
       return;
     }
     outdated = true;
@@ -87,4 +88,56 @@ export function watchForUpdates({
     container.removeEventListener("controllerchange", onHandover);
     document.removeEventListener("visibilitychange", onVisibility);
   };
+}
+
+/** How long the crash screen's Reload may spend looking for a fix. */
+const RELOAD_WAIT_MS = 10_000;
+
+/** Reloads into the newest version there is, for the crash screen. A plain
+ *  reload opens the saved files again, so a version that crashes would go on
+ *  crashing after its fix was published. Always reloads in the end: offline,
+ *  or with nothing newer, the saved version is all there is. */
+export async function reloadIntoNewest(
+  container: ServiceWorkerContainer | undefined,
+  reload: () => void,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLong = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, RELOAD_WAIT_MS);
+  });
+  try {
+    if (container) await Promise.race([takeNewest(container), tooLong]);
+  } catch {
+    // Offline, most likely.
+  }
+  clearTimeout(timer);
+  reload();
+}
+
+async function takeNewest(container: ServiceWorkerContainer): Promise<void> {
+  const registration = await container.getRegistration();
+  if (!registration) return;
+  // A version already waiting may be the fix, so a failed look is no reason
+  // to skip it.
+  await registration.update().catch(() => {});
+  const downloading = registration.installing;
+  if (downloading) {
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (downloading.state === "installing") return;
+        downloading.removeEventListener("statechange", check);
+        resolve();
+      };
+      downloading.addEventListener("statechange", check);
+      check();
+    });
+  }
+  const { waiting } = registration;
+  if (!waiting) return;
+  await new Promise<void>((resolve) => {
+    container.addEventListener("controllerchange", () => resolve(), {
+      once: true,
+    });
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  });
 }

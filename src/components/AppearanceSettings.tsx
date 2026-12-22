@@ -65,8 +65,9 @@ export const AppearanceSettings: React.FC<{ display: UseDisplaySettings }> = ({
 
       <h3 className="settings-subtitle">App icon</h3>
       <p className="settings-section__desc" id={iconHint}>
-        If the app is already on your home screen, add it again to see the new
-        icon.
+        To change it on your home screen, add the app again. On iPhone the new
+        app starts empty, so export a backup first, choose the icon here in
+        Safari before adding it, then import the backup.
       </p>
       <div
         role="radiogroup"

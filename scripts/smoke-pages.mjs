@@ -26,7 +26,13 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright";
-import { checkInstallable, checkOffline, checkUpdate } from "./smoke-pwa.mjs";
+import {
+  checkCrashFix,
+  checkHardReload,
+  checkInstallable,
+  checkOffline,
+  checkUpdate,
+} from "./smoke-pwa.mjs";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
 const BASE = process.env.BASE_PATH ?? "/my-T-tracker/";
@@ -141,13 +147,14 @@ try {
     }
   }
 
-  problems.push(...(await checkInstallable(browser, url)));
+  problems.push(...(await checkInstallable(url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {
     // Local only: it needs a server that can publish a second version.
-    problems.push(
-      ...(await checkUpdate(browser, url, (change) => (asNewVersion = change))),
-    );
+    const publish = (change) => (asNewVersion = change);
+    problems.push(...(await checkUpdate(browser, url, publish)));
+    problems.push(...(await checkHardReload(browser, url, publish)));
+    problems.push(...(await checkCrashFix(browser, url, publish)));
   }
 } finally {
   await browser.close();
