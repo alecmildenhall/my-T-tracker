@@ -1,5 +1,5 @@
 // src/components/Settings.tsx
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { handOffFocus } from "../utils/focus";
 import { useShotsContext } from "../context/ShotsContext";
 import { useProfileContext } from "../context/ProfileContext";
@@ -46,6 +46,10 @@ export const Settings: React.FC<SettingsProps> = ({
    *  removes itself. A heading, not the date field — see JourneySettings. */
   const journeyHeadingRef = useRef<HTMLHeadingElement>(null);
   const dataHeadingRef = useRef<HTMLHeadingElement>(null);
+  // Set by the icon steps' links in a browser tab. They describe buttons in the
+  // installed app, which keeps separate shots, so the ones here need a warning.
+  const [inWrongCopy, setInWrongCopy] = useState(false);
+  const wrongCopyId = useId();
 
   // Focus the section's HEADING rather than scrolling to it. Scrolling alone
   // moves the page for a sighted user and tells a screen-reader user nothing —
@@ -118,7 +122,13 @@ export const Settings: React.FC<SettingsProps> = ({
           app looks is closer to everyday use than renaming values or backups. */}
       <div className="settings-section">
         <h2 className="settings-section__title">Appearance</h2>
-        <AppearanceSettings display={display} onGoToData={goToData} />
+        <AppearanceSettings
+          display={display}
+          onGoToData={(aboutTheApp) => {
+            setInWrongCopy(aboutTheApp);
+            goToData();
+          }}
+        />
       </div>
 
       <div className="settings-section">
@@ -141,9 +151,17 @@ export const Settings: React.FC<SettingsProps> = ({
           className="settings-section__title"
           ref={dataHeadingRef}
           tabIndex={-1}
+          aria-describedby={inWrongCopy ? wrongCopyId : undefined}
         >
           Your data
         </h2>
+        {inWrongCopy && (
+          <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
+            You’re in the browser, so these buttons use the shots saved here.
+            For the shots in the app on your home screen, open the app and use
+            the same buttons in its Settings.
+          </p>
+        )}
         <p className="settings-section__desc">
           Export a backup to move or restore your entries, or a CSV to share
           with a provider. Importing a backup replaces what&apos;s on this

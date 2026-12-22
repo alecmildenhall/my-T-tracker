@@ -30,24 +30,36 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
   </span>
 );
 
+/** Moves to Your data, further down the page, where the backup buttons are.
+ *  `aboutTheApp`: the words tapped were about the installed app's own buttons,
+ *  not the ones on this page. */
+type GoToData = (aboutTheApp: boolean) => void;
+
 /** How to get a new icon onto the home screen without losing any shots. All
  *  three notes open the same way, then differ in what to do once it's added.
  *  On iPhone (and in Safari on a Mac) the app and the browser keep separate
  *  shots, and each copy is the only one that can export its own, so the browser
- *  shows the steps without a link to its own export buttons. */
-const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
+ *  shows steps to follow in the app. Their links show where the buttons are, and
+ *  Your data then says that the ones here use the browser's shots. */
+const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
   id,
   onGoToData,
 }) => {
   const [showSteps, setShowSteps] = useState(false);
   const stepsLink = useId();
-  const backupLink = (
-    <button type="button" className="text-link" onClick={onGoToData}>
-      export a JSON backup
-    </button>
-  );
   const separate = appKeepsItsOwnShots();
   const inBrowserTab = separate && !isOnHomeScreen();
+  const dataLink = (words: string) => (
+    <button
+      type="button"
+      className="text-link"
+      onClick={() => onGoToData(inBrowserTab)}
+    >
+      {words}
+    </button>
+  );
+  const exportLink = dataLink("export a JSON backup");
+  const importLink = dataLink("import your backup");
   return (
     <>
       <p className="settings-section__desc" id={id}>
@@ -56,7 +68,7 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
         {!separate ? (
           <>
             The icon can take a day or two to change. If it doesn’t,{" "}
-            {backupLink}, then delete the app and add it again.
+            {exportLink}, then delete the app and add it again.
           </>
         ) : inBrowserTab ? (
           <>
@@ -73,9 +85,9 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
           </>
         ) : (
           <>
-            To change it, {backupLink} first, because deleting the app clears
+            To change it, {exportLink} first, because deleting the app clears
             your shots. Then delete the app, pick your icon in Safari, add the
-            app again and import your backup.
+            app again and {importLink}.
           </>
         )}
       </p>
@@ -85,14 +97,13 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
           aria-labelledby={stepsLink}
         >
           <li>
-            Open the app from your home screen. In Settings, export a JSON
-            backup.
+            Open the app from your home screen. In Settings, {exportLink}.
           </li>
           <li>Delete the app from your home screen. This clears its shots.</li>
           <li>
             Come back to this page, pick your icon here and add the app again.
           </li>
-          <li>Open the new app. In Settings, import your backup.</li>
+          <li>Open the new app. In Settings, {importLink}.</li>
         </ol>
       )}
     </>
@@ -101,8 +112,7 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
 
 interface AppearanceSettingsProps {
   display: UseDisplaySettings;
-  /** Moves to Your data, further down the page, where the export buttons are. */
-  onGoToData: () => void;
+  onGoToData: GoToData;
 }
 
 export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({

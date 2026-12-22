@@ -2251,6 +2251,14 @@ select {
   border-radius: 2px;
 }
 
+/* Beside buttons that would act on the wrong copy of someone's shots, so it is
+   full-strength text with a line down its side, not another muted hint. */
+.wrong-copy {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+  color: var(--text);
+}
+
 /* The steps under App icon. Room for the numbers, inside the card. */
 .icon-steps {
   padding-left: 1.4rem;

@@ -240,10 +240,14 @@ describe("Settings: App icon", () => {
     expect(steps()).toBeNull();
   });
 
+  const BROWSER_NOTE =
+    /You’re in the browser, so these buttons use the shots saved here/;
+
   it.each([
-    ["in the iPhone app", true],
-    ["on Android", false],
-  ])("takes you from the hint to the export buttons %s", (_, iPhone) => {
+    ["in the iPhone app", true, "export a JSON backup"],
+    ["in the iPhone app", true, "import your backup"],
+    ["on Android", false, "export a JSON backup"],
+  ])("%s (iPhone: %s), \"%s\" takes you to the buttons", (_, iPhone, label) => {
     if (iPhone) {
       onIPhone();
       fromHomeScreen();
@@ -252,7 +256,7 @@ describe("Settings: App icon", () => {
     Element.prototype.scrollIntoView = scrolled;
     renderApp();
     goTo("Settings");
-    const link = screen.getByRole("button", { name: "export a JSON backup" });
+    const link = screen.getByRole("button", { name: label });
     link.focus();
     fireEvent.click(link);
     const heading = screen.getByRole("heading", { name: "Your data" });
@@ -261,7 +265,32 @@ describe("Settings: App icon", () => {
     // Focus alone can leave the heading at the very bottom of the screen.
     expect(scrolled.mock.contexts).toEqual([heading]);
     expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+    // Here the buttons are the right ones.
+    expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
   });
+
+  it.each(["export a JSON backup", "import your backup"])(
+    "in Safari's steps, \"%s\" shows the buttons and says whose shots they use",
+    (label) => {
+      // The browser's buttons can't reach the app's shots, so using them here
+      // and then deleting the app would lose everything.
+      onIPhone();
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      renderApp();
+      goTo("Settings");
+      expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+      const link = screen.getByRole("button", { name: label });
+      link.focus();
+      fireEvent.click(link);
+      const heading = screen.getByRole("heading", { name: "Your data" });
+      expect(heading).toHaveFocus();
+      expect(scrolled.mock.contexts).toEqual([heading]);
+      expect(screen.getByText(BROWSER_NOTE)).toBeInTheDocument();
+      expect(heading).toHaveAccessibleDescription(BROWSER_NOTE);
+    },
+  );
 
   it("everywhere else, says the icon can take a while", () => {
     // Chrome updates an installed app's icon by itself, and won't add the same
