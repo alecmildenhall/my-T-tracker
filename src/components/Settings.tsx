@@ -157,9 +157,9 @@ export const Settings: React.FC<SettingsProps> = ({
         </h2>
         {inWrongCopy && (
           <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
-            You’re in the browser, so these buttons use the shots saved here.
-            For the shots in the app on your home screen, open the app and use
-            the same buttons in its Settings.
+            You’re in the browser, and the app on your home screen keeps its own
+            shots. To export or import those, open the app and go to Settings
+            there.
           </p>
         )}
         <p className="settings-section__desc">

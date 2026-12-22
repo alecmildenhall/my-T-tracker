@@ -191,14 +191,14 @@ describe("Settings: App icon", () => {
   // would hold Safari's, and the app's would be deleted with it.
   const FROM_THE_BROWSER = [
     "Open the app from your home screen. In Settings, export a JSON backup.",
-    "Delete the app from your home screen. This clears its shots.",
+    "Delete the app from your home screen. This also deletes every shot saved in it, which is why you made a backup in step 1.",
     "Come back to this page, pick your icon here and add the app again.",
     "Open the new app. In Settings, import your backup.",
   ];
   // The new copy starts empty, and deleting the old one deletes its shots.
   const FROM_THE_APP = [
     "Export a JSON backup.",
-    "Delete the app from your home screen. This clears its shots.",
+    "Delete the app from your home screen. This also deletes every shot saved in it, which is why you made a backup in step 1.",
     "Open this app’s page in Safari, pick your icon in Settings and add the app again.",
     "Open the new app. In Settings, import your backup.",
   ];
@@ -207,7 +207,7 @@ describe("Settings: App icon", () => {
   const BY_ITSELF = [
     "Pick your icon here, then give it a day or two to change on your home screen.",
     "If it doesn’t change, export a JSON backup.",
-    "Delete the app from your home screen and add it again.",
+    "Delete the app from your home screen and add it again. This can also delete your shots, which is why you made a backup in step 2.",
     "If your shots are missing, import your backup.",
   ];
 
@@ -242,7 +242,7 @@ describe("Settings: App icon", () => {
   });
 
   const BROWSER_NOTE =
-    /You’re in the browser, so these buttons use the shots saved here/;
+    /^You’re in the browser, and the app on your home screen keeps its own shots\. To export or import those, open the app and go to Settings there\.$/;
 
   it.each([
     ["in the iPhone app", inIPhoneApp, /^export a JSON backup$/i, false],

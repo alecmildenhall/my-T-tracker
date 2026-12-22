@@ -67,7 +67,10 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
     steps = (
       <>
         <li>Open the app from your home screen. In Settings, {exportLink}.</li>
-        <li>Delete the app from your home screen. This clears its shots.</li>
+        <li>
+          Delete the app from your home screen. This also deletes every shot
+          saved in it, which is why you made a backup in step 1.
+        </li>
         <li>
           Come back to this page, pick your icon here and add the app again.
         </li>
@@ -78,7 +81,10 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
     steps = (
       <>
         <li>{dataLink("Export a JSON backup")}.</li>
-        <li>Delete the app from your home screen. This clears its shots.</li>
+        <li>
+          Delete the app from your home screen. This also deletes every shot
+          saved in it, which is why you made a backup in step 1.
+        </li>
         <li>
           Open this app’s page in Safari, pick your icon in Settings and add the
           app again.
@@ -94,7 +100,10 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
           screen.
         </li>
         <li>If it doesn’t change, {exportLink}.</li>
-        <li>Delete the app from your home screen and add it again.</li>
+        <li>
+          Delete the app from your home screen and add it again. This can also
+          delete your shots, which is why you made a backup in step 2.
+        </li>
         <li>If your shots are missing, {importLink}.</li>
       </>
     );
