@@ -125,6 +125,8 @@ describe("applyAppIcon", () => {
     expect(manifests).toHaveLength(1);
     expect(manifests[0].getAttribute("href")).toBe(notebook.manifest);
     expect(meta("apple-mobile-web-app-title")?.content).toBe("Notebook");
+    // The browser tab, history and an installed app's window bar show this.
+    expect(document.title).toBe("Notebook");
 
     // Switching again reuses the same links instead of piling up new ones.
     applyAppIcon("shot");
@@ -135,6 +137,7 @@ describe("applyAppIcon", () => {
     expect(
       document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href"),
     ).toBe(APP_ICONS[0].png);
+    expect(document.title).toBe("T-Shot Tracker");
   });
 });
 
@@ -146,6 +149,7 @@ describe("the pre-paint script in index.html", () => {
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
 
   const run = (stored: string | null, prefersDark: boolean) => {
+    document.title = "T-Shot Tracker";
     delete document.documentElement.dataset.theme;
     localStorage.clear();
     if (stored !== null) localStorage.setItem(STORAGE_KEYS.display, stored);
@@ -198,6 +202,7 @@ describe("the pre-paint script in index.html", () => {
         document.head.querySelector('link[rel="manifest"]')?.getAttribute("href"),
       ).toBe(icon.manifest);
       expect(meta("apple-mobile-web-app-title")?.content).toBe(icon.homeName);
+      expect(document.title).toBe(icon.pageTitle);
       // Reset to the shipped links for the next run.
       document.head.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest-shot.webmanifest");
       document.head.querySelector('link[rel="icon"]')?.setAttribute("href", "/icons/shot.svg");

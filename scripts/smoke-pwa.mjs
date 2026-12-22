@@ -5,6 +5,8 @@
 //
 // Each check returns a list of problems, empty when all is well.
 
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const DISPLAY_KEY = "hrt-shot-tracker:v1:display";
@@ -131,16 +133,21 @@ const leavePage = (page, minutes) =>
     Date.now = now;
   }, minutes * 60_000);
 
+const newIndex = (html) =>
+  String(html).replace("<html ", '<html data-version="new" ');
+
 /** The same build dressed up as a newer one. */
 function newVersion(file, body) {
-  if (file === "index.html")
-    return String(body).replace("<html ", '<html data-version="new" ');
+  if (file === "index.html") return newIndex(body);
   if (file === "sw.js") {
     // The script gets a new revision too, so it is fetched again: the crash
     // check serves a broken one under the same name.
     const text = String(body);
+    const index = newIndex(readFileSync(new URL("../dist/index.html", import.meta.url)));
+    const hash = createHash("sha384").update(index).digest("base64");
     const next = text
       .replace(/(url:"index\.html",revision:")[^"]+/, "$1smoke-new-version")
+      .replace(/(integrity:"sha384-)[^"]+/, `$1${hash}`)
       .replace(/(url:"assets\/[^"]+\.js",revision:)null/g, '$1"smoke-new-version"');
     if (next === text) throw new Error("could not make a new version of sw.js");
     return next;
@@ -178,6 +185,45 @@ export async function checkHardReload(browser, url, publish) {
         { timeout: TIMEOUT },
       )
       .catch(() => problems.push("hard reload: never moved onto the new version"));
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
+/** Pages can send the new service worker with the old page for a few minutes
+ *  after a publish. Saving that pair would open a blank screen every time. */
+export async function checkMixedPublish(browser, url, publish) {
+  const problems = [];
+  await guard("mixed publish", problems, async () => {
+    const context = await browser.newContext();
+    const page = await openControlled(context, url);
+    publish((file, body) => (file === "sw.js" ? newVersion(file, body) : body));
+    const state = await page.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      const found = new Promise((resolve) =>
+        r.addEventListener("updatefound", () => resolve(r.installing), { once: true }),
+      );
+      await r.update();
+      const worker = await found;
+      while (worker.state === "installing")
+        await new Promise((next) => setTimeout(next, 50));
+      return worker.state;
+    });
+    if (state !== "redundant")
+      problems.push(`mixed publish: kept an old page under a new version (${state})`);
+    // Once the host catches up, the next look gets it.
+    publish(newVersion);
+    await leavePage(page, 1);
+    await page.waitForTimeout(1_000);
+    await leavePage(page, 10);
+    await page
+      .waitForFunction(
+        () => document.documentElement.dataset.version === "new",
+        null,
+        { timeout: TIMEOUT },
+      )
+      .catch(() => problems.push("mixed publish: never recovered"));
     await context.close();
   });
   publish((_file, body) => body);

@@ -159,22 +159,55 @@ describe("Settings: App icon", () => {
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15",
     );
 
-  it("on iPhone, says to back up before adding the app again", () => {
+  /** What the hint under App icon says. Not toHaveAccessibleDescription: it
+   *  adds a space after the link that is not on screen. */
+  const iconHint = () =>
+    document
+      .getElementById(icons().getAttribute("aria-describedby")!)!
+      .textContent!.replace(/\s+/g, " ")
+      .trim();
+  const fromHomeScreen = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(display-mode: standalone)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+  it("in the iPhone app, says to back up before adding the app again", () => {
     // There the new copy starts empty, and deleting the old one deletes its
     // shots.
     onIPhone();
+    fromHomeScreen();
     renderApp();
     goTo("Settings");
-    // Not toHaveAccessibleDescription: it adds a space after the link that is
-    // not on screen.
-    const hint = document.getElementById(icons().getAttribute("aria-describedby")!);
-    expect(hint).toHaveTextContent(
-      /^Before you change the icon on your home screen, export a JSON backup\. Changing it means deleting the app and adding it again, which clears all your shots\. Choose the icon in Safari, add the app from there, then import your backup to get your shots back\.$/,
+    expect(iconHint()).toBe(
+      "Before you change the icon on your home screen, export a JSON backup. Changing it means deleting the app and adding it again, which clears all your shots. Choose the icon in Safari, add the app from there, then import your backup to get your shots back.",
     );
   });
 
-  it("takes you from the hint to the export buttons", () => {
+  it("in Safari on iPhone, sends you to the app for the backup", () => {
+    // Safari and the app keep separate shots. A backup made here would hold
+    // Safari's, and the app's would be deleted with it.
     onIPhone();
+    renderApp();
+    goTo("Settings");
+    expect(iconHint()).toBe(
+      "Choose your icon here before you add the app to your home screen. If you’ve already added it, open it from your home screen and export a JSON backup there first. Changing the icon means deleting the app and adding it again, which clears all its shots. Then import your backup into the new one to get them back.",
+    );
+    expect(
+      screen.queryByRole("button", { name: /export a JSON backup/i }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ["in the iPhone app", true],
+    ["on Android", false],
+  ])("takes you from the hint to the export buttons %s", (_, iPhone) => {
+    if (iPhone) {
+      onIPhone();
+      fromHomeScreen();
+    }
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
     renderApp();
@@ -190,11 +223,13 @@ describe("Settings: App icon", () => {
     expect(scrolled).toHaveBeenCalledWith({ block: "start" });
   });
 
-  it("everywhere else, keeps the short hint", () => {
+  it("everywhere else, says the icon can take a while", () => {
+    // Chrome updates an installed app's icon by itself, and won't add the same
+    // app twice.
     renderApp();
     goTo("Settings");
-    expect(icons()).toHaveAccessibleDescription(
-      "If the app is already on your home screen, add it again to see the new icon.",
+    expect(iconHint()).toBe(
+      "If the app is already on your home screen, its icon can take a day or two to change. If it doesn’t, export a JSON backup, then delete the app and add it again.",
     );
   });
 

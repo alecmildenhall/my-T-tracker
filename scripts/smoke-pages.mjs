@@ -30,6 +30,7 @@ import {
   checkCrashFix,
   checkHardReload,
   checkInstallable,
+  checkMixedPublish,
   checkOffline,
   checkUpdate,
 } from "./smoke-pwa.mjs";
@@ -154,6 +155,7 @@ try {
     const publish = (change) => (asNewVersion = change);
     problems.push(...(await checkUpdate(browser, url, publish)));
     problems.push(...(await checkHardReload(browser, url, publish)));
+    problems.push(...(await checkMixedPublish(browser, url, publish)));
     problems.push(...(await checkCrashFix(browser, url, publish)));
   }
 } finally {

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isAppleMobile } from "../device";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isAppleMobile, isOnHomeScreen } from "../device";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
@@ -24,5 +24,31 @@ describe("isAppleMobile", () => {
     ["a Windows touch laptop", WINDOWS, 10, false],
   ])("%s", (_name, userAgent, maxTouchPoints, expected) => {
     expect(isAppleMobile({ userAgent, maxTouchPoints })).toBe(expected);
+  });
+});
+
+describe("isOnHomeScreen", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const displayMode = (mode: string) =>
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: q === `(display-mode: ${mode})`,
+    }));
+
+  it("is true for an installed app, false in a browser tab", () => {
+    displayMode("standalone");
+    expect(isOnHomeScreen()).toBe(true);
+    displayMode("browser");
+    expect(isOnHomeScreen()).toBe(false);
+  });
+
+  it("believes iPhone's own answer too", () => {
+    displayMode("browser");
+    vi.stubGlobal("navigator", { standalone: true });
+    expect(isOnHomeScreen()).toBe(true);
+  });
+
+  it("is false where the browser can't say", () => {
+    vi.stubGlobal("matchMedia", undefined);
+    expect(isOnHomeScreen()).toBe(false);
   });
 });

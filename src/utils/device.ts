@@ -14,3 +14,15 @@ export function isAppleMobile(
   // has a touch screen.
   return /Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1;
 }
+
+/** Whether the app was opened from the home screen (or as an installed app on
+ *  a computer) rather than in a browser tab. On iPhone the two keep separate
+ *  data, so instructions differ. */
+export function isOnHomeScreen(): boolean {
+  return (
+    // iPhone's own flag, older than the standard question below it.
+    (navigator as { standalone?: boolean }).standalone === true ||
+    (typeof window.matchMedia === "function" &&
+      window.matchMedia("(display-mode: standalone)").matches)
+  );
+}

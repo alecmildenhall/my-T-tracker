@@ -15,6 +15,8 @@
          set again below and by the app, to match light or dark. -->
     <meta name="theme-color" content="#171513" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Ahead of the script, which renames it for the discreet icons. -->
+    <title>T-Shot Tracker</title>
     <!-- Picks light or dark BEFORE the first paint, so a light phone never
          flashes the dark page (or the reverse) while the app loads. Inline
          because it must run before anything else; it reads only this device's
@@ -81,9 +83,11 @@
             { shot: "T Tracker", notebook: "Notebook", lines: "Tracker" }[icon],
           );
         }
+        if (icon !== "shot") {
+          document.title = icon === "notebook" ? "Notebook" : "Tracker";
+        }
       })();
     </script>
-    <title>T-Shot Tracker</title>
   </head>
   <body>
     <!-- The pencil-line card edges (styles.css, "Cozy sketchbook"): a little

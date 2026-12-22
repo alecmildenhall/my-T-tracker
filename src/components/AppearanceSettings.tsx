@@ -14,7 +14,7 @@ import {
   type AppIconId,
   type Appearance,
 } from "../utils/appearance";
-import { isAppleMobile } from "../utils/device";
+import { isAppleMobile, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -29,6 +29,43 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
     )}
   </span>
 );
+
+/** How to get a new icon onto the home screen without losing any shots. On
+ *  iPhone the home screen app and Safari keep separate shots, and each copy is
+ *  the only one that can export its own. */
+const IconHint: React.FC<{ onGoToData: () => void }> = ({ onGoToData }) => {
+  const backupLink = (
+    <button type="button" className="text-link" onClick={onGoToData}>
+      export a JSON backup
+    </button>
+  );
+  if (!isAppleMobile())
+    return (
+      <>
+        If the app is already on your home screen, its icon can take a day or
+        two to change. If it doesn’t, {backupLink}, then delete the app and add
+        it again.
+      </>
+    );
+  if (isOnHomeScreen())
+    return (
+      <>
+        Before you change the icon on your home screen, {backupLink}. Changing
+        it means deleting the app and adding it again, which clears all your
+        shots. Choose the icon in Safari, add the app from there, then import
+        your backup to get your shots back.
+      </>
+    );
+  return (
+    <>
+      Choose your icon here before you add the app to your home screen. If
+      you’ve already added it, open it from your home screen and export a JSON
+      backup there first. Changing the icon means deleting the app and adding it
+      again, which clears all its shots. Then import your backup into the new
+      one to get them back.
+    </>
+  );
+};
 
 interface AppearanceSettingsProps {
   display: UseDisplaySettings;
@@ -73,20 +110,7 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
 
       <h3 className="settings-subtitle">App icon</h3>
       <p className="settings-section__desc" id={iconHint}>
-        {/* On iPhone the added app keeps its own data, separate from Safari's. */}
-        {isAppleMobile() ? (
-          <>
-            Before you change the icon on your home screen,{" "}
-            <button type="button" className="text-link" onClick={onGoToData}>
-              export a JSON backup
-            </button>
-            . Changing it means deleting the app and adding it again, which
-            clears all your shots. Choose the icon in Safari, add the app from
-            there, then import your backup to get your shots back.
-          </>
-        ) : (
-          "If the app is already on your home screen, add it again to see the new icon."
-        )}
+        <IconHint onGoToData={onGoToData} />
       </p>
       <div
         role="radiogroup"

@@ -46,6 +46,9 @@ export const APP_ICONS: ReadonlyArray<{
   /** The name under the icon. A discreet icon with "T Tracker" under it would
    *  give away what it is. */
   homeName: string;
+  /** The page title: the browser tab, history, and an installed app's window
+   *  bar. A discreet icon's follows its name for the same reason. */
+  pageTitle: string;
 }> = [
   {
     id: "shot",
@@ -54,6 +57,7 @@ export const APP_ICONS: ReadonlyArray<{
     png: iconFile("shot-180.png"),
     manifest: manifestFile("shot"),
     homeName: "T Tracker",
+    pageTitle: "T-Shot Tracker",
   },
   {
     id: "notebook",
@@ -62,6 +66,7 @@ export const APP_ICONS: ReadonlyArray<{
     png: iconFile("notebook-180.png"),
     manifest: manifestFile("notebook"),
     homeName: "Notebook",
+    pageTitle: "Notebook",
   },
   {
     id: "lines",
@@ -70,6 +75,7 @@ export const APP_ICONS: ReadonlyArray<{
     png: iconFile("lines-180.png"),
     manifest: manifestFile("lines"),
     homeName: "Tracker",
+    pageTitle: "Tracker",
   },
 ];
 
@@ -145,4 +151,5 @@ export function applyAppIcon(id: AppIconId, doc: Document = document): void {
   linkTag(doc, "apple-touch-icon").setAttribute("href", icon.png);
   metaTag(doc, "apple-mobile-web-app-title").content = icon.homeName;
   linkTag(doc, "manifest").setAttribute("href", icon.manifest);
+  doc.title = icon.pageTitle;
 }
