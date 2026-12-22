@@ -194,13 +194,18 @@ describe("Settings: App icon", () => {
     fromHomeScreen();
   };
 
+  const inAndroidApp = () => {
+    onAndroid();
+    fromHomeScreen();
+  };
+
   // Safari and the installed app keep separate shots. A backup made in Safari
   // would hold Safari's, and the app's would be deleted with it.
   const FROM_THE_BROWSER = [
     "Open the app from your home screen. In Settings, export a JSON backup.",
     "Come back to this page, pick your icon here and add the app to your home screen again.",
     "Open the new app. In Settings, import your backup.",
-    "Once your shots are there, delete the old app from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
+    "Once you see your shots in the new app, delete the old one from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
   ];
   // The new copy starts empty, and deleting the old one deletes its shots and
   // these steps, so that comes last.
@@ -208,24 +213,33 @@ describe("Settings: App icon", () => {
     "Export a JSON backup.",
     "Open this app’s page in Safari, pick your icon in Settings there and add the app to your home screen again. The address is localhost:3000.",
     "Open the new app. In Settings, import your backup.",
-    "Once your shots are there, delete the old app from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
+    "Once you see your shots in the new app, delete the old one from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
   ];
   // Chrome updates an installed app's icon by itself, and won't add the same
   // app twice.
   const BY_ITSELF = [
     "Pick your icon here, then give it a day or two to change on your home screen.",
     "If it doesn’t change, export a JSON backup.",
-    "Open this app’s page in your browser and keep it open. The address is localhost:3000.",
+    "Open your browser, go to localhost:3000 and keep that page open.",
     "Delete the app from your home screen. This can also delete your shots, which is why you made a backup in step 2.",
     "On the page in your browser, pick your icon in Settings and add the app again.",
     "If your shots are missing, import your backup.",
+  ];
+
+  // Already on the page the others are sent to.
+  const IN_CHROME = [
+    ...BY_ITSELF.slice(0, 2),
+    BY_ITSELF[3],
+    "Come back to this page, pick your icon here and add the app again.",
+    BY_ITSELF[5],
   ];
 
   it.each([
     ["in the iPhone app", inIPhoneApp, FROM_THE_APP],
     ["in Safari on iPhone", onIPhone, FROM_THE_BROWSER],
     ["in Safari on a Mac", onMac, FROM_THE_BROWSER],
-    ["on Android", onAndroid, BY_ITSELF],
+    ["in the Android app", inAndroidApp, BY_ITSELF],
+    ["in Chrome on Android", onAndroid, IN_CHROME],
   ])("%s, shows the steps when asked, backup first", (_, device, expected) => {
     device();
     renderApp();
@@ -251,24 +265,57 @@ describe("Settings: App icon", () => {
     expect(steps()).toBeNull();
   });
 
-  // An ordinary link to the app's own page opens inside the app. Safari takes
-  // addresses that start with x-safari-.
-  it.each([
-    ["in the iPhone app", inIPhoneApp, "Open this app’s page in Safari", "x-safari-https://tracker.example/"],
-    ["on Android", onAndroid, "Open this app’s page", "https://tracker.example/"],
-  ])("%s, links to the app's page", (_, device, words, href) => {
-    device();
+  const at = (origin: string) =>
     vi.stubGlobal("location", {
       ...pick(window.location),
-      origin: "https://tracker.example",
-      host: "tracker.example",
+      origin,
+      host: new URL(origin).host,
     });
+  const openSteps = () => {
     renderApp();
     goTo("Settings");
     fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
-    const link = screen.getByRole("link", { name: words });
-    expect(link).toHaveAttribute("href", href);
+    return screen.getByRole("list", { name: "See how to change it" });
+  };
+
+  // An ordinary link to the app's own page opens inside the app. Safari takes
+  // addresses that start with x-safari-.
+  it("in the iPhone app, links to the app's page in Safari and shows its address", () => {
+    inIPhoneApp();
+    at("https://tracker.example");
+    openSteps();
+    const link = screen.getByRole("link", { name: "Open this app’s page in Safari" });
+    expect(link).toHaveAttribute("href", "x-safari-https://tracker.example/");
     expect(link.closest("li")).toHaveTextContent("The address is tracker.example.");
+  });
+
+  // Android has no link that is sure to leave the app, and a page that opened
+  // inside it would go when the app is deleted in the next step.
+  it("in the Android app, gives the address without a link", () => {
+    inAndroidApp();
+    at("https://tracker.example");
+    const steps = openSteps();
+    expect(within(steps).queryByRole("link")).toBeNull();
+    expect(steps).toHaveTextContent("go to tracker.example and keep that page open");
+  });
+
+  // The old app is still there at that step. Importing into it would show every
+  // shot, just before the next step deletes it.
+  it("in the iPhone app, the import link says to import in the new app", () => {
+    inIPhoneApp();
+    Element.prototype.scrollIntoView = vi.fn();
+    openSteps();
+    const heading = screen.getByRole("heading", { name: "Your data" });
+    fireEvent.click(screen.getByRole("button", { name: "import your backup" }));
+    expect(heading).toHaveFocus();
+    expect(heading).toHaveAccessibleDescription(
+      "If you’re moving to a new copy of the app, it keeps its own shots separate. To import your backup there, open the new app and go to Settings.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "import" }));
+    expect(screen.getByRole("button", { name: "Import backup (JSON)" })).toHaveFocus();
+    // The export step is about this copy, so the note would only confuse.
+    fireEvent.click(screen.getByRole("button", { name: "Export a JSON backup" }));
+    expect(heading).not.toHaveAccessibleDescription();
   });
 
   const BROWSER_NOTE =

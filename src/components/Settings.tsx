@@ -7,7 +7,7 @@ import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
-import { AppearanceSettings } from "./AppearanceSettings";
+import { AppearanceSettings, type BackupCopy } from "./AppearanceSettings";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 // No `onBack` prop, and no back button. It was kept "for any caller that opens
@@ -48,7 +48,8 @@ export const Settings: React.FC<SettingsProps> = ({
   const dataHeadingRef = useRef<HTMLHeadingElement>(null);
   // Set by the icon steps' links in a browser tab. They describe buttons in the
   // installed app, which keeps separate shots, so the ones here need a warning.
-  const [inWrongCopy, setInWrongCopy] = useState(false);
+  // Which copy of the app the last backup link was about (see AppearanceSettings).
+  const [copy, setCopy] = useState<BackupCopy>("this");
   const wrongCopyId = useId();
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   const importButtonRef = useRef<HTMLButtonElement>(null);
@@ -138,8 +139,8 @@ export const Settings: React.FC<SettingsProps> = ({
         <h2 className="settings-section__title">Appearance</h2>
         <AppearanceSettings
           display={display}
-          onGoToData={(aboutTheApp) => {
-            setInWrongCopy(aboutTheApp);
+          onGoToData={(which) => {
+            setCopy(which);
             goToData();
           }}
         />
@@ -165,11 +166,11 @@ export const Settings: React.FC<SettingsProps> = ({
           className="settings-section__title"
           ref={dataHeadingRef}
           tabIndex={-1}
-          aria-describedby={inWrongCopy ? wrongCopyId : undefined}
+          aria-describedby={copy === "this" ? undefined : wrongCopyId}
         >
           Your data
         </h2>
-        {inWrongCopy && (
+        {copy === "installed" && (
           <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
             You’re in the browser. If you’ve added the app to your home screen,
             it keeps its own shots separate. To{" "}
@@ -189,6 +190,20 @@ export const Settings: React.FC<SettingsProps> = ({
               import
             </button>{" "}
             those, open the app and go to Settings there.
+          </p>
+        )}
+        {copy === "new" && (
+          <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
+            If you’re moving to a new copy of the app, it keeps its own shots
+            separate. To{" "}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => pointAt("import")}
+            >
+              import
+            </button>{" "}
+            your backup there, open the new app and go to Settings.
           </p>
         )}
         <p className="settings-section__desc">
