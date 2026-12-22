@@ -36,7 +36,7 @@ export const DoseCard: React.FC<{
   onOpen: OpenShot;
 }> = ({ shots, today, onOpen }) => {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps, clear } = useScrub(shots.map((s) => s.id));
+  const { index, props: scrubProps, select, clear } = useScrub(shots.map((s) => s.id));
   const cardRef = useRef<HTMLElement | null>(null);
   useDismiss(cardRef, index >= 0, clear);
 
@@ -119,8 +119,13 @@ export const DoseCard: React.FC<{
     shots.map((s) => s.id),
     xs,
     ys,
-    (at) => doseGroup(at.map((i) => shots[i]), today),
-    onOpen,
+    (at) => doseGroup(at.map((i) => shots[i]), shots, today),
+    // The row's shot becomes the picked one, so an edit that moves it to a spot
+    // of its own comes back to it and not to its twin.
+    (id, el) => {
+      select(id);
+      onOpen(id, el);
+    },
   );
 
   // The picked shot draws last, so its ring is never under a same-day twin.

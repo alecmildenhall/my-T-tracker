@@ -239,5 +239,5 @@ export function useScrub(ids: readonly string[]) {
     };
   };
 
-  return { index, props, clear: () => setSelectedId(null) };
+  return { index, props, select: setSelectedId, clear: () => setSelectedId(null) };
 }

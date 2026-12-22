@@ -523,6 +523,44 @@ describe("TrendsView — two shots on one spot", () => {
     }
   });
 
+  it("picks the day's first shot from a bleeding strip, whatever height its dot is at", () => {
+    // Only the first can have a bleeding answer. A tap on its bar is below
+    // every dot, so by height the lowest dot, here the second shot's, won.
+    render(
+      <Harness
+        shots={pair({ bleeding: "light" }, { plannedFor: "2026-12-16" })}
+        profile={{ ...weekly, bleedingOn: true }}
+      />,
+    );
+    const s = slider();
+    const width = Number(s.querySelector("svg")!.getAttribute("width"));
+    vi.spyOn(s, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 100, right: width, bottom: 400, width, height: 300, x: 0, y: 100, toJSON: () => ({}),
+    });
+    fireEvent.keyDown(s, { key: "End" });
+    const x = Number(s.querySelector(".trends__dot--on")!.getAttribute("cx"));
+    fireEvent.pointerDown(s, { clientX: x, clientY: 380, pointerId: 1 });
+    expect(s).toHaveAttribute("aria-valuenow", "2");
+    // Among the dots, height still tells the two apart.
+    fireEvent.pointerDown(s, { clientX: x, clientY: 260, pointerId: 1 });
+    expect(s).toHaveAttribute("aria-valuenow", "3");
+  });
+
+  it.each(charts)("%s: opening a row picks that shot, so an edit comes back to it", (id, chart) => {
+    const onEditShot = vi.fn();
+    render(<Harness shots={pair()} onEditShot={onEditShot} />);
+    fireEvent.keyDown(chart(), { key: "End" });
+    fireEvent.keyDown(chart(), { key: "ArrowLeft" });
+    expect(chart()).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.click(rows(id)[1]);
+    expect(chart()).toHaveAttribute("aria-valuenow", "3");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Edit/ }));
+    // The edit can split the two shots up and take the row away, so focus goes
+    // back to the chart, which stays.
+    expect(onEditShot.mock.lastCall?.[0]).toMatchObject({ id: "pm" });
+    expect(onEditShot.mock.lastCall?.[2]).toBe(chart());
+  });
+
   it.each([
     ["nothing picked", null],
     ["the first picked", 1],

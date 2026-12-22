@@ -212,7 +212,15 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
             // closing the editor lands back on the chart — which is where the
             // person was looking, and what Alec asked for.
             setOpenId(null);
-            onEditShot(target ?? openShot, field, seeRef.current);
+            // A row of a two-shot callout may be gone after the edit, when the
+            // two stop sharing a spot, so focus goes to its chart instead.
+            const from = seeRef.current;
+            const chart = from?.matches(".pin__row")
+              ? from
+                  .closest(".trends__card")
+                  ?.querySelector<HTMLElement>('[role="slider"]')
+              : null;
+            onEditShot(target ?? openShot, field, chart ?? from);
           }}
         />
       )}
@@ -250,7 +258,7 @@ const TimingCard: React.FC<{
 }> = ({ shots, fields, rolling, totalShots, today, onOpen }) => {
   const points = timingPoints(shots);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps, clear } = useScrub(points.map((p) => p.shot.id));
+  const { index, props: scrubProps, select, clear } = useScrub(points.map((p) => p.shot.id));
   const cardRef = useRef<HTMLElement | null>(null);
   useDismiss(cardRef, index >= 0, clear);
 
@@ -324,8 +332,13 @@ const TimingCard: React.FC<{
     points.map((p) => p.shot.id),
     xs,
     ys,
-    (at) => timingGroup(at.map((i) => points[i]), today),
-    onOpen,
+    (at) => timingGroup(at.map((i) => points[i]), shots, today),
+    // The row's shot becomes the picked one, so an edit that moves it to a spot
+    // of its own comes back to it and not to its twin.
+    (id, el) => {
+      select(id);
+      onOpen(id, el);
+    },
   );
 
   // Answered dots draw over unanswered ones: a day's second shot is never
@@ -392,11 +405,15 @@ const TimingCard: React.FC<{
             under them, so a drag along either moves the same cursor. */}
         <div
           className="trends__chart"
-          {...scrubProps((clientX, el, clientY) =>
-            // The strips sit below the dots in this element, all at drawn size,
-            // so its own height is the one the dots' y is measured in.
-            pickNearestDot(xs, ys, W, el.getBoundingClientRect().height, clientX, clientY, el),
-          )}
+          {...scrubProps((clientX, el, clientY) => {
+            // Height tells a day's shots apart only among the dots. Down in the
+            // strips it would always pick the lowest dot, so x alone decides,
+            // which is the day's first shot: the one the strips' questions ask.
+            const { top, height } = el.getBoundingClientRect();
+            return clientY - top <= CHART_H
+              ? pickNearestDot(xs, ys, W, height, clientX, clientY, el)
+              : pickNearest(xs, W, clientX, el);
+          })}
           aria-label="Shot timing. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={points.length}

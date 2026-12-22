@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { ShotEntry } from "../../types/shot";
-import { doseGroup, timingGroup } from "../trendsGroup";
+import { doseGroup as doseGroupOf, timingGroup as timingGroupOf } from "../trendsGroup";
 import { timingCallout } from "../trendsFields";
-import { timingPoints } from "../trends";
+import { timingPoints, type TimingPoint } from "../trends";
 import { formatDateForDisplay, formatTimeForDisplay } from "../datetime";
 
 const TODAY = "2026-12-17";
@@ -18,6 +18,12 @@ const shot = (extra: Partial<ShotEntry> = {}): ShotEntry => ({
   plannedFor: DAY,
   ...extra,
 });
+
+// Most days hold only the shots sharing the spot, so that is the default here.
+const doseGroup = (shots: ShotEntry[], today: string, all = shots) =>
+  doseGroupOf(shots, all, today);
+const timingGroup = (points: TimingPoint[], today: string, all = points.map((p) => p.shot)) =>
+  timingGroupOf(points, all, today);
 
 describe("doseGroup", () => {
   it("says the dose once, then lists each shot by its time", () => {
@@ -39,6 +45,15 @@ describe("doseGroup", () => {
     expect(labels(undefined, "21:00")).toEqual(["First shot", pm]);
     expect(labels("09:00", "09:00")).toEqual(["First shot", "Second shot"]);
     expect(labels(...Array(5).fill(undefined))[4]).toBe("Shot 5");
+  });
+
+  it("numbers a shot by its place in the whole day, not among those sharing the spot", () => {
+    const other = shot({ id: "before", date: "2026-12-02" });
+    const day = [shot({ doseMg: 40 }), shot({ doseMg: 25 }), shot({ doseMg: 25 })];
+    const all = [other, ...day];
+    expect(doseGroup(day.slice(1), TODAY, all).labels).toEqual(["Second shot", "Third shot"]);
+    const labels = timingGroup(timingPoints(day.slice(1)), TODAY, all).labels;
+    expect(labels.map((l) => l.split(":")[0])).toEqual(["Second shot", "Third shot"]);
   });
 });
 
