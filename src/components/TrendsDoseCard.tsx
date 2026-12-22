@@ -9,14 +9,15 @@ import {
   DAY,
   at,
   monthTicks,
-  pickNearest,
+  pickNearestDot,
   useScrub,
   useWidth,
 } from "./trendsChart";
 import type { OpenShot } from "./TrendsView";
 import { useRef } from "react";
 import { PinLane } from "./TrendsPin";
-import { useDismiss } from "./trendsCallout";
+import { groupsBySpot, useDismiss } from "./trendsCallout";
+import { doseGroup } from "../utils/trendsGroup";
 
 const GUTTER = 64;
 const PAD_R = 10;
@@ -35,7 +36,7 @@ export const DoseCard: React.FC<{
   onOpen: OpenShot;
 }> = ({ shots, today, onOpen }) => {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps, clear } = useScrub(shots.map((s) => s.id));
+  const { index, props: scrubProps, select, clear } = useScrub(shots.map((s) => s.id));
   const cardRef = useRef<HTMLElement | null>(null);
   useDismiss(cardRef, index >= 0, clear);
 
@@ -70,6 +71,7 @@ export const DoseCard: React.FC<{
   const plotW = W - GUTTER - PAD_R - 8;
   const X = (iso: string) => GUTTER + 8 + ((at(iso) - x0) / span) * plotW;
   const xs = shots.map((s) => X(s.date));
+  const ys = shots.map((s) => (hasDose(s) ? Y(s.doseMg) : laneY));
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
 
   // A label for each dose used, dropping any that would overprint another —
@@ -87,8 +89,14 @@ export const DoseCard: React.FC<{
   // The line breaks at a shot with no dose rather than bridging it.
   let path = "";
   let pen = false;
+  // Each unbroken run of dosed shots. A run whose shots all share one day and
+  // one dose (a lone shot, or a split dose) has a line with no length, so its
+  // shots are marked with a dot instead.
+  const runs: (ShotEntry & { doseMg: number })[][] = [];
   for (const s of shots) {
     if (hasDose(s)) {
+      if (!pen) runs.push([]);
+      runs[runs.length - 1].push(s);
       // A step: the dose holds until the shot that changed it.
       path += pen ? `H${X(s.date)}V${Y(s.doseMg)}` : `M${X(s.date)},${Y(s.doseMg)}`;
       pen = true;
@@ -97,15 +105,33 @@ export const DoseCard: React.FC<{
     }
   }
 
+  const lineless = new Set(
+    runs
+      .filter((run) =>
+        run.every((s) => s.date === run[0].date && s.doseMg === run[0].doseMg),
+      )
+      .flat()
+      .map((s) => s.id),
+  );
+
   const selected = index >= 0 ? shots[index] : null;
-  // One dose, every shot answered: the sentence says it all, so no chart.
-  if (values.length === 1 && !missing) {
-    return (
-      <section className="trends__card">
-        <p className="trends__headline">{headline}</p>
-      </section>
-    );
-  }
+  const groups = groupsBySpot(
+    shots.map((s) => s.id),
+    xs,
+    ys,
+    (at) => doseGroup(at.map((i) => shots[i]), shots, today),
+    // The row's shot becomes the picked one, so an edit that moves it to a spot
+    // of its own comes back to it and not to its twin.
+    (id, el) => {
+      select(id);
+      onOpen(id, el);
+    },
+  );
+
+  // The picked shot draws last, so its ring is never under a same-day twin.
+  const order = selected
+    ? [...shots.filter((s) => s !== selected), selected]
+    : shots;
   const r = Math.max(2.5, Math.min(4, (plotW / shots.length) * 0.35));
 
   return (
@@ -115,11 +141,16 @@ export const DoseCard: React.FC<{
         W={W}
         testId="dose-callout"
         hint="Tap or drag along the chart to see the dose of a particular shot."
-        reserve={{ texts: shots.map((s) => doseReadout(s, today)), see: true }}
+        reserve={{
+          texts: shots.filter((_, i) => !groups[i]).map((s) => doseReadout(s, today)),
+          groups: [...new Set(groups)].filter((g) => g !== undefined),
+          see: true,
+        }}
         pick={
           selected && {
             cx: X(selected.date),
             text: doseReadout(selected, today),
+            group: groups[index],
             onOpen: (el) => onOpen(selected.id, el),
           }
         }
@@ -130,7 +161,9 @@ export const DoseCard: React.FC<{
           width={W}
           height={H}
           viewBox={`0 0 ${W} ${H}`}
-          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
+          {...scrubProps((clientX, el, clientY) =>
+            pickNearestDot(xs, ys, W, H, clientX, clientY, el),
+          )}
           aria-label="Dose at each shot. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={shots.length}
@@ -175,15 +208,12 @@ export const DoseCard: React.FC<{
             />
           )}
           <path d={path} className="dose__line" />
-          {shots.map((s, i) => {
+          {order.map((s) => {
             const on = s === selected;
             // Only the picked shot gets a dot: a dot per shot crowds a busy
-            // line. The exception is a dosed shot with no dosed neighbour,
-            // whose line is a bare moveto that paints nothing.
-            const dosedAt = (j: number) => j >= 0 && j < shots.length && hasDose(shots[j]);
-            const alone = !dosedAt(i - 1) && !dosedAt(i + 1);
+            // line. The exception is a dosed shot with no line to sit on.
             return hasDose(s) ? (
-              (on || alone) && <circle
+              (on || lineless.has(s.id)) && <circle
                 key={s.id}
                 cx={X(s.date)}
                 cy={Y(s.doseMg)}

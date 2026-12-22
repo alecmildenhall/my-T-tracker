@@ -6,6 +6,7 @@ import type { ShotEntry } from "../types/shot";
 import { isPainLevel, isSorenessDuration } from "../types/shot";
 import { formatDateForDisplay } from "./datetime";
 import { sortShots } from "./shotQuery";
+import { countOfShots } from "./trends";
 
 /* ------------------------------------------------------------------ sites */
 
@@ -160,10 +161,12 @@ export function siteHint(needsSite: boolean, missing: readonly SiteMeasure[]): s
   )} at each shot site too.`;
 }
 
-/** "2 of 5 shots had moderate or severe pain." */
+/** "2 of 5 shots had moderate or severe pain." / "No shots left a lump." */
 export function measureSentence(m: SiteMeasure, yes: number, total: number): string {
-  const plural = total !== 1;
-  return `${yes} of ${total} ${plural ? "shots" : "shot"} ${m.verb(plural)}.`;
+  const count = countOfShots(yes, total);
+  // "No shots were", even out of one.
+  const plural = yes === 0 || total !== 1;
+  return `${count.charAt(0).toUpperCase()}${count.slice(1)} ${m.verb(plural)}.`;
 }
 
 const listJoin = (a: string[]) =>

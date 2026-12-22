@@ -3501,6 +3501,61 @@ select {
   outline-offset: 2px;
 }
 
+/* Several shots on one spot: a tight list, each line its own button. */
+.pin--group {
+  cursor: default;
+}
+
+.pin__box--group {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 5px 0.45rem 3px;
+}
+
+.pin__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pin__rows li {
+  position: relative;
+  padding-left: 0.6rem;
+}
+
+.pin__rows li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+/* 24px is the shortest tap target WCAG 2.5.8 allows. Kept that tight on
+   purpose (Alec, 2026-12-22); the row is as wide as the callout. */
+.pin__row {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pin__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 4px;
+}
+
 /* A bar chart's callout only reports; the bars are what you tap. */
 .pin--static {
   cursor: default;

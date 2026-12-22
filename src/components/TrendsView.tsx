@@ -13,6 +13,7 @@ import { effectiveScheduleMode } from "../utils/schedule";
 import { todayLocalISO } from "../utils/datetime";
 import {
   availableRanges,
+  countOfShots,
   effectiveRange,
   feltOff,
   offDaysHeadline,
@@ -41,6 +42,7 @@ import {
   at,
   monthTicks,
   pickNearest,
+  pickNearestDot,
   stripsHeight,
   unlabelledStripHeight,
   useScrub,
@@ -48,7 +50,8 @@ import {
 } from "./trendsChart";
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
-import { useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
+import { timingGroup } from "../utils/trendsGroup";
+import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 
@@ -209,7 +212,15 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
             // closing the editor lands back on the chart — which is where the
             // person was looking, and what Alec asked for.
             setOpenId(null);
-            onEditShot(target ?? openShot, field, seeRef.current);
+            // A row of a two-shot callout may be gone after the edit, when the
+            // two stop sharing a spot, so focus goes to its chart instead.
+            const from = seeRef.current;
+            const chart = from?.matches(".pin__row")
+              ? from
+                  .closest(".trends__card")
+                  ?.querySelector<HTMLElement>('[role="slider"]')
+              : null;
+            onEditShot(target ?? openShot, field, chart ?? from);
           }}
         />
       )}
@@ -247,7 +258,7 @@ const TimingCard: React.FC<{
 }> = ({ shots, fields, rolling, totalShots, today, onOpen }) => {
   const points = timingPoints(shots);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps, clear } = useScrub(points.map((p) => p.shot.id));
+  const { index, props: scrubProps, select, clear } = useScrub(points.map((p) => p.shot.id));
   const cardRef = useRef<HTMLElement | null>(null);
   useDismiss(cardRef, index >= 0, clear);
 
@@ -316,10 +327,35 @@ const TimingCard: React.FC<{
     </text>
   );
 
-  // The selected dot draws last, so its ring is never under a neighbour.
-  const order = selected
-    ? [...points.filter((p) => p !== selected), selected]
-    : points;
+  const ys = points.map((p) => Y(p.daysFrom));
+  const groups = groupsBySpot(
+    points.map((p) => p.shot.id),
+    xs,
+    ys,
+    (at) => timingGroup(at.map((i) => points[i]), shots, today),
+    // The row's shot becomes the picked one, so an edit that moves it to a spot
+    // of its own comes back to it and not to its twin.
+    (id, el) => {
+      select(id);
+      onOpen(id, el);
+    },
+  );
+
+  // Answered dots draw over unanswered ones: a day's second shot is never
+  // asked about mood, and its grey dot would hide the first one's color.
+  const answered = (p: TimingPoint) => feltOff(p.shot) !== null;
+  // The ringed dot draws last, so its ring is never under a neighbour. Where
+  // shots share the spot, that is the answered one, whichever was picked.
+  const ringed =
+    selected && !answered(selected)
+      ? (points.find((p, i) => groups[i] && groups[i] === groups[index] && answered(p)) ??
+        selected)
+      : selected;
+  const order = [
+    ...points.filter((p) => p !== ringed && !answered(p)),
+    ...points.filter((p) => p !== ringed && answered(p)),
+    ...(ringed ? [ringed] : []),
+  ];
 
   return (
     <section className="trends__card" ref={cardRef}>
@@ -339,7 +375,7 @@ const TimingCard: React.FC<{
               className="trends__swatch"
               style={{ background: DOT_UNANSWERED }}
             />
-            Shot logged without mood or energy
+            Mood and energy weren&apos;t answered for this shot
           </li>
         </ul>
       )}
@@ -347,11 +383,16 @@ const TimingCard: React.FC<{
         W={W}
         testId="timing-callout"
         hint="Tap or drag along the chart to see a particular shot."
-        reserve={{ texts: points.map(callout), see: true }}
+        reserve={{
+          texts: points.filter((_, i) => !groups[i]).map(callout),
+          groups: [...new Set(groups)].filter((g) => g !== undefined),
+          see: true,
+        }}
         pick={
           selected && {
             cx: X(selected.shot.date),
             text: callout(selected),
+            group: groups[index],
             onOpen: (el) => onOpen(selected.shot.id, el),
           }
         }
@@ -364,7 +405,15 @@ const TimingCard: React.FC<{
             under them, so a drag along either moves the same cursor. */}
         <div
           className="trends__chart"
-          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
+          {...scrubProps((clientX, el, clientY) => {
+            // Height tells a day's shots apart only among the dots. Down in the
+            // strips it would always pick the lowest dot, so x alone decides,
+            // which is the day's first shot: the one the strips' questions ask.
+            const { top, height } = el.getBoundingClientRect();
+            return clientY - top <= CHART_H
+              ? pickNearestDot(xs, ys, W, height, clientX, clientY, el)
+              : pickNearest(xs, W, clientX, el);
+          })}
           aria-label="Shot timing. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={points.length}
@@ -417,13 +466,13 @@ const TimingCard: React.FC<{
               />
             )}
             {order.map((p) => {
-              const isSel = p === selected;
+              const isSel = p === ringed;
               const rr = isSel ? Math.max(r + 1.5, 5) : r;
               return (
                 <circle
                   key={p.shot.id}
                   cx={X(p.shot.date)}
-                  cy={Y(Math.max(-ext, Math.min(ext, p.daysFrom)))}
+                  cy={Y(p.daysFrom)}
                   r={rr + sw / 2}
                   fill={dotColour(p, keyed)}
                   strokeWidth={sw}
@@ -501,7 +550,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
     );
   }
   const total = tally.answered;
-  const of = (n: number) => `${n} of ${total} ${total === 1 ? "shot" : "shots"}`;
+  const of = (n: number) => countOfShots(n, total);
   const text = (x: { label: string; count: number }) => `${x.label}: ${of(x.count)}.`;
   const sel = segments.find((s) => s.pattern === picked) ?? null;
   return (
