@@ -28,6 +28,7 @@ import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright";
 import {
   checkCrashFix,
+  checkFirstInstallRetry,
   checkHardReload,
   checkInstallable,
   checkMixedPublish,
@@ -156,6 +157,7 @@ try {
     problems.push(...(await checkUpdate(browser, url, publish)));
     problems.push(...(await checkHardReload(browser, url, publish)));
     problems.push(...(await checkMixedPublish(browser, url, publish)));
+    problems.push(...(await checkFirstInstallRetry(browser, url, publish)));
     problems.push(...(await checkCrashFix(browser, url, publish)));
   }
 } finally {

@@ -230,6 +230,33 @@ export async function checkMixedPublish(browser, url, publish) {
   return problems;
 }
 
+/** The same mismatch on the very first visit: the browser drops the failed
+ *  install altogether, so coming back has to start it over. */
+export async function checkFirstInstallRetry(browser, url, publish) {
+  const problems = [];
+  await guard("first install", problems, async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    publish((file, body) => (file === "sw.js" ? newVersion(file, body) : body));
+    await page.goto(url, { waitUntil: "load" });
+    await logButton(page).waitFor({ timeout: TIMEOUT });
+    // Long enough for the refused install to be thrown away.
+    await page.waitForTimeout(2_000);
+    if (await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration())))
+      throw new Error("the mismatched first install was not refused");
+    publish(newVersion);
+    await leavePage(page, 1);
+    await page
+      .waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+        timeout: TIMEOUT,
+      })
+      .catch(() => problems.push("first install: never tried again"));
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
 /** A version that crashes is out, its fix is published, and Reload on the
  *  crash screen has to open the fix rather than the saved broken files. */
 export async function checkCrashFix(browser, url, publish) {

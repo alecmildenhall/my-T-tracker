@@ -14,7 +14,7 @@ import {
   type AppIconId,
   type Appearance,
 } from "../utils/appearance";
-import { isAppleMobile, isOnHomeScreen } from "../utils/device";
+import { appKeepsItsOwnShots, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -32,9 +32,9 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
 
 /** How to get a new icon onto the home screen without losing any shots. All
  *  three notes open the same way, then differ in what to do once it's added.
- *  On iPhone the home screen app and Safari keep separate shots, and each copy
- *  is the only one that can export its own, so Safari shows the steps without
- *  a link to its own export buttons. */
+ *  On iPhone (and in Safari on a Mac) the app and the browser keep separate
+ *  shots, and each copy is the only one that can export its own, so the browser
+ *  shows the steps without a link to its own export buttons. */
 const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
   id,
   onGoToData,
@@ -46,18 +46,19 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
       export a JSON backup
     </button>
   );
-  const inSafari = isAppleMobile() && !isOnHomeScreen();
+  const separate = appKeepsItsOwnShots();
+  const inBrowserTab = separate && !isOnHomeScreen();
   return (
     <>
       <p className="settings-section__desc" id={id}>
         Pick your icon before you add the app to your home screen. Already added
         it?{" "}
-        {!isAppleMobile() ? (
+        {!separate ? (
           <>
             The icon can take a day or two to change. If it doesn’t,{" "}
             {backupLink}, then delete the app and add it again.
           </>
-        ) : inSafari ? (
+        ) : inBrowserTab ? (
           <>
             <button
               type="button"
@@ -78,7 +79,7 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
           </>
         )}
       </p>
-      {inSafari && showSteps && (
+      {inBrowserTab && showSteps && (
         <ol
           className="settings-section__desc icon-steps"
           aria-labelledby={stepsLink}
@@ -88,7 +89,9 @@ const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
             backup.
           </li>
           <li>Delete the app from your home screen. This clears its shots.</li>
-          <li>Come back to Safari, pick your icon here and add the app again.</li>
+          <li>
+            Come back to this page, pick your icon here and add the app again.
+          </li>
           <li>Open the new app. In Settings, import your backup.</li>
         </ol>
       )}

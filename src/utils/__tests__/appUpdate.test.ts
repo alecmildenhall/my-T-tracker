@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AWAY_MS, reloadIntoNewest, watchForUpdates } from "../appUpdate";
+import { AWAY_MS, keepUpToDate, reloadIntoNewest, watchForUpdates } from "../appUpdate";
 
 // The browser's side of an update, driven by hand: `waiting` is a new version
 // that has finished downloading, and taking it over fires `controllerchange`.
@@ -277,5 +277,105 @@ describe("reloading into the newest version", () => {
     void c.press();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(c.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a first install that fails", () => {
+  // The browser throws the registration away, so nothing is left to look for
+  // updates and a paused app would never try again.
+  const refused = () => {
+    const b = fakeBrowser({ controlled: false });
+    return Object.assign(b.registration, { installing: null as object | null });
+  };
+  const watch = (register: () => Promise<unknown>, container = new EventTarget()) => {
+    const reload = vi.fn();
+    stop = keepUpToDate({
+      container: container as unknown as ServiceWorkerContainer,
+      register: register as () => Promise<ServiceWorkerRegistration>,
+      isSafe: () => true,
+      reload,
+    });
+    return reload;
+  };
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  it("tries again when you come back", async () => {
+    const register = vi.fn(async () => refused());
+    watch(register);
+    await settle();
+    expect(register).toHaveBeenCalledTimes(1);
+    leaveFor(1000);
+    await settle();
+    expect(register).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries again after the browser could not register at all", async () => {
+    const register = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    watch(register);
+    await settle();
+    leaveFor(1000);
+    await settle();
+    expect(register).toHaveBeenCalledTimes(2);
+  });
+
+  it("then updates as usual, without taking the install for an update", async () => {
+    const b = fakeBrowser({ controlled: false });
+    const register = vi
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce(refused())
+      .mockResolvedValue(b.registration);
+    const reload = watch(register, b.container);
+    await settle();
+    leaveFor(1000);
+    await settle();
+    b.registration.active = {};
+    b.takeOver();
+    leaveFor(AWAY_MS);
+    await settle();
+    expect(reload).not.toHaveBeenCalled();
+    b.download();
+    leaveFor(AWAY_MS);
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(register).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["active", "waiting", "installing"])(
+    "leaves a registration with something %s alone",
+    async (state) => {
+      const register = vi.fn(async () =>
+        Object.assign(refused(), { [state]: { postMessage: vi.fn() } }),
+      );
+      watch(register);
+      await settle();
+      leaveFor(1000);
+      await settle();
+      expect(register).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("does not start a second try while the first is still going", async () => {
+    const register = vi.fn(() => new Promise(() => {}));
+    watch(register);
+    leaveFor(1000);
+    await settle();
+    expect(register).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops for good, even while still registering", async () => {
+    let done = (registration: unknown) => void registration;
+    const b = fakeBrowser();
+    const register = vi.fn(() => new Promise((r) => (done = r)));
+    const reload = watch(register, b.container);
+    stop();
+    done(b.registration);
+    await settle();
+    b.download();
+    leaveFor(AWAY_MS);
+    await settle();
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

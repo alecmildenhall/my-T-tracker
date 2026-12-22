@@ -200,6 +200,19 @@ describe("Settings: App icon", () => {
     ).toBeNull();
   });
 
+  it("in Safari on a Mac, never offers to back up the browser's own shots", () => {
+    // An app added to the Dock keeps separate shots, as on iPhone.
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+    );
+    renderApp();
+    goTo("Settings");
+    expect(iconHint()).toMatch(/See how to change it\.$/);
+    expect(
+      screen.queryByRole("button", { name: /export a JSON backup/i }),
+    ).toBeNull();
+  });
+
   it("in Safari on iPhone, shows the steps when asked, backup first", () => {
     onIPhone();
     renderApp();
@@ -218,7 +231,7 @@ describe("Settings: App icon", () => {
     ).toEqual([
       "Open the app from your home screen. In Settings, export a JSON backup.",
       "Delete the app from your home screen. This clears its shots.",
-      "Come back to Safari, pick your icon here and add the app again.",
+      "Come back to this page, pick your icon here and add the app again.",
       "Open the new app. In Settings, import your backup.",
     ]);
 

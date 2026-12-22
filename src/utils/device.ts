@@ -15,6 +15,20 @@ export function isAppleMobile(
   return /Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1;
 }
 
+/** Whether an installed copy of the app would keep separate shots from this
+ *  browser: always on iPhone and iPad, and for apps Safari adds to a Mac's
+ *  Dock. A backup made in the browser would then miss the app's shots, so when
+ *  in doubt the instructions send people to the app itself. */
+export function appKeepsItsOwnShots(
+  nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator,
+): boolean {
+  return (
+    isAppleMobile(nav) ||
+    // Chrome and others also say "Safari/", but not "Version/".
+    /Macintosh.*Version\/.*Safari\//.test(nav.userAgent)
+  );
+}
+
 /** Whether the app was opened from the home screen (or as an installed app on
  *  a computer) rather than in a browser tab. On iPhone the two keep separate
  *  data, so instructions differ. */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isAppleMobile, isOnHomeScreen } from "../device";
+import { appKeepsItsOwnShots, isAppleMobile, isOnHomeScreen } from "../device";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
@@ -7,6 +7,10 @@ const IPHONE_CHROME =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1";
 const MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15";
+const MAC_CHROME =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const MAC_FIREFOX =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0";
 const ANDROID =
   "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 const WINDOWS =
@@ -24,6 +28,21 @@ describe("isAppleMobile", () => {
     ["a Windows touch laptop", WINDOWS, 10, false],
   ])("%s", (_name, userAgent, maxTouchPoints, expected) => {
     expect(isAppleMobile({ userAgent, maxTouchPoints })).toBe(expected);
+  });
+});
+
+describe("appKeepsItsOwnShots", () => {
+  it.each([
+    ["iPhone, Safari", IPHONE, 5, true],
+    ["iPhone, Chrome", IPHONE_CHROME, 5, true],
+    // Safari's "Add to Dock" makes an app with data of its own, like iPhone.
+    ["Mac, Safari", MAC, 0, true],
+    ["Mac, Chrome", MAC_CHROME, 0, false],
+    ["Mac, Firefox", MAC_FIREFOX, 0, false],
+    ["Android", ANDROID, 5, false],
+    ["Windows", WINDOWS, 0, false],
+  ])("%s", (_name, userAgent, maxTouchPoints, expected) => {
+    expect(appKeepsItsOwnShots({ userAgent, maxTouchPoints })).toBe(expected);
   });
 });
 

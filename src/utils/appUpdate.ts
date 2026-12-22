@@ -90,6 +90,54 @@ export function watchForUpdates({
   };
 }
 
+interface KeepUpToDate extends Omit<UpdateWatch, "registration"> {
+  register: () => Promise<ServiceWorkerRegistration>;
+}
+
+/** Installs the service worker and watches it for updates. If the first install
+ *  fails (the connection drops, or a publish is half done) the browser throws
+ *  the registration away, so this starts over the next time you come back.
+ *  Returns the function that stops it all. */
+export function keepUpToDate({
+  register,
+  ...watch
+}: KeepUpToDate): () => void {
+  let registration: ServiceWorkerRegistration | null = null;
+  let registering = false;
+  let stopped = false;
+  let stopWatching = () => {};
+
+  const start = async () => {
+    registering = true;
+    try {
+      registration = await register();
+      if (stopped) return;
+      stopWatching();
+      stopWatching = watchForUpdates({ ...watch, registration });
+    } catch {
+      // Refused (some private windows do) or offline. The app works as a plain
+      // website until the next try.
+    } finally {
+      registering = false;
+    }
+  };
+
+  const onVisibility = () => {
+    if (document.visibilityState !== "visible" || registering) return;
+    const alive =
+      registration?.active || registration?.waiting || registration?.installing;
+    if (!alive) void start();
+  };
+
+  document.addEventListener("visibilitychange", onVisibility);
+  void start();
+  return () => {
+    stopped = true;
+    document.removeEventListener("visibilitychange", onVisibility);
+    stopWatching();
+  };
+}
+
 /** How long the crash screen's Reload may spend looking for a fix. */
 const RELOAD_WAIT_MS = 10_000;
 
