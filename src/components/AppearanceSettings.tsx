@@ -14,7 +14,7 @@ import {
   type AppIconId,
   type Appearance,
 } from "../utils/appearance";
-import { appKeepsItsOwnShots, isOnHomeScreen } from "../utils/device";
+import { appKeepsItsOwnShots, appPage, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -62,19 +62,36 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
   const exportLink = dataLink("export a JSON backup");
   const importLink = dataLink("import your backup");
 
+  const page = appPage();
+  // The address too: the link can't be relied on to leave the app everywhere,
+  // and it is the only place an installed app shows it.
+  const address = (
+    <>
+      The address is <span className="icon-steps__address">{page.address}</span>.
+    </>
+  );
+  // Last, because it also deletes these steps when they're read in the app. An
+  // iPhone allows two copies at once, each with its own shots.
+  const importThenDelete = (
+    <>
+      <li>Open the new app. In Settings, {importLink}.</li>
+      <li>
+        Once your shots are there, delete the old app from your home screen. This
+        also deletes every shot saved in it, which is why you moved them first.
+      </li>
+    </>
+  );
+
   let steps: React.ReactNode;
   if (inBrowserTab)
     steps = (
       <>
         <li>Open the app from your home screen. In Settings, {exportLink}.</li>
         <li>
-          Delete the app from your home screen. This also deletes every shot
-          saved in it, which is why you made a backup in step 1.
+          Come back to this page, pick your icon here and add the app to your
+          home screen again.
         </li>
-        <li>
-          Come back to this page, pick your icon here and add the app again.
-        </li>
-        <li>Open the new app. In Settings, {importLink}.</li>
+        {importThenDelete}
       </>
     );
   else if (separate)
@@ -82,17 +99,19 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
       <>
         <li>{dataLink("Export a JSON backup")}.</li>
         <li>
-          Delete the app from your home screen. This also deletes every shot
-          saved in it, which is why you made a backup in step 1.
+          {/* An ordinary link to the app's own page stays in the app. This is
+              Safari's own prefix, which works from iOS 17. */}
+          <a className="text-link" href={`x-safari-${page.href}`}>
+            Open this app’s page in Safari
+          </a>
+          , pick your icon in Settings there and add the app to your home screen
+          again. {address}
         </li>
-        <li>
-          Open this app’s page in Safari, pick your icon in Settings and add the
-          app again.
-        </li>
-        <li>Open the new app. In Settings, {importLink}.</li>
+        {importThenDelete}
       </>
     );
   else
+    // Chrome won't add the same app twice, so here the old one goes first.
     steps = (
       <>
         <li>
@@ -101,12 +120,23 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
         </li>
         <li>If it doesn’t change, {exportLink}.</li>
         <li>
+          <a
+            className="text-link"
+            href={page.href}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open this app’s page
+          </a>{" "}
+          in your browser and keep it open. {address}
+        </li>
+        <li>
           Delete the app from your home screen. This can also delete your shots,
           which is why you made a backup in step 2.
         </li>
         <li>
-          Open this app’s page in your browser, pick your icon in Settings and
-          add the app again.
+          On the page in your browser, pick your icon in Settings and add the app
+          again.
         </li>
         <li>If your shots are missing, {importLink}.</li>
       </>

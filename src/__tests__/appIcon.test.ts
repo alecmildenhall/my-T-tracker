@@ -46,10 +46,28 @@ describe("app icons", () => {
     const html = readRoot("index.html");
     expect(html).toContain(`href="${APP_ICONS[0].svg}"`);
     expect(html).toContain(`href="${APP_ICONS[0].png}"`);
-    expect(html).toContain(`href="${APP_ICONS[0].manifest}"`);
     expect(html).toContain(
       `<meta name="apple-mobile-web-app-title" content="${APP_ICONS[0].homeName}" />`,
     );
     expect(html).toContain("<title>T-Shot Tracker</title>");
+  });
+
+  // Safari reads the first manifest a page links, as soon as it is linked, and
+  // keeps it for as long as the page is open. One in index.html is always
+  // Shot's, so the discreet icons were added to an iPhone as "T Tracker".
+  it("links no manifest in index.html, where Safari would keep it for good", () => {
+    const page = new DOMParser().parseFromString(readRoot("index.html"), "text/html");
+    expect(page.querySelector('link[rel="manifest"]')).toBeNull();
+    // Without one, an iPhone before iOS 26 needs this to open it as an app.
+    expect(
+      page.querySelector('meta[name="apple-mobile-web-app-capable"]')?.getAttribute("content"),
+    ).toBe("yes");
+  });
+
+  it("asks for the space around the notch and home bar, and still allows zoom", () => {
+    const page = new DOMParser().parseFromString(readRoot("index.html"), "text/html");
+    const viewport = page.querySelector('meta[name="viewport"]')?.getAttribute("content");
+    expect(viewport).toContain("viewport-fit=cover");
+    expect(viewport).not.toMatch(/user-scalable|maximum-scale/);
   });
 });

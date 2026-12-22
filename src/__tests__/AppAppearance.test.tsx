@@ -174,6 +174,13 @@ describe("Settings: App icon", () => {
       removeEventListener: () => {},
     }));
 
+  const pick = ({ hash, pathname, search, href }: Location) => ({
+    hash,
+    pathname,
+    search,
+    href,
+  });
+
   const onMac = () =>
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
@@ -191,24 +198,26 @@ describe("Settings: App icon", () => {
   // would hold Safari's, and the app's would be deleted with it.
   const FROM_THE_BROWSER = [
     "Open the app from your home screen. In Settings, export a JSON backup.",
-    "Delete the app from your home screen. This also deletes every shot saved in it, which is why you made a backup in step 1.",
-    "Come back to this page, pick your icon here and add the app again.",
+    "Come back to this page, pick your icon here and add the app to your home screen again.",
     "Open the new app. In Settings, import your backup.",
+    "Once your shots are there, delete the old app from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
   ];
-  // The new copy starts empty, and deleting the old one deletes its shots.
+  // The new copy starts empty, and deleting the old one deletes its shots and
+  // these steps, so that comes last.
   const FROM_THE_APP = [
     "Export a JSON backup.",
-    "Delete the app from your home screen. This also deletes every shot saved in it, which is why you made a backup in step 1.",
-    "Open this app’s page in Safari, pick your icon in Settings and add the app again.",
+    "Open this app’s page in Safari, pick your icon in Settings there and add the app to your home screen again. The address is localhost:3000.",
     "Open the new app. In Settings, import your backup.",
+    "Once your shots are there, delete the old app from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
   ];
   // Chrome updates an installed app's icon by itself, and won't add the same
   // app twice.
   const BY_ITSELF = [
     "Pick your icon here, then give it a day or two to change on your home screen.",
     "If it doesn’t change, export a JSON backup.",
+    "Open this app’s page in your browser and keep it open. The address is localhost:3000.",
     "Delete the app from your home screen. This can also delete your shots, which is why you made a backup in step 2.",
-    "Open this app’s page in your browser, pick your icon in Settings and add the app again.",
+    "On the page in your browser, pick your icon in Settings and add the app again.",
     "If your shots are missing, import your backup.",
   ];
 
@@ -240,6 +249,26 @@ describe("Settings: App icon", () => {
     fireEvent.click(link);
     expect(link).toHaveAttribute("aria-expanded", "false");
     expect(steps()).toBeNull();
+  });
+
+  // An ordinary link to the app's own page opens inside the app. Safari takes
+  // addresses that start with x-safari-.
+  it.each([
+    ["in the iPhone app", inIPhoneApp, "Open this app’s page in Safari", "x-safari-https://tracker.example/"],
+    ["on Android", onAndroid, "Open this app’s page", "https://tracker.example/"],
+  ])("%s, links to the app's page", (_, device, words, href) => {
+    device();
+    vi.stubGlobal("location", {
+      ...pick(window.location),
+      origin: "https://tracker.example",
+      host: "tracker.example",
+    });
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    const link = screen.getByRole("link", { name: words });
+    expect(link).toHaveAttribute("href", href);
+    expect(link.closest("li")).toHaveTextContent("The address is tracker.example.");
   });
 
   const BROWSER_NOTE =

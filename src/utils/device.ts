@@ -40,3 +40,12 @@ export function isOnHomeScreen(): boolean {
       window.matchMedia("(display-mode: standalone)").matches)
   );
 }
+
+/** Where this app is on the web, for someone reading its steps in the installed
+ *  app, which shows no address. Read from the page, so it follows a move to
+ *  another domain. */
+export function appPage(): { href: string; address: string } {
+  const { origin, host } = window.location;
+  const base = import.meta.env.BASE_URL;
+  return { href: origin + base, address: (host + base).replace(/\/$/, "") };
+}

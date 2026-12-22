@@ -9,6 +9,8 @@
 // page, and Apple's HIG expects apps to follow the system. Nobody who leaves it
 // alone ever sees the app disagree with their phone.
 
+import { appKeepsItsOwnShots, isOnHomeScreen } from "./device";
+
 export type Appearance = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 export type AppIconId = "shot" | "notebook" | "lines";
@@ -98,8 +100,8 @@ const isAppearance = (v: unknown): v is Appearance =>
 const isAppIcon = (v: unknown): v is AppIconId =>
   APP_ICONS.some((i) => i.id === v);
 
-/** The icon an installed app was added with, from the `#` its manifest opens it
- *  at. A new copy can start with empty storage (always on iPhone), and would
+/** The icon an installed app was added with, from the `#` in the address it
+ *  opens at (its manifest's, or in Safari the page's own). A new copy can start with empty storage (always on iPhone), and would
  *  otherwise go by "T-Shot Tracker" behind a discreet icon. Only a starting
  *  point: an icon chosen in Settings wins. */
 export function iconFromAddress(hash: string): AppIconId | undefined {
@@ -156,9 +158,23 @@ export function applyAppIcon(id: AppIconId, doc: Document = document): void {
   const tab = linkTag(doc, "icon");
   tab.type = "image/svg+xml";
   tab.setAttribute("href", icon.svg);
-  // iPhone takes the icon and name from these two, Android from the manifest.
+  // iPhone takes the icon and name from these two, others from the manifest.
   linkTag(doc, "apple-touch-icon").setAttribute("href", icon.png);
   metaTag(doc, "apple-mobile-web-app-title").content = icon.homeName;
-  linkTag(doc, "manifest").setAttribute("href", icon.manifest);
   doc.title = icon.pageTitle;
+  if (!appKeepsItsOwnShots()) {
+    linkTag(doc, "manifest").setAttribute("href", icon.manifest);
+    return;
+  }
+  // Safari reads the first manifest a page links and ignores later ones, so a
+  // copy added after choosing Notebook was called "T Tracker" and thought it
+  // was Shot. With no manifest it uses the page as it is when it's added,
+  // address included, so the address says which icon the new copy has.
+  if (isOnHomeScreen()) return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(
+    window.history.state,
+    "",
+    pathname + search + (icon.id === "shot" ? "" : `#${icon.id}`),
+  );
 }

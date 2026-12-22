@@ -7,7 +7,7 @@
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
+import { chromium, devices } from "playwright";
 
 const DISPLAY_KEY = "hrt-shot-tracker:v1:display";
 const SHOTS_KEY = "hrt-shot-tracker:v1:shots";
@@ -90,6 +90,87 @@ export async function checkInstallable(url) {
   // One app whatever the icon, or changing it would leave two installed.
   if (ids.size !== 1 || !/^https?:/.test([...ids][0]))
     problems.push(`install: the icons are different apps to Chrome: ${[...ids]}`);
+  return problems;
+}
+
+/** Adding the app from an iPhone. Safari keeps the first manifest a page ever
+ *  links, so a page must never link one there: then the name, icon and address
+ *  it saves are the ones on the page at that moment. Chromium only stands in
+ *  for Safari here; what is checked is what the page offers it. */
+export async function checkIPhone(browser, url) {
+  const problems = [];
+  await guard("iPhone", problems, async () => {
+    const context = await browser.newContext({
+      ...devices["iPhone 13"],
+      defaultBrowserType: undefined,
+    });
+    await context.addInitScript(() => {
+      window.manifests = 0;
+      new MutationObserver(() => {
+        if (document.querySelector('link[rel="manifest"]')) window.manifests++;
+      }).observe(document, { childList: true, subtree: true, attributes: true });
+    });
+    const page = await context.newPage();
+    // The iPhone's clock (top) and home bar (bottom), as its installed app has.
+    const cdp = await context.newCDPSession(page);
+    const insets = { top: 47, bottom: 34, left: 0, right: 0 };
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(url, { waitUntil: "load" });
+    await logButton(page).waitFor({ timeout: TIMEOUT });
+
+    const outside = async (where, selector) => {
+      const boxes = await page.locator(selector).evaluateAll((all) =>
+        all.map((el) => {
+          const { top, bottom } = el.getBoundingClientRect();
+          return { name: el.textContent || el.ariaLabel, top, bottom };
+        }),
+      );
+      if (!boxes.length) problems.push(`iPhone: no ${selector} in ${where}`);
+      for (const b of boxes)
+        if (b.top < insets.top || b.bottom > 844 - insets.bottom)
+          problems.push(`iPhone: "${b.name}" is under the clock or home bar in ${where}`);
+    };
+    await outside("the tab bar", ".tab");
+    await outside("Home", ".greeting");
+    await logButton(page).click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(400);
+    await outside("the log sheet", ".shot-form__close, .shot-form__save");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("radio", { name: "Notebook" }).check();
+    await page.waitForTimeout(100);
+    const offered = await page.evaluate(() => ({
+      manifests: window.manifests,
+      name: document.querySelector('meta[name="apple-mobile-web-app-title"]').content,
+      icon: document.querySelector('link[rel="apple-touch-icon"]').href,
+      address: location.href,
+    }));
+    if (offered.manifests) problems.push("iPhone: the page linked a manifest");
+    if (offered.name !== "Notebook") problems.push(`iPhone: named "${offered.name}"`);
+    if (!offered.icon.endsWith("notebook-180.png"))
+      problems.push(`iPhone: icon ${offered.icon}`);
+    // Scrolled content stops at the clock instead of showing behind it.
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const behindClock = await page.evaluate(
+      () => document.elementFromPoint(195, 20)?.closest("#root")?.id,
+    );
+    if (behindClock) problems.push("iPhone: the page scrolls behind the clock");
+    await context.close();
+
+    // The new copy opens that address with empty storage.
+    const fresh = await browser.newContext();
+    const added = await fresh.newPage();
+    await added.goto(offered.address, { waitUntil: "load" });
+    await logButton(added).waitFor({ timeout: TIMEOUT });
+    await added.getByRole("button", { name: "Settings", exact: true }).click();
+    if (!(await added.getByRole("radio", { name: "Notebook" }).isChecked()))
+      problems.push("iPhone: a copy added as Notebook shows another icon as chosen");
+    await fresh.close();
+  });
   return problems;
 }
 

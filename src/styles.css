@@ -212,6 +212,17 @@ html {
   background-color: var(--bg);
 }
 
+/* The space a phone's clock, home bar and rounded corners take, when the page
+   runs edge to edge (viewport-fit=cover in index.html). Zero on other screens. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* So a section scrolled to the top stops below the clock. */
+  scroll-padding-top: var(--safe-top);
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -235,7 +246,22 @@ body {
   margin: 0 auto;
   /* Bottom padding clears the fixed tab bar (plus the iOS home indicator) so the
      last row of content is never trapped underneath it. */
-  padding: 1.5rem 1.25rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  padding: calc(1.5rem + var(--safe-top)) max(1.25rem, var(--safe-right))
+    calc(5.5rem + var(--safe-bottom)) max(1.25rem, var(--safe-left));
+}
+
+/* Keeps the page from scrolling behind the clock in the installed app, where
+   the page runs to the very top of the screen. No height anywhere else. Under
+   the dialogs, which have their own space at the top. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  z-index: 11;
+  background: var(--bg);
 }
 
 .app-header {
@@ -1794,7 +1820,8 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right))
+    max(1rem, var(--safe-bottom)) max(1rem, var(--safe-left));
   z-index: 20;
 }
 
@@ -2071,7 +2098,9 @@ select {
   gap: 0.25rem;
   max-width: 960px;
   margin: 0 auto;
-  padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+  /* In line with the page's own content, and above the home bar. */
+  padding: 0.4rem max(1.25rem, var(--safe-right)) max(0.4rem, var(--safe-bottom))
+    max(1.25rem, var(--safe-left));
   border-top: 1px solid var(--border-subtle);
   /* Opaque, not translucent: content scrolls underneath and must not show
      through and reduce the labels' contrast. */
@@ -2266,6 +2295,12 @@ select {
   padding-left: 1.4rem;
 }
 
+/* A web address has no spaces to wrap at. */
+.icon-steps__address {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .icon-steps li + li {
   margin-top: 0.3rem;
 }
@@ -2341,7 +2376,9 @@ select {
      `--sheet-h` is the visual viewport (set by Modal while open), so an iOS
      keyboard shrinks the sheet instead of covering its Save button; it falls back
      to 100% wherever visualViewport is unavailable. */
-  max-height: var(--sheet-h, 100%);
+  max-height: calc(
+    var(--sheet-h, 100%) - var(--safe-top) - var(--safe-bottom)
+  );
   /* The sheet itself never scrolls: its middle region does, so the pinned bars
      stay put. */
   overflow: hidden;
@@ -2374,6 +2411,7 @@ select {
 }
 
 .shot-form__bar--top {
+  padding-top: calc(0.7rem + var(--sheet-safe-top, 0px));
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -2383,7 +2421,7 @@ select {
   border-top: 1px solid var(--border-subtle);
   /* Clear of the home indicator on a gesture-nav phone, exactly as the tab bar
      is — the sheet covers the tab bar, so it inherits that responsibility. */
-  padding-bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(0.7rem + var(--sheet-safe-bottom, 0px));
 }
 
 /* The sheet's title owns its own styling, and nothing element-scoped may sit
@@ -2515,7 +2553,12 @@ select {
   }
 
   .dialog--sheet {
+    /* Edge to edge, so its bars keep clear of the clock and home bar. On a
+       wider screen the overlay's padding does that. */
+    --sheet-safe-top: var(--safe-top);
+    --sheet-safe-bottom: var(--safe-bottom);
     max-width: none;
+    max-height: var(--sheet-h, 100%);
     height: var(--sheet-h, 100%);
     border-radius: 0;
   }
@@ -2612,7 +2655,7 @@ select {
 
 .skip-link:focus {
   left: 1rem;
-  top: 1rem;
+  top: calc(1rem + var(--safe-top));
 }
 
 .visually-hidden {
@@ -3273,7 +3316,7 @@ select {
    The page background behind it keeps scrolled content from showing through. */
 .trends__ranges {
   position: sticky;
-  top: 0;
+  top: var(--safe-top);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
