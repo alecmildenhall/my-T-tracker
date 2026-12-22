@@ -686,7 +686,9 @@ select {
 
 /* Visible keyboard focus indicator (WCAG 2.4.7) */
 .primary-button:focus-visible,
-.secondary-button:focus-visible {
+.secondary-button:focus-visible,
+/* Pointed out by a link: after a tap, focus alone shows no ring. */
+.secondary-button--pointed {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

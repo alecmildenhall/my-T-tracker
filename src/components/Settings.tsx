@@ -50,6 +50,9 @@ export const Settings: React.FC<SettingsProps> = ({
   // installed app, which keeps separate shots, so the ones here need a warning.
   const [inWrongCopy, setInWrongCopy] = useState(false);
   const wrongCopyId = useId();
+  const exportButtonRef = useRef<HTMLButtonElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
+  const [pointedAt, setPointedAt] = useState<"export" | "import" | null>(null);
 
   // Focus the section's HEADING rather than scrolling to it. Scrolling alone
   // moves the page for a sighted user and tells a screen-reader user nothing —
@@ -70,6 +73,16 @@ export const Settings: React.FC<SettingsProps> = ({
   // the export and import controls beneath it.
   const goToData = () =>
     handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
+
+  // Shows which button to look for in the app. Never presses it: here it would
+  // act on the browser's shots.
+  const pointAt = (which: "export" | "import") => {
+    setPointedAt(which);
+    handOffFocus(
+      which === "export" ? exportButtonRef : importButtonRef,
+      dataHeadingRef,
+    );
+  };
 
   useEffect(() => {
     if (landOn !== "data") return;
@@ -157,9 +170,24 @@ export const Settings: React.FC<SettingsProps> = ({
         </h2>
         {inWrongCopy && (
           <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
-            You’re in the browser, and the app on your home screen keeps its own
-            shots. To export or import those, open the app and go to Settings
-            there.
+            You’re in the browser. If you’ve added the app to your home screen,
+            it keeps its own shots separate. To{" "}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => pointAt("export")}
+            >
+              export
+            </button>{" "}
+            or{" "}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => pointAt("import")}
+            >
+              import
+            </button>{" "}
+            those, open the app and go to Settings there.
           </p>
         )}
         <p className="settings-section__desc">
@@ -172,6 +200,10 @@ export const Settings: React.FC<SettingsProps> = ({
           onReplaceAll={replaceAll}
           profile={profile}
           onReplaceProfile={replaceProfile}
+          exportButtonRef={exportButtonRef}
+          importButtonRef={importButtonRef}
+          pointedAt={pointedAt}
+          onPointedAway={() => setPointedAt(null)}
         />
       </div>
     </section>

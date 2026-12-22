@@ -243,7 +243,7 @@ describe("Settings: App icon", () => {
   });
 
   const BROWSER_NOTE =
-    /^You’re in the browser, and the app on your home screen keeps its own shots\. To export or import those, open the app and go to Settings there\.$/;
+    /^You’re in the browser\. If you’ve added the app to your home screen, it keeps its own shots separate\. To export or import those, open the app and go to Settings there\.$/;
 
   it.each([
     ["in the iPhone app", inIPhoneApp, /^export a JSON backup$/i, false],
@@ -273,6 +273,30 @@ describe("Settings: App icon", () => {
     expect(scrolled).toHaveBeenCalledWith({ block: "start" });
     if (warns) expect(heading).toHaveAccessibleDescription(BROWSER_NOTE);
     else expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
+  });
+
+  it.each([
+    ["export", "Export backup (JSON)"],
+    ["import", "Import backup (JSON)"],
+  ])("in the browser note, \"%s\" points out that button without pressing it", (word, button) => {
+    onIPhone();
+    Element.prototype.scrollIntoView = vi.fn();
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    fireEvent.click(screen.getByRole("button", { name: "import your backup" }));
+    const pressed = vi.fn();
+    const target = screen.getByRole("button", { name: button });
+    target.addEventListener("click", pressed);
+
+    fireEvent.click(screen.getByRole("button", { name: word }));
+    expect(target).toHaveFocus();
+    // A tap shows no focus ring by itself, so the button is marked too.
+    expect(target).toHaveClass("secondary-button--pointed");
+    expect(pressed).not.toHaveBeenCalled();
+
+    fireEvent.blur(target);
+    expect(target).not.toHaveClass("secondary-button--pointed");
   });
 
   it("opens a new copy with the icon it was added with, until another is picked", () => {
