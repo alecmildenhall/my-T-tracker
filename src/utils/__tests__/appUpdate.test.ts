@@ -271,6 +271,24 @@ describe("reloading into the newest version", () => {
     expect(c.reload).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["the look", "a newer download"])(
+    "still takes the version already waiting when %s hangs",
+    async (what) => {
+      const c = crashed();
+      const waiting = (c.registration.waiting = c.worker("installed"));
+      c.registration.update.mockImplementation(() => {
+        if (what === "the look") return new Promise(() => {});
+        c.registration.installing = c.worker("installing");
+        return Promise.resolve();
+      });
+      waiting.postMessage.mockImplementation(c.takeOver);
+      void c.press();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+      expect(c.reload).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("never leaves the button dead when the handover stalls", async () => {
     const c = crashed();
     c.registration.waiting = c.worker("installed");

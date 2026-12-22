@@ -299,6 +299,27 @@ describe("Settings: App icon", () => {
     expect(target).not.toHaveClass("secondary-button--pointed");
   });
 
+  // Safari leaves focus where it was when a button is tapped, so the first
+  // button is still focused when the second word is tapped.
+  it.each([
+    ["export", "import", "Import backup (JSON)"],
+    ["import", "export", "Export backup (JSON)"],
+  ])("points out the next button when \"%s\" is followed by \"%s\"", (first, second, button) => {
+    onIPhone();
+    Element.prototype.scrollIntoView = vi.fn();
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    fireEvent.click(screen.getByRole("button", { name: "import your backup" }));
+
+    fireEvent.click(screen.getByRole("button", { name: first }));
+    fireEvent.click(screen.getByRole("button", { name: second }));
+    expect(screen.getByRole("button", { name: button })).toHaveFocus();
+    expect(
+      [...document.querySelectorAll(".secondary-button--pointed")].map((b) => b.textContent),
+    ).toEqual([button]);
+  });
+
   it("opens a new copy with the icon it was added with, until another is picked", () => {
     // Its storage starts empty, and the choice is not in a backup.
     history.replaceState(null, "", "#notebook");

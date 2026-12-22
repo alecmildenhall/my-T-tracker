@@ -77,11 +77,12 @@ export const Settings: React.FC<SettingsProps> = ({
   // Shows which button to look for in the app. Never presses it: here it would
   // act on the browser's shots.
   const pointAt = (which: "export" | "import") => {
-    setPointedAt(which);
     handOffFocus(
       which === "export" ? exportButtonRef : importButtonRef,
       dataHeadingRef,
     );
+    // After the focus moves: leaving the other button clears the ring.
+    setPointedAt(which);
   };
 
   useEffect(() => {

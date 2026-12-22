@@ -141,6 +141,11 @@ export function keepUpToDate({
 /** How long the crash screen's Reload may spend looking for a fix. */
 const RELOAD_WAIT_MS = 10_000;
 
+/** How much of that may go on looking for something newer still, when a
+ *  version is already waiting. A connection that hangs would otherwise use up
+ *  all of it, and the reload would open the crashing version again. */
+const LOOK_WAIT_MS = 5_000;
+
 /** Reloads into the newest version there is, for the crash screen. A plain
  *  reload opens the saved files again, so a version that crashes would go on
  *  crashing after its fix was published. Always reloads in the end: offline,
@@ -165,20 +170,14 @@ export async function reloadIntoNewest(
 async function takeNewest(container: ServiceWorkerContainer): Promise<void> {
   const registration = await container.getRegistration();
   if (!registration) return;
-  // A version already waiting may be the fix, so a failed look is no reason
-  // to skip it.
-  await registration.update().catch(() => {});
-  const downloading = registration.installing;
-  if (downloading) {
-    await new Promise<void>((resolve) => {
-      const check = () => {
-        if (downloading.state === "installing") return;
-        downloading.removeEventListener("statechange", check);
-        resolve();
-      };
-      downloading.addEventListener("statechange", check);
-      check();
-    });
+  const looked = lookForNewer(registration);
+  if (registration.waiting) {
+    await Promise.race([
+      looked,
+      new Promise<void>((resolve) => setTimeout(resolve, LOOK_WAIT_MS)),
+    ]);
+  } else {
+    await looked;
   }
   const { waiting } = registration;
   if (!waiting) return;
@@ -187,5 +186,25 @@ async function takeNewest(container: ServiceWorkerContainer): Promise<void> {
       once: true,
     });
     waiting.postMessage({ type: "SKIP_WAITING" });
+  });
+}
+
+/** Checks for a newer version and waits for it to download. */
+async function lookForNewer(
+  registration: ServiceWorkerRegistration,
+): Promise<void> {
+  // A version already waiting may be the fix, so a failed look is no reason
+  // to skip it.
+  await registration.update().catch(() => {});
+  const downloading = registration.installing;
+  if (!downloading) return;
+  await new Promise<void>((resolve) => {
+    const check = () => {
+      if (downloading.state === "installing") return;
+      downloading.removeEventListener("statechange", check);
+      resolve();
+    };
+    downloading.addEventListener("statechange", check);
+    check();
   });
 }
