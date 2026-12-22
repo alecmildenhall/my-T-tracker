@@ -182,7 +182,7 @@ describe("Settings: App icon", () => {
     renderApp();
     goTo("Settings");
     expect(iconHint()).toBe(
-      "Before you change the icon on your home screen, export a JSON backup. Changing it means deleting the app and adding it again, which clears all your shots. Choose the icon in Safari, add the app from there, then import your backup to get your shots back.",
+      "Pick your icon before you add the app to your home screen. Already added it? To change it, export a JSON backup first, because deleting the app clears your shots. Then delete the app, pick your icon in Safari, add the app again and import your backup.",
     );
   });
 
@@ -193,11 +193,38 @@ describe("Settings: App icon", () => {
     renderApp();
     goTo("Settings");
     expect(iconHint()).toBe(
-      "Pick your icon before you add the app to your home screen. Already added it? Open the app from your home screen and follow the steps in Settings there.",
+      "Pick your icon before you add the app to your home screen. Already added it? See how to change it.",
     );
     expect(
       screen.queryByRole("button", { name: /export a JSON backup/i }),
     ).toBeNull();
+  });
+
+  it("in Safari on iPhone, shows the steps when asked, backup first", () => {
+    onIPhone();
+    renderApp();
+    goTo("Settings");
+    const link = screen.getByRole("button", { name: "See how to change it" });
+    const steps = () => screen.queryByRole("list", { name: "See how to change it" });
+    expect(link).toHaveAttribute("aria-expanded", "false");
+    expect(steps()).toBeNull();
+
+    fireEvent.click(link);
+    expect(link).toHaveAttribute("aria-expanded", "true");
+    expect(
+      within(steps()!)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Open the app from your home screen. In Settings, export a JSON backup.",
+      "Delete the app from your home screen. This clears its shots.",
+      "Come back to Safari, pick your icon here and add the app again.",
+      "Open the new app. In Settings, import your backup.",
+    ]);
+
+    fireEvent.click(link);
+    expect(link).toHaveAttribute("aria-expanded", "false");
+    expect(steps()).toBeNull();
   });
 
   it.each([
@@ -229,7 +256,7 @@ describe("Settings: App icon", () => {
     renderApp();
     goTo("Settings");
     expect(iconHint()).toBe(
-      "If the app is already on your home screen, its icon can take a day or two to change. If it doesn’t, export a JSON backup, then delete the app and add it again.",
+      "Pick your icon before you add the app to your home screen. Already added it? The icon can take a day or two to change. If it doesn’t, export a JSON backup, then delete the app and add it again.",
     );
   });
 

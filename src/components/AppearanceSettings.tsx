@@ -7,7 +7,7 @@
 // reader hears "1 of 3" without anything hand-rolled. Each choice is a card
 // with a small picture: a page swatch for the themes, the drawing itself for
 // the icons. The pictures are decoration; the words carry the meaning.
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 import {
   APPEARANCES,
   APP_ICONS,
@@ -30,37 +30,68 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
   </span>
 );
 
-/** How to get a new icon onto the home screen without losing any shots. On
- *  iPhone the home screen app and Safari keep separate shots, and each copy is
- *  the only one that can export its own. */
-const IconHint: React.FC<{ onGoToData: () => void }> = ({ onGoToData }) => {
+/** How to get a new icon onto the home screen without losing any shots. All
+ *  three notes open the same way, then differ in what to do once it's added.
+ *  On iPhone the home screen app and Safari keep separate shots, and each copy
+ *  is the only one that can export its own, so Safari shows the steps without
+ *  a link to its own export buttons. */
+const IconHint: React.FC<{ id: string; onGoToData: () => void }> = ({
+  id,
+  onGoToData,
+}) => {
+  const [showSteps, setShowSteps] = useState(false);
+  const stepsLink = useId();
   const backupLink = (
     <button type="button" className="text-link" onClick={onGoToData}>
       export a JSON backup
     </button>
   );
-  if (!isAppleMobile())
-    return (
-      <>
-        If the app is already on your home screen, its icon can take a day or
-        two to change. If it doesn’t, {backupLink}, then delete the app and add
-        it again.
-      </>
-    );
-  if (isOnHomeScreen())
-    return (
-      <>
-        Before you change the icon on your home screen, {backupLink}. Changing
-        it means deleting the app and adding it again, which clears all your
-        shots. Choose the icon in Safari, add the app from there, then import
-        your backup to get your shots back.
-      </>
-    );
+  const inSafari = isAppleMobile() && !isOnHomeScreen();
   return (
     <>
-      Pick your icon before you add the app to your home screen. Already added
-      it? Open the app from your home screen and follow the steps in Settings
-      there.
+      <p className="settings-section__desc" id={id}>
+        Pick your icon before you add the app to your home screen. Already added
+        it?{" "}
+        {!isAppleMobile() ? (
+          <>
+            The icon can take a day or two to change. If it doesn’t,{" "}
+            {backupLink}, then delete the app and add it again.
+          </>
+        ) : inSafari ? (
+          <>
+            <button
+              type="button"
+              className="text-link"
+              id={stepsLink}
+              aria-expanded={showSteps}
+              onClick={() => setShowSteps((shown) => !shown)}
+            >
+              See how to change it
+            </button>
+            .
+          </>
+        ) : (
+          <>
+            To change it, {backupLink} first, because deleting the app clears
+            your shots. Then delete the app, pick your icon in Safari, add the
+            app again and import your backup.
+          </>
+        )}
+      </p>
+      {inSafari && showSteps && (
+        <ol
+          className="settings-section__desc icon-steps"
+          aria-labelledby={stepsLink}
+        >
+          <li>
+            Open the app from your home screen. In Settings, export a JSON
+            backup.
+          </li>
+          <li>Delete the app from your home screen. This clears its shots.</li>
+          <li>Come back to Safari, pick your icon here and add the app again.</li>
+          <li>Open the new app. In Settings, import your backup.</li>
+        </ol>
+      )}
     </>
   );
 };
@@ -107,9 +138,7 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
       </div>
 
       <h3 className="settings-subtitle">App icon</h3>
-      <p className="settings-section__desc" id={iconHint}>
-        <IconHint onGoToData={onGoToData} />
-      </p>
+      <IconHint id={iconHint} onGoToData={onGoToData} />
       <div
         role="radiogroup"
         aria-label="App icon"
