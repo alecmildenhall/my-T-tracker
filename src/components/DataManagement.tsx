@@ -26,6 +26,12 @@ interface DataManagementProps {
   profile: Profile;
   /** Replace the profile on import (part of the same destructive restore). */
   onReplaceProfile: (next: Profile) => boolean;
+  /** So Settings can point someone at the JSON buttons. */
+  exportButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  importButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  /** The button being pointed at, ringed until focus leaves it. */
+  pointedAt?: "export" | "import" | null;
+  onPointedAway?: () => void;
 }
 
 type Status =
@@ -105,9 +111,14 @@ export const DataManagement: React.FC<DataManagementProps> = ({
   onReplaceAll,
   profile,
   onReplaceProfile,
+  exportButtonRef,
+  importButtonRef: givenImportRef,
+  pointedAt,
+  onPointedAway,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const importButtonRef = useRef<HTMLButtonElement>(null);
+  const ownImportRef = useRef<HTMLButtonElement>(null);
+  const importButtonRef = givenImportRef ?? ownImportRef;
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [pending, setPending] = useState<PendingImport | null>(null);
@@ -317,8 +328,10 @@ export const DataManagement: React.FC<DataManagementProps> = ({
           {flashed === "csv" ? "✓ Exported" : "Export CSV"}
         </button>
         <button
+          ref={exportButtonRef}
           type="button"
-          className={`secondary-button${flashed === "json" ? " secondary-button--flash" : ""}`}
+          className={`secondary-button${flashed === "json" ? " secondary-button--flash" : ""}${pointedAt === "export" ? " secondary-button--pointed" : ""}`}
+          onBlur={onPointedAway}
           onClick={handleExportJson}
         >
           {flashed === "json" ? "✓ Exported" : "Export backup (JSON)"}
@@ -326,7 +339,8 @@ export const DataManagement: React.FC<DataManagementProps> = ({
         <button
           ref={importButtonRef}
           type="button"
-          className="secondary-button"
+          className={`secondary-button${pointedAt === "import" ? " secondary-button--pointed" : ""}`}
+          onBlur={onPointedAway}
           onClick={() => fileInputRef.current?.click()}
         >
           Import backup (JSON)

@@ -15,6 +15,10 @@
 // missing file with index.html and a 200, which is exactly the masking this
 // check exists to rule out; Pages answers it with a 404, and so does this.
 //
+// It also checks the parts that make it an app: that Chrome would install it,
+// that it opens and saves with the network off, and that a new version takes
+// over (scripts/smoke-pwa.mjs).
+//
 // With a URL, it also checks the live page is the build in ./dist, so a deploy
 // that "succeeded" but still serves the previous version fails.
 
@@ -22,6 +26,15 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright";
+import {
+  checkCrashFix,
+  checkFirstInstallRetry,
+  checkHardReload,
+  checkInstallable,
+  checkMixedPublish,
+  checkOffline,
+  checkUpdate,
+} from "./smoke-pwa.mjs";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
 const BASE = process.env.BASE_PATH ?? "/my-T-tracker/";
@@ -38,6 +51,9 @@ const TYPES = {
   ".webmanifest": "application/manifest+json",
 };
 
+// Set by the update check: serves the same build dressed up as a newer one.
+let asNewVersion = (_file, body) => body;
+
 function serveDist() {
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -52,7 +68,7 @@ function serveDist() {
     }
     try {
       if ((await stat(file)).isDirectory()) file = join(file, "index.html");
-      const body = await readFile(file);
+      const body = asNewVersion(file.slice(DIST.length), await readFile(file));
       res.writeHead(200, {
         "content-type": TYPES[extname(file)] ?? "application/octet-stream",
       });
@@ -131,6 +147,18 @@ try {
         `live page is not this build: serves [${live}], built [${built}]`,
       );
     }
+  }
+
+  problems.push(...(await checkInstallable(url)));
+  problems.push(...(await checkOffline(browser, url)));
+  if (!liveUrl) {
+    // Local only: it needs a server that can publish a second version.
+    const publish = (change) => (asNewVersion = change);
+    problems.push(...(await checkUpdate(browser, url, publish)));
+    problems.push(...(await checkHardReload(browser, url, publish)));
+    problems.push(...(await checkMixedPublish(browser, url, publish)));
+    problems.push(...(await checkFirstInstallRetry(browser, url, publish)));
+    problems.push(...(await checkCrashFix(browser, url, publish)));
   }
 } finally {
   await browser.close();

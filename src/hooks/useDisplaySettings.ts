@@ -3,13 +3,19 @@
 // Owns this device's display settings (light or dark, and the app icon) and
 // applies them to the page. Mounted ONCE, by App, which hands the result to
 // Settings: two instances would each hold their own copy of the stored value.
-import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useLocalStorage } from "./useLocalStorage";
 import { STORAGE_KEYS } from "../storageKeys";
 import {
   DARK_QUERY,
   applyAppIcon,
   applyTheme,
+  iconFromAddress,
   resolveTheme,
   sanitizeDisplaySettings,
   type AppIconId,
@@ -49,7 +55,9 @@ export function useDisplaySettings(): UseDisplaySettings {
     { sanitize: sanitizeDisplaySettings },
   );
   const appearance = stored.appearance ?? "system";
-  const appIcon = stored.appIcon ?? "shot";
+  // Read once: it is about how the app was opened, not where the page is now.
+  const [addedWith] = useState(() => iconFromAddress(window.location.hash));
+  const appIcon = stored.appIcon ?? addedWith ?? "shot";
 
   // The device's light/dark setting, read live: it can change while the app
   // is open (an automatic sunset switch), and "Match my device" follows.

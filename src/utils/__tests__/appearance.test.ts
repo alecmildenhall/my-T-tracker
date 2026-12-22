@@ -6,6 +6,7 @@ import {
   THEME_PAGE_COLOR,
   applyAppIcon,
   applyTheme,
+  iconFromAddress,
   resolveTheme,
   sanitizeDisplaySettings,
 } from "../appearance";
@@ -20,7 +21,9 @@ beforeEach(() => {
     '<meta name="theme-color" content="#000000">' +
     '<meta name="color-scheme" content="dark">' +
     '<link rel="icon" type="image/svg+xml" href="/icons/shot.svg">' +
-    '<link rel="apple-touch-icon" href="/icons/shot-180.png">';
+    '<link rel="apple-touch-icon" href="/icons/shot-180.png">' +
+    '<link rel="manifest" href="/manifest-shot.webmanifest">' +
+    '<meta name="apple-mobile-web-app-title" content="T Tracker">';
   delete document.documentElement.dataset.theme;
 });
 afterEach(() => {
@@ -108,6 +111,15 @@ describe("APP_ICONS", () => {
   });
 });
 
+describe("iconFromAddress", () => {
+  it("knows the icons by name, and nothing else", () => {
+    expect(iconFromAddress("#notebook")).toBe("notebook");
+    expect(iconFromAddress("#lines")).toBe("lines");
+    expect(iconFromAddress("")).toBeUndefined();
+    expect(iconFromAddress("#main-content")).toBeUndefined();
+  });
+});
+
 describe("applyAppIcon", () => {
   it("points the tab icon and the home screen icon at the chosen drawing", () => {
     applyAppIcon("notebook");
@@ -118,6 +130,13 @@ describe("applyAppIcon", () => {
     const touch = document.head.querySelectorAll('link[rel="apple-touch-icon"]');
     expect(touch).toHaveLength(1);
     expect(touch[0].getAttribute("href")).toBe(notebook.png);
+    // Android reads the icon and name from the manifest instead.
+    const manifests = document.head.querySelectorAll('link[rel="manifest"]');
+    expect(manifests).toHaveLength(1);
+    expect(manifests[0].getAttribute("href")).toBe(notebook.manifest);
+    expect(meta("apple-mobile-web-app-title")?.content).toBe("Notebook");
+    // The browser tab, history and an installed app's window bar show this.
+    expect(document.title).toBe("Notebook");
 
     // Switching again reuses the same links instead of piling up new ones.
     applyAppIcon("shot");
@@ -128,6 +147,7 @@ describe("applyAppIcon", () => {
     expect(
       document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href"),
     ).toBe(APP_ICONS[0].png);
+    expect(document.title).toBe("T-Shot Tracker");
   });
 });
 
@@ -138,14 +158,15 @@ describe("the pre-paint script in index.html", () => {
   const html = readFileSync(`${process.cwd()}/index.html`, "utf8");
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
 
-  const run = (stored: string | null, prefersDark: boolean) => {
+  const run = (stored: string | null, prefersDark: boolean, hash = "") => {
+    document.title = "T-Shot Tracker";
     delete document.documentElement.dataset.theme;
     localStorage.clear();
     if (stored !== null) localStorage.setItem(STORAGE_KEYS.display, stored);
     const mm = (q: string) =>
       ({ matches: q.includes("dark") && prefersDark }) as MediaQueryList;
     new Function("window", "localStorage", "document", script ?? "")(
-      { matchMedia: mm },
+      { matchMedia: mm, location: { hash } },
       localStorage,
       document,
     );
@@ -187,12 +208,31 @@ describe("the pre-paint script in index.html", () => {
           .querySelector('link[rel="apple-touch-icon"]')
           ?.getAttribute("href"),
       ).toBe(icon.png);
+      expect(
+        document.head.querySelector('link[rel="manifest"]')?.getAttribute("href"),
+      ).toBe(icon.manifest);
+      expect(meta("apple-mobile-web-app-title")?.content).toBe(icon.homeName);
+      expect(document.title).toBe(icon.pageTitle);
       // Reset to the shipped links for the next run.
+      document.head.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest-shot.webmanifest");
       document.head.querySelector('link[rel="icon"]')?.setAttribute("href", "/icons/shot.svg");
       document.head
         .querySelector('link[rel="apple-touch-icon"]')
         ?.setAttribute("href", "/icons/shot-180.png");
     }
+  });
+
+  it("takes the icon from the address until one is chosen here", () => {
+    for (const icon of APP_ICONS) {
+      run(null, false, `#${icon.id}`);
+      expect(document.title).toBe(icon.pageTitle);
+    }
+    run(JSON.stringify({ appearance: "dark" }), false, "#lines");
+    expect(document.title).toBe("Tracker");
+    run(JSON.stringify({ appIcon: "shot" }), false, "#notebook");
+    expect(document.title).toBe("T-Shot Tracker");
+    run(null, false, "#main-content");
+    expect(document.title).toBe("T-Shot Tracker");
   });
 
   it("follows the device when nothing is stored, or what is stored is broken", () => {

@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
-    "smoke": "node scripts/smoke-pages.mjs"
+    "smoke": "node scripts/smoke-pages.mjs",
+    "icons": "node scripts/render-icons.mjs"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.1",
@@ -38,6 +39,7 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^4.0.15"
   },
   "allowScripts": {

@@ -227,7 +227,10 @@ body {
   min-height: 100vh;
 }
 
-.app-root {
+/* The crash screen (ErrorBoundary) replaces .app-root, so it needs the same
+   space around it. */
+.app-root,
+.app-error {
   max-width: 960px;
   margin: 0 auto;
   /* Bottom padding clears the fixed tab bar (plus the iOS home indicator) so the
@@ -683,7 +686,9 @@ select {
 
 /* Visible keyboard focus indicator (WCAG 2.4.7) */
 .primary-button:focus-visible,
-.secondary-button:focus-visible {
+.secondary-button:focus-visible,
+/* Pointed out by a link: after a tap, focus alone shows no ring. */
+.secondary-button--pointed {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -2225,6 +2230,44 @@ select {
 .link-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* A link inside a sentence. A button for the same reason as `.link-button`, but
+   in the sentence's own size, and always underlined: among words, color alone
+   does not say "tap me" (WCAG 1.4.1). */
+.text-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.text-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Beside buttons that would act on the wrong copy of someone's shots, so it is
+   full-strength text with a line down its side, not another muted hint. */
+.wrong-copy {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+  color: var(--text);
+}
+
+/* The steps under App icon. Room for the numbers, inside the card. */
+.icon-steps {
+  padding-left: 1.4rem;
+}
+
+.icon-steps li + li {
+  margin-top: 0.3rem;
 }
 
 /* History view */

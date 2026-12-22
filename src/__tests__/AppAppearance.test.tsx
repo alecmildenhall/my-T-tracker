@@ -10,6 +10,7 @@ import { ProfileProvider } from "../context/ProfileContext";
 import { StorageHealthProvider } from "../context/StorageHealthContext";
 import { STORAGE_KEYS } from "../storageKeys";
 import { APP_ICONS } from "../utils/appearance";
+import { expectVisibleFocusRing } from "../test/focusRing";
 
 // A controllable stand-in for the device's light/dark setting. jsdom has no
 // matchMedia at all.
@@ -41,6 +42,7 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -149,12 +151,191 @@ describe("Settings: App icon", () => {
       .map((r) => r.closest("label")?.textContent);
     expect(names).toEqual(["Shot", "Notebook", "Lines and dots"]);
     expect(within(icons()).getByRole("radio", { name: "Shot" })).toBeChecked();
-    expect(
-      screen.getByText(
-        "If the app is already on your home screen, add it again to see the new icon.",
-      ),
-    ).toBeInTheDocument();
     expect(screen.queryByText(/show what the app is for/)).toBeNull();
+  });
+
+  const onIPhone = () =>
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15",
+    );
+
+  /** What the hint under App icon says. Not toHaveAccessibleDescription: it
+   *  adds a space after the link that is not on screen. */
+  const iconHint = () =>
+    document
+      .getElementById(icons().getAttribute("aria-describedby")!)!
+      .textContent!.replace(/\s+/g, " ")
+      .trim();
+  const fromHomeScreen = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(display-mode: standalone)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+  const onMac = () =>
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15",
+    );
+  const onAndroid = () =>
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+    );
+  const inIPhoneApp = () => {
+    onIPhone();
+    fromHomeScreen();
+  };
+
+  // Safari and the installed app keep separate shots. A backup made in Safari
+  // would hold Safari's, and the app's would be deleted with it.
+  const FROM_THE_BROWSER = [
+    "Open the app from your home screen. In Settings, export a JSON backup.",
+    "Delete the app from your home screen. This also deletes every shot saved in it, which is why you made a backup in step 1.",
+    "Come back to this page, pick your icon here and add the app again.",
+    "Open the new app. In Settings, import your backup.",
+  ];
+  // The new copy starts empty, and deleting the old one deletes its shots.
+  const FROM_THE_APP = [
+    "Export a JSON backup.",
+    "Delete the app from your home screen. This also deletes every shot saved in it, which is why you made a backup in step 1.",
+    "Open this app’s page in Safari, pick your icon in Settings and add the app again.",
+    "Open the new app. In Settings, import your backup.",
+  ];
+  // Chrome updates an installed app's icon by itself, and won't add the same
+  // app twice.
+  const BY_ITSELF = [
+    "Pick your icon here, then give it a day or two to change on your home screen.",
+    "If it doesn’t change, export a JSON backup.",
+    "Delete the app from your home screen. This can also delete your shots, which is why you made a backup in step 2.",
+    "Open this app’s page in your browser, pick your icon in Settings and add the app again.",
+    "If your shots are missing, import your backup.",
+  ];
+
+  it.each([
+    ["in the iPhone app", inIPhoneApp, FROM_THE_APP],
+    ["in Safari on iPhone", onIPhone, FROM_THE_BROWSER],
+    ["in Safari on a Mac", onMac, FROM_THE_BROWSER],
+    ["on Android", onAndroid, BY_ITSELF],
+  ])("%s, shows the steps when asked, backup first", (_, device, expected) => {
+    device();
+    renderApp();
+    goTo("Settings");
+    expect(iconHint()).toBe(
+      "Pick your icon before you add the app to your home screen. Already added it? See how to change it.",
+    );
+    const link = screen.getByRole("button", { name: "See how to change it" });
+    const steps = () => screen.queryByRole("list", { name: "See how to change it" });
+    expect(link).toHaveAttribute("aria-expanded", "false");
+    expect(steps()).toBeNull();
+
+    fireEvent.click(link);
+    expect(link).toHaveAttribute("aria-expanded", "true");
+    expect(
+      within(steps()!)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(expected);
+
+    fireEvent.click(link);
+    expect(link).toHaveAttribute("aria-expanded", "false");
+    expect(steps()).toBeNull();
+  });
+
+  const BROWSER_NOTE =
+    /^You’re in the browser\. If you’ve added the app to your home screen, it keeps its own shots separate\. To export or import those, open the app and go to Settings there\.$/;
+
+  it.each([
+    ["in the iPhone app", inIPhoneApp, /^export a JSON backup$/i, false],
+    ["in the iPhone app", inIPhoneApp, /^import your backup$/, false],
+    ["on Android", onAndroid, /^export a JSON backup$/, false],
+    ["on Android", onAndroid, /^import your backup$/, false],
+    // The browser's buttons can't reach the app's shots, so using them here and
+    // then deleting the app would lose everything.
+    ["in Safari", onIPhone, /^export a JSON backup$/, true],
+    ["in Safari", onIPhone, /^import your backup$/, true],
+  ])("%s, a step's backup link takes you to the buttons (%#)", (_, device, label, warns) => {
+    device();
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
+    const link = screen.getByRole("button", { name: label });
+    link.focus();
+    fireEvent.click(link);
+    const heading = screen.getByRole("heading", { name: "Your data" });
+    expect(heading).toHaveFocus();
+    expectVisibleFocusRing("after jumping to Your data");
+    // Focus alone can leave the heading at the very bottom of the screen.
+    expect(scrolled.mock.contexts).toEqual([heading]);
+    expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+    if (warns) expect(heading).toHaveAccessibleDescription(BROWSER_NOTE);
+    else expect(screen.queryByText(BROWSER_NOTE)).toBeNull();
+  });
+
+  it.each([
+    ["export", "Export backup (JSON)"],
+    ["import", "Import backup (JSON)"],
+  ])("in the browser note, \"%s\" points out that button without pressing it", (word, button) => {
+    onIPhone();
+    Element.prototype.scrollIntoView = vi.fn();
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    fireEvent.click(screen.getByRole("button", { name: "import your backup" }));
+    const pressed = vi.fn();
+    const target = screen.getByRole("button", { name: button });
+    target.addEventListener("click", pressed);
+
+    fireEvent.click(screen.getByRole("button", { name: word }));
+    expect(target).toHaveFocus();
+    // A tap shows no focus ring by itself, so the button is marked too.
+    expect(target).toHaveClass("secondary-button--pointed");
+    expect(pressed).not.toHaveBeenCalled();
+
+    fireEvent.blur(target);
+    expect(target).not.toHaveClass("secondary-button--pointed");
+  });
+
+  // Safari leaves focus where it was when a button is tapped, so the first
+  // button is still focused when the second word is tapped.
+  it.each([
+    ["export", "import", "Import backup (JSON)"],
+    ["import", "export", "Export backup (JSON)"],
+  ])("points out the next button when \"%s\" is followed by \"%s\"", (first, second, button) => {
+    onIPhone();
+    Element.prototype.scrollIntoView = vi.fn();
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("button", { name: "See how to change it" }));
+    fireEvent.click(screen.getByRole("button", { name: "import your backup" }));
+
+    fireEvent.click(screen.getByRole("button", { name: first }));
+    fireEvent.click(screen.getByRole("button", { name: second }));
+    expect(screen.getByRole("button", { name: button })).toHaveFocus();
+    expect(
+      [...document.querySelectorAll(".secondary-button--pointed")].map((b) => b.textContent),
+    ).toEqual([button]);
+  });
+
+  it("opens a new copy with the icon it was added with, until another is picked", () => {
+    // Its storage starts empty, and the choice is not in a backup.
+    history.replaceState(null, "", "#notebook");
+    try {
+      const { unmount } = renderApp();
+      expect(document.title).toBe("Notebook");
+      goTo("Settings");
+      expect(within(icons()).getByRole("radio", { name: "Notebook" })).toBeChecked();
+      fireEvent.click(within(icons()).getByRole("radio", { name: "Shot" }));
+      expect(document.title).toBe("T-Shot Tracker");
+      unmount();
+      renderApp();
+      expect(document.title).toBe("T-Shot Tracker");
+    } finally {
+      history.replaceState(null, "", location.pathname);
+    }
   });
 
   it("points the browser's icons at the chosen one, and remembers it", () => {

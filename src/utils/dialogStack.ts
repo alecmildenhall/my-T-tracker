@@ -77,6 +77,9 @@ export const isTopmostDialog = (dialog: HTMLElement | null): boolean =>
 export const isRegisteredDialog = (dialog: HTMLElement): boolean =>
   mounted.includes(dialog);
 
+/** Is any dialog open, wherever it was opened from? */
+export const isAnyDialogOpen = (): boolean => mounted.length > 0;
+
 /**
  * Join the stack. Returns the leave function, so a caller cannot register
  * without also holding the way out.

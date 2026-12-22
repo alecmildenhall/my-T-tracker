@@ -4,12 +4,14 @@
 // with health data, a crash must not *look* like data loss — the entries are
 // still in localStorage; only the current render failed.
 import React from "react";
+import { reloadIntoNewest } from "../utils/appUpdate";
 
 interface Props {
   children: React.ReactNode;
 }
 interface State {
   hasError: boolean;
+  reloading?: boolean;
 }
 
 export class ErrorBoundary extends React.Component<Props, State> {
@@ -24,6 +26,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
     console.error("[ErrorBoundary] Unhandled render error:", error, info);
   }
 
+  reload = () => {
+    if (this.state.reloading) return;
+    this.setState({ reloading: true });
+    void reloadIntoNewest(navigator.serviceWorker, () =>
+      window.location.reload(),
+    );
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -36,9 +46,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
           <button
             type="button"
             className="primary-button"
-            onClick={() => window.location.reload()}
+            onClick={this.reload}
           >
-            Reload
+            {this.state.reloading ? "Reloading…" : "Reload"}
           </button>
         </div>
       );

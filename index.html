@@ -4,12 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icons/shot.svg" />
     <link rel="apple-touch-icon" href="/icons/shot-180.png" />
+    <!-- What a phone needs to add the app to the home screen: Android reads the
+         manifest, iPhone reads the icon above and this name. All three follow
+         the icon chosen in Settings. -->
+    <link rel="manifest" href="/manifest-shot.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="T Tracker" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Tints the browser's own chrome on phones (the bar above the page on
          iOS Safari and Android Chrome) to the page color. Both of these are
          set again below and by the app, to match light or dark. -->
     <meta name="theme-color" content="#171513" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Ahead of the script, which renames it for the discreet icons. -->
+    <title>T-Shot Tracker</title>
     <!-- Picks light or dark BEFORE the first paint, so a light phone never
          flashes the dark page (or the reverse) while the app loads. Inline
          because it must run before anything else; it reads only this device's
@@ -19,6 +26,9 @@
       (function () {
         var appearance = "system";
         var icon = "shot";
+        // The icon an installed app was added with, until one is chosen here.
+        var added = /^#(notebook|lines)$/.exec(window.location.hash);
+        if (added) icon = added[1];
         try {
           var s = JSON.parse(
             localStorage.getItem("hrt-shot-tracker:v1:display") || "{}",
@@ -26,7 +36,7 @@
           if (s && (s.appearance === "light" || s.appearance === "dark")) {
             appearance = s.appearance;
           }
-          if (s && (s.appIcon === "notebook" || s.appIcon === "lines")) {
+          if (s && /^(shot|notebook|lines)$/.test(s.appIcon)) {
             icon = s.appIcon;
           }
         } catch (e) {}
@@ -58,9 +68,29 @@
             touch.getAttribute("href").replace(/shot-180\.png$/, icon + "-180.png"),
           );
         }
+        var manifest = document.querySelector('link[rel="manifest"]');
+        if (manifest) {
+          manifest.setAttribute(
+            "href",
+            manifest
+              .getAttribute("href")
+              .replace(/shot\.webmanifest$/, icon + ".webmanifest"),
+          );
+        }
+        var name = document.querySelector(
+          'meta[name="apple-mobile-web-app-title"]',
+        );
+        if (name) {
+          name.setAttribute(
+            "content",
+            { shot: "T Tracker", notebook: "Notebook", lines: "Tracker" }[icon],
+          );
+        }
+        if (icon !== "shot") {
+          document.title = icon === "notebook" ? "Notebook" : "Tracker";
+        }
       })();
     </script>
-    <title>T-Shot Tracker</title>
   </head>
   <body>
     <!-- The pencil-line card edges (styles.css, "Cozy sketchbook"): a little

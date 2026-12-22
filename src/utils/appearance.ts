@@ -32,25 +32,50 @@ export const APPEARANCES: ReadonlyArray<{ id: Appearance; label: string }> = [
 // Under the build's base path, so the icons still load if the app is served
 // from a sub-folder.
 const iconFile = (name: string) => `${import.meta.env.BASE_URL}icons/${name}`;
+const manifestFile = (id: AppIconId) =>
+  `${import.meta.env.BASE_URL}manifest-${id}.webmanifest`;
 
 export const APP_ICONS: ReadonlyArray<{
   id: AppIconId;
   label: string;
   svg: string;
   png: string;
+  /** What a phone reads when the app is added to the home screen: its name,
+   *  icon and colors. One per icon, because Android takes the icon from here. */
+  manifest: string;
+  /** The name under the icon. A discreet icon with "T Tracker" under it would
+   *  give away what it is. */
+  homeName: string;
+  /** The page title: the browser tab, history, and an installed app's window
+   *  bar. A discreet icon's follows its name for the same reason. */
+  pageTitle: string;
 }> = [
-  { id: "shot", label: "Shot", svg: iconFile("shot.svg"), png: iconFile("shot-180.png") },
+  {
+    id: "shot",
+    label: "Shot",
+    svg: iconFile("shot.svg"),
+    png: iconFile("shot-180.png"),
+    manifest: manifestFile("shot"),
+    homeName: "T Tracker",
+    pageTitle: "T-Shot Tracker",
+  },
   {
     id: "notebook",
     label: "Notebook",
     svg: iconFile("notebook.svg"),
     png: iconFile("notebook-180.png"),
+    manifest: manifestFile("notebook"),
+    homeName: "Notebook",
+    pageTitle: "Notebook",
   },
   {
     id: "lines",
     label: "Lines and dots",
     svg: iconFile("lines.svg"),
     png: iconFile("lines-180.png"),
+    manifest: manifestFile("lines"),
+    homeName: "Tracker",
+    pageTitle: "Tracker",
   },
 ];
 
@@ -72,6 +97,15 @@ const isAppearance = (v: unknown): v is Appearance =>
   v === "system" || v === "light" || v === "dark";
 const isAppIcon = (v: unknown): v is AppIconId =>
   APP_ICONS.some((i) => i.id === v);
+
+/** The icon an installed app was added with, from the `#` its manifest opens it
+ *  at. A new copy can start with empty storage (always on iPhone), and would
+ *  otherwise go by "T-Shot Tracker" behind a discreet icon. Only a starting
+ *  point: an icon chosen in Settings wins. */
+export function iconFromAddress(hash: string): AppIconId | undefined {
+  const id = hash.slice(1);
+  return isAppIcon(id) ? id : undefined;
+}
 
 /** Keeps only values it recognises: a value from a newer build or a hand-edit
  *  falls back to the default rather than being guessed at. */
@@ -112,13 +146,19 @@ function linkTag(doc: Document, rel: string): HTMLLinkElement {
   return l;
 }
 
-/** Points the tab icon and the home screen icon at the chosen drawing. A home
+/** Points the tab icon, and the home screen icon and name, at the choice. A home
  *  screen web app keeps the icon it was added with, so this shows on the home
- *  screen only once the app is added again (the Settings hint says so). */
+ *  screen only once the app is added again. On iPhone that copy starts empty
+ *  and takes its icon from Safari's own Settings, not the installed app's, so
+ *  the Settings hint there says to back up first and choose it in Safari. */
 export function applyAppIcon(id: AppIconId, doc: Document = document): void {
   const icon = APP_ICONS.find((i) => i.id === id) ?? APP_ICONS[0];
   const tab = linkTag(doc, "icon");
   tab.type = "image/svg+xml";
   tab.setAttribute("href", icon.svg);
+  // iPhone takes the icon and name from these two, Android from the manifest.
   linkTag(doc, "apple-touch-icon").setAttribute("href", icon.png);
+  metaTag(doc, "apple-mobile-web-app-title").content = icon.homeName;
+  linkTag(doc, "manifest").setAttribute("href", icon.manifest);
+  doc.title = icon.pageTitle;
 }

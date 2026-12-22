@@ -1,5 +1,5 @@
 // src/components/Settings.tsx
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { handOffFocus } from "../utils/focus";
 import { useShotsContext } from "../context/ShotsContext";
 import { useProfileContext } from "../context/ProfileContext";
@@ -46,6 +46,13 @@ export const Settings: React.FC<SettingsProps> = ({
    *  removes itself. A heading, not the date field — see JourneySettings. */
   const journeyHeadingRef = useRef<HTMLHeadingElement>(null);
   const dataHeadingRef = useRef<HTMLHeadingElement>(null);
+  // Set by the icon steps' links in a browser tab. They describe buttons in the
+  // installed app, which keeps separate shots, so the ones here need a warning.
+  const [inWrongCopy, setInWrongCopy] = useState(false);
+  const wrongCopyId = useId();
+  const exportButtonRef = useRef<HTMLButtonElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
+  const [pointedAt, setPointedAt] = useState<"export" | "import" | null>(null);
 
   // Focus the section's HEADING rather than scrolling to it. Scrolling alone
   // moves the page for a sighted user and tells a screen-reader user nothing —
@@ -58,14 +65,29 @@ export const Settings: React.FC<SettingsProps> = ({
   // `handOffFocus`, never a bare `.focus()` — it verifies the element actually
   // took focus instead of assuming, which is how focus reached <body> from
   // three different controls in slice B.
+  //
+  // Then position it. Focus alone scrolls the MINIMUM distance needed, which
+  // parks a heading at the very bottom edge of the viewport with its own
+  // section still below the fold — arriving at the name of the thing you
+  // wanted rather than at the thing. `block: "start"` puts it at the top with
+  // the export and import controls beneath it.
+  const goToData = () =>
+    handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
+
+  // Shows which button to look for in the app. Never presses it: here it would
+  // act on the browser's shots.
+  const pointAt = (which: "export" | "import") => {
+    handOffFocus(
+      which === "export" ? exportButtonRef : importButtonRef,
+      dataHeadingRef,
+    );
+    // After the focus moves: leaving the other button clears the ring.
+    setPointedAt(which);
+  };
+
   useEffect(() => {
     if (landOn !== "data") return;
-    // Then position it. Focus alone scrolls the MINIMUM distance needed, which
-    // parks a heading at the very bottom edge of the viewport with its own
-    // section still below the fold — arriving at the name of the thing you
-    // wanted rather than at the thing. `block: "start"` puts it at the top with
-    // the export and import controls beneath it.
-    handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
+    goToData();
     onLanded?.();
     // `onLanded` is deliberately not a dependency: it is a fresh closure every
     // render, and including it would re-run this on every parent render — which
@@ -114,7 +136,13 @@ export const Settings: React.FC<SettingsProps> = ({
           app looks is closer to everyday use than renaming values or backups. */}
       <div className="settings-section">
         <h2 className="settings-section__title">Appearance</h2>
-        <AppearanceSettings display={display} />
+        <AppearanceSettings
+          display={display}
+          onGoToData={(aboutTheApp) => {
+            setInWrongCopy(aboutTheApp);
+            goToData();
+          }}
+        />
       </div>
 
       <div className="settings-section">
@@ -137,9 +165,32 @@ export const Settings: React.FC<SettingsProps> = ({
           className="settings-section__title"
           ref={dataHeadingRef}
           tabIndex={-1}
+          aria-describedby={inWrongCopy ? wrongCopyId : undefined}
         >
           Your data
         </h2>
+        {inWrongCopy && (
+          <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
+            You’re in the browser. If you’ve added the app to your home screen,
+            it keeps its own shots separate. To{" "}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => pointAt("export")}
+            >
+              export
+            </button>{" "}
+            or{" "}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => pointAt("import")}
+            >
+              import
+            </button>{" "}
+            those, open the app and go to Settings there.
+          </p>
+        )}
         <p className="settings-section__desc">
           Export a backup to move or restore your entries, or a CSV to share
           with a provider. Importing a backup replaces what&apos;s on this
@@ -150,6 +201,10 @@ export const Settings: React.FC<SettingsProps> = ({
           onReplaceAll={replaceAll}
           profile={profile}
           onReplaceProfile={replaceProfile}
+          exportButtonRef={exportButtonRef}
+          importButtonRef={importButtonRef}
+          pointedAt={pointedAt}
+          onPointedAway={() => setPointedAt(null)}
         />
       </div>
     </section>

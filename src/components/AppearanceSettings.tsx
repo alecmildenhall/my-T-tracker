@@ -7,13 +7,14 @@
 // reader hears "1 of 3" without anything hand-rolled. Each choice is a card
 // with a small picture: a page swatch for the themes, the drawing itself for
 // the icons. The pictures are decoration; the words carry the meaning.
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 import {
   APPEARANCES,
   APP_ICONS,
   type AppIconId,
   type Appearance,
 } from "../utils/appearance";
+import { appKeepsItsOwnShots, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -29,8 +30,124 @@ const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
   </span>
 );
 
-export const AppearanceSettings: React.FC<{ display: UseDisplaySettings }> = ({
+/** Moves to Your data, further down the page, where the backup buttons are.
+ *  `aboutTheApp`: the words tapped were about the installed app's own buttons,
+ *  not the ones on this page. */
+type GoToData = (aboutTheApp: boolean) => void;
+
+/** How to get a new icon onto the home screen without losing any shots. The
+ *  same words everywhere, then steps that fit the device.
+ *  On iPhone (and in Safari on a Mac) the app and the browser keep separate
+ *  shots, and each copy is the only one that can export its own, so the
+ *  browser's steps are ones to follow in the app. Their links show where the
+ *  buttons are, and Your data then says that the ones here use the browser's
+ *  shots. */
+const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
+  id,
+  onGoToData,
+}) => {
+  const [showSteps, setShowSteps] = useState(false);
+  const stepsLink = useId();
+  const separate = appKeepsItsOwnShots();
+  const inBrowserTab = separate && !isOnHomeScreen();
+  const dataLink = (words: string) => (
+    <button
+      type="button"
+      className="text-link"
+      onClick={() => onGoToData(inBrowserTab)}
+    >
+      {words}
+    </button>
+  );
+  const exportLink = dataLink("export a JSON backup");
+  const importLink = dataLink("import your backup");
+
+  let steps: React.ReactNode;
+  if (inBrowserTab)
+    steps = (
+      <>
+        <li>Open the app from your home screen. In Settings, {exportLink}.</li>
+        <li>
+          Delete the app from your home screen. This also deletes every shot
+          saved in it, which is why you made a backup in step 1.
+        </li>
+        <li>
+          Come back to this page, pick your icon here and add the app again.
+        </li>
+        <li>Open the new app. In Settings, {importLink}.</li>
+      </>
+    );
+  else if (separate)
+    steps = (
+      <>
+        <li>{dataLink("Export a JSON backup")}.</li>
+        <li>
+          Delete the app from your home screen. This also deletes every shot
+          saved in it, which is why you made a backup in step 1.
+        </li>
+        <li>
+          Open this app’s page in Safari, pick your icon in Settings and add the
+          app again.
+        </li>
+        <li>Open the new app. In Settings, {importLink}.</li>
+      </>
+    );
+  else
+    steps = (
+      <>
+        <li>
+          Pick your icon here, then give it a day or two to change on your home
+          screen.
+        </li>
+        <li>If it doesn’t change, {exportLink}.</li>
+        <li>
+          Delete the app from your home screen. This can also delete your shots,
+          which is why you made a backup in step 2.
+        </li>
+        <li>
+          Open this app’s page in your browser, pick your icon in Settings and
+          add the app again.
+        </li>
+        <li>If your shots are missing, {importLink}.</li>
+      </>
+    );
+
+  return (
+    <>
+      <p className="settings-section__desc" id={id}>
+        Pick your icon before you add the app to your home screen. Already added
+        it?{" "}
+        <button
+          type="button"
+          className="text-link"
+          id={stepsLink}
+          aria-expanded={showSteps}
+          onClick={() => setShowSteps((shown) => !shown)}
+        >
+          See how to change it
+        </button>
+        .
+      </p>
+      {showSteps && (
+        <ol
+          className="settings-section__desc icon-steps"
+          aria-labelledby={stepsLink}
+        >
+          {steps}
+        </ol>
+      )}
+    </>
+  );
+};
+
+interface AppearanceSettingsProps {
+  display: UseDisplaySettings;
+  onGoToData: GoToData;
+}
+
+export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
   display,
+  onGoToData,
 }) => {
   const name = useId();
   const iconName = useId();
@@ -64,10 +181,7 @@ export const AppearanceSettings: React.FC<{ display: UseDisplaySettings }> = ({
       </div>
 
       <h3 className="settings-subtitle">App icon</h3>
-      <p className="settings-section__desc" id={iconHint}>
-        If the app is already on your home screen, add it again to see the new
-        icon.
-      </p>
+      <IconHint id={iconHint} onGoToData={onGoToData} />
       <div
         role="radiogroup"
         aria-label="App icon"

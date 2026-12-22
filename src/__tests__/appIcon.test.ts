@@ -46,6 +46,10 @@ describe("app icons", () => {
     const html = readRoot("index.html");
     expect(html).toContain(`href="${APP_ICONS[0].svg}"`);
     expect(html).toContain(`href="${APP_ICONS[0].png}"`);
+    expect(html).toContain(`href="${APP_ICONS[0].manifest}"`);
+    expect(html).toContain(
+      `<meta name="apple-mobile-web-app-title" content="${APP_ICONS[0].homeName}" />`,
+    );
     expect(html).toContain("<title>T-Shot Tracker</title>");
   });
 });
