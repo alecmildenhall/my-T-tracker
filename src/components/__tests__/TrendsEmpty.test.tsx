@@ -57,10 +57,11 @@ describe("Trends charts with nothing to draw", () => {
     expect(chartFor(/how close each shot was to its planned day/)).toBeInTheDocument();
   });
 
-  it("draws one empty chart when nothing is logged", () => {
+  // One sentence stands for every chart, so no one chart is drawn under it.
+  it("draws no chart when nothing is logged", () => {
     view([]);
-    expect(screen.getAllByTestId("empty-chart")).toHaveLength(1);
-    expect(chartFor(/^Once you log your first shot/)).toBeInTheDocument();
+    expect(screen.getByText(/^Once you log your first shot/)).toBeInTheDocument();
+    expect(screen.queryByTestId("empty-chart")).toBeNull();
   });
 
   it("uses the shot sites already logged, not made-up ones", () => {

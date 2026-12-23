@@ -54,7 +54,7 @@ import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { timingGroup } from "../utils/trendsGroup";
 import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
-import { EmptySiteChart, SiteCompareCard } from "./TrendsSiteCards";
+import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 import { EmptyFieldsChart, EmptyOffDaysChart, EmptyTimingChart } from "./TrendsEmpty";
 
@@ -174,7 +174,6 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
           <p className="trends__empty">
             {NO_SHOTS_SENTENCE}
           </p>
-          <EmptySiteChart />
         </section>
       ) : (
         <>
