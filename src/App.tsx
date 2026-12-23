@@ -706,6 +706,9 @@ const App: React.FC = () => {
   const setupFirst = isOnHomeScreen() || shots.length === 0;
   const setupCard = !profile.firstRunDone && !firstPhoneVisit && (
     <FirstShotCard
+      // A new card once there are shots, so it looks again at what is missing:
+      // someone who set a schedule and skipped the rest is done with it.
+      key={shots.length > 0 ? "has-shots" : "no-shots"}
       hasShots={shots.length > 0}
       underSchedule={<EarlierShots idPrefix="first-shot" />}
       onGoToSettings={() => goToSettings("data")}

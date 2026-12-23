@@ -9,12 +9,14 @@
 // local-only tracker with nothing to convert to. Most people should be able to
 // learn the interface by using it.
 //
-// It asks only for what is still missing, and goes when nothing is, or at Done.
+// It asks only for what is still missing, and goes when nothing is, or at Done, which waits for an answer about the schedule.
 //
 // It used to go with the first shot too. That lost the schedule question for
 // good for anyone who logged first and set up later, and for anyone whose shots
 // came in from a backup, and without a schedule Trends has no timing chart. So
-// having shots no longer hides it (Alec, 2026-12-23). `Done` stores
+// having shots no longer hides that question (Alec, 2026-12-23). A name and a T
+// start date are theirs to leave out, so once there are shots those two are only
+// asked beside the schedule, never on their own. `Done` stores
 // `firstRunDone` (see `types/profile.ts` for why that flag is not derivable
 // from anything else), so it is still one tap to say "not for me".
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -76,6 +78,17 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
     name: profile.preferredName === undefined,
     start: profile.startDate === undefined,
   }));
+  // Done waits for the schedule, because without one there is no timing chart
+  // and one stray tap would lose the question for good. The way to say no is an
+  // answer in the picker, "I'd rather not track this", never an ✕ or a "Not
+  // now", which can't tell "later" from "never" (Alec, 2026-12-23). LIVE, unlike
+  // `needs`: it asks whether they have answered by now.
+  const scheduleUnanswered =
+    needs.schedule &&
+    profile.scheduleMode !== "none" &&
+    effectiveScheduleMode(profile) === "none";
+  const [askedToPick, setAskedToPick] = useState(false);
+  const scheduleRef = useRef<HTMLDivElement>(null);
   const missing = [
     needs.schedule && "shot schedule",
     needs.name && "name",
@@ -295,7 +308,11 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
 
   // After every hook, never before: bailing early would change the hook order
   // between renders, which React forbids outright.
-  if (missing.length === 0) return null;
+  //
+  // With shots logged, only a missing schedule keeps the card. Someone who left
+  // their name or start date blank has seen the questions and chosen, and "I'd
+  // rather not track this" is how they say the same about the schedule.
+  if (missing.length === 0 || (hasShots && !needs.schedule)) return null;
 
   return (
     <section
@@ -358,7 +375,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
         </p>
 
         {needs.schedule && (
-          <div className="first-shot-card__field">
+          <div className="first-shot-card__field" ref={scheduleRef}>
             {/* The same control Settings uses, from one file. These two have
                 already answered an identical question opposite ways once. */}
             <CadencePicker
@@ -366,6 +383,11 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
               profile={profile}
               onChange={setSchedule}
             />
+            {askedToPick && scheduleUnanswered && (
+              <p className="field-error" role="alert">
+                Pick when you take your shots, or “I’d rather not track this”.
+              </p>
+            )}
             {underSchedule}
           </div>
         )}
@@ -516,6 +538,19 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
             aria-disabled={dismissal !== "idle"}
             onClick={() => {
               if (dismissal !== "idle") return;
+              if (scheduleUnanswered) {
+                setAskedToPick(true);
+                const radios = scheduleRef.current?.querySelectorAll<HTMLElement>(
+                  "input[type=radio]",
+                );
+                handOffFocus(
+                  scheduleRef.current?.querySelector<HTMLElement>(
+                    "input[type=radio]:checked",
+                  ) ?? null,
+                  radios?.[0] ?? null,
+                );
+                return;
+              }
               dismissing.current = true;
               setDismissal("confirming");
             }}

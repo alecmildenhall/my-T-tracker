@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { FirstShotCard } from "../FirstShotCard";
 import { ProfileProvider } from "../../context/ProfileContext";
@@ -373,7 +373,69 @@ describe("FirstShotCard — leaving without blurring", () => {
 });
 
 
+describe("FirstShotCard — Done waits for the schedule question", () => {
+  // The schedule is what the timing chart needs, so one stray tap must not lose
+  // the question for good. Saying no to it is a labelled answer, not an ✕ or a
+  // "Not now" (Alec, 2026-12-23).
+  const setup = () => {
+    const onDone = vi.fn();
+    render(
+      <ProfileProvider>
+        <FirstShotCard onGoToSettings={vi.fn()} onDone={onDone} />
+      </ProfileProvider>,
+    );
+    const press = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    const finish = () => {
+      act(() => void vi.advanceTimersByTime(CONFIRM_MS));
+      act(() => void vi.advanceTimersByTime(SHEET_EXIT_MS));
+    };
+    return { onDone, press, finish };
+  };
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("says what to pick, moves there, and closes nothing", () => {
+    const { onDone, press, finish } = setup();
+    expect(screen.queryByRole("alert")).toBeNull();
+    press();
+    finish();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Pick when you take your shots, or “I’d rather not track this”.",
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("radio", { name: /On certain days/ }),
+    );
+  });
+
+  it("closes once they'd rather not track it, and the note goes at once", () => {
+    const { onDone, press, finish } = setup();
+    press();
+    fireEvent.click(screen.getByRole("radio", { name: /rather not track/ }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    press();
+    finish();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't satisfied by days that were never picked, and is by one that was", () => {
+    const { onDone, press, finish } = setup();
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    press();
+    finish();
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+    press();
+    finish();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("FirstShotCard — Done", () => {
+  // Done closes the card only once the schedule question has an answer.
+  beforeEach(() => seedProfile({ scheduleMode: "none" }));
+
   it("confirms on the button before it calls back", () => {
     // The card originally had no dismiss control: it vanished once a shot
     // existed, so there was nothing to store. Then it had one that acted on the

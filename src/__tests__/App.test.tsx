@@ -3089,6 +3089,13 @@ describe("landing on a Settings section", () => {
 
 describe("dismissing the first-run card", () => {
   const card = () => document.querySelector(".first-shot-card");
+  // Done closes the card only once the schedule question has an answer.
+  beforeEach(() =>
+    localStorage.setItem(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ scheduleMode: "none" }),
+    ),
+  );
 
   it("hides it, remembers, and does not strand focus", () => {
     // Done removes the whole card including the button that was pressed — the
@@ -3254,6 +3261,7 @@ describe("dismissing the first-run card", () => {
   it("stays once a shot exists, until Done", () => {
     // It used to go with the first shot, which lost the schedule question for
     // anyone who logged first or restored a backup (Alec, 2026-12-23).
+    localStorage.removeItem(STORAGE_KEYS.profile);
     seedShots([{ id: "a", date: "2026-08-05" }]);
     renderApp();
     expect(

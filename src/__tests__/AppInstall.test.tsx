@@ -199,17 +199,18 @@ describe("Home: the setup card asks only for what is missing", () => {
     start: { startDate: "2025-01-02" },
   };
   it.each([
-    [[], "Finish setting up", [RHYTHM, NAME, START]],
-    [["schedule"], "Finish setting up", [NAME, START]],
-    [["name", "start"], "Set your shot schedule", [RHYTHM]],
-    [["schedule", "start"], "Add your name", [NAME]],
-    [["schedule", "name"], "Add your T start date", [START]],
-  ] as [(keyof typeof answers)[], string, string[]][])(
-    "having %j, it is titled “%s”",
-    (have, title, asks) => {
+    [3, [], "Finish setting up", [RHYTHM, NAME, START]],
+    [3, ["name", "start"], "Set your shot schedule", [RHYTHM]],
+    [0, [], "Before your first shot", [RHYTHM, NAME, START]],
+    [0, ["schedule"], "Finish setting up", [NAME, START]],
+    [0, ["schedule", "start"], "Add your name", [NAME]],
+    [0, ["schedule", "name"], "Add your T start date", [START]],
+  ] as [number, (keyof typeof answers)[], string, string[]][])(
+    "with %i shots and having %j, it is titled “%s”",
+    (shots, have, title, asks) => {
       on("safari");
       installed();
-      seedShots(3);
+      if (shots) seedShots(shots);
       seedProfile(Object.assign({}, ...have.map((k) => answers[k])));
       renderApp();
       expect(setup()).toHaveAccessibleName(title);
@@ -220,6 +221,44 @@ describe("Home: the setup card asks only for what is missing", () => {
         ]);
     },
   );
+
+  // A name and a start date are optional: once they've logged a shot without
+  // giving them, the card doesn't come back to ask (Alec, 2026-12-23).
+  it.each([
+    ["a schedule", answers.schedule],
+    ["“I’d rather not track this”", { scheduleMode: "none" }],
+  ])("with shots logged and %s, never asks for a name or start date", (_, have) => {
+    on("safari");
+    installed();
+    seedShots(1);
+    seedProfile(have);
+    renderApp();
+    expect(setup()).toBeNull();
+  });
+
+  it("goes with the first shot when only the name and start date were left out", async () => {
+    on("safari");
+    installed();
+    renderApp();
+    fireEvent.click(screen.getByRole("radio", { name: /I.d rather not track this/ }));
+    expect(setup()).not.toBeNull();
+    fireEvent.click(logButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Save shot" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectFocusSettled("after logging the first shot");
+    expect(setup()).toBeNull();
+  });
+
+  it("still asks for the schedule after the first shot when it was left out", async () => {
+    on("safari");
+    installed();
+    renderApp();
+    fireEvent.click(logButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Save shot" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expectFocusSettled("after logging the first shot");
+    expect(setup()).toHaveAccessibleName("Finish setting up");
+  });
 
   it("is not shown when nothing is missing, or after Done", () => {
     on("safari");
