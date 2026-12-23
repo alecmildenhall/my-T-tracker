@@ -75,6 +75,13 @@ describe("Trends charts with nothing to draw", () => {
     expect(within(chart).queryByText(/Shot site/)).toBeNull();
   });
 
+  it("draws it under the counts too, when pain and lumps are answered but no site is", () => {
+    view([{ id: "a", date: "2026-12-09", pain: "moderate", afterLump: true }]);
+    expect(
+      within(chartFor(/^Add the shot site/)).getByText("Shot site 1"),
+    ).toBeInTheDocument();
+  });
+
   // Nothing drawn may look like one of their shots, and nothing can be tapped.
   it("puts no marks on them, and hides them from screen readers", () => {
     view(dateOnly, { bleedingOn: true, crampingOn: true });

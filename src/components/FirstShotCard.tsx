@@ -304,13 +304,18 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
     return () => window.clearTimeout(t);
   }, [dismissal]);
 
-  // After every hook, never before: bailing early would change the hook order
-  // between renders, which React forbids outright.
-  //
   // With shots logged, only a missing schedule keeps the card. Someone who left
   // their name or start date blank has seen the questions and chosen, and "I'd
   // rather not track this" is how they say the same about the schedule.
-  if (missing.length === 0 || (hasShots && !needs.schedule)) return null;
+  // Remembered, so deleting every shot doesn't bring it back.
+  const finished = hasShots && !needs.schedule;
+  useEffect(() => {
+    if (finished) onDoneRef.current(false);
+  }, [finished]);
+
+  // After every hook, never before: bailing early would change the hook order
+  // between renders, which React forbids outright.
+  if (missing.length === 0 || finished) return null;
 
   return (
     <section

@@ -278,6 +278,21 @@ describe("Home: the setup card asks only for what is missing", () => {
     expect(setup()).toBeNull();
   });
 
+  // Otherwise deleting every shot, or half-changing the schedule in Settings,
+  // brought it back.
+  it("stays gone after that, even with every shot deleted", () => {
+    on("safari");
+    installed();
+    seedShots(1);
+    seedProfile({ scheduleMode: "none" });
+    const first = renderApp();
+    expect(setup()).toBeNull();
+    first.unmount();
+    seedShots(0);
+    renderApp();
+    expect(setup()).toBeNull();
+  });
+
   it("still asks for the schedule after the first shot when it was left out", async () => {
     on("safari");
     installed();

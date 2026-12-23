@@ -179,6 +179,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         <p className="trends__basis">
           {siteHint(true, SITE_MEASURES.filter((m) => !ms.includes(m)))}
         </p>
+        <EmptySiteChart />
       </section>
     );
   }
