@@ -4779,9 +4779,11 @@ select {
   color: var(--text-muted);
 }
 
-/* A button under the sentence in an empty chart card. */
+/* A button under the sentence in an empty chart card. Filled and centered, so
+   it stands out from the card (Alec, 2026-12-23). */
 .trends__action {
-  margin-top: 0.8rem;
+  display: flex;
+  margin: 0.9rem auto 0;
 }
 
 .trends__action + .trends__empty,

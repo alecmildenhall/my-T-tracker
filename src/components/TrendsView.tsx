@@ -217,7 +217,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
                   </p>
                   <button
                     type="button"
-                    className="secondary-button trends__action"
+                    className="primary-button trends__action"
                     onClick={onSetSchedule}
                   >
                     Set your shot schedule
@@ -326,7 +326,7 @@ const TimingCard: React.FC<{
             </p>
             <button
               type="button"
-              className="secondary-button trends__action"
+              className="primary-button trends__action"
               onClick={onAddEarlier}
             >
               {earlier === 1 ? "Add my earlier shot" : "Add my earlier shots"}
