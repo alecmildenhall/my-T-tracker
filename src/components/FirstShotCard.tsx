@@ -78,7 +78,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
     name: profile.preferredName === undefined,
     start: profile.startDate === undefined,
   }));
-  // Done waits for the schedule, because without one there is no timing chart
+  // No Done until the schedule is answered, because without one there is no timing chart
   // and one stray tap would lose the question for good. The way to say no is an
   // answer in the picker, "I'd rather not track this", never an ✕ or a "Not
   // now", which can't tell "later" from "never" (Alec, 2026-12-23). LIVE, unlike
@@ -87,8 +87,6 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
     needs.schedule &&
     profile.scheduleMode !== "none" &&
     effectiveScheduleMode(profile) === "none";
-  const [askedToPick, setAskedToPick] = useState(false);
-  const scheduleRef = useRef<HTMLDivElement>(null);
   const missing = [
     needs.schedule && "shot schedule",
     needs.name && "name",
@@ -375,7 +373,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
         </p>
 
         {needs.schedule && (
-          <div className="first-shot-card__field" ref={scheduleRef}>
+          <div className="first-shot-card__field">
             {/* The same control Settings uses, from one file. These two have
                 already answered an identical question opposite ways once. */}
             <CadencePicker
@@ -383,11 +381,6 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
               profile={profile}
               onChange={setSchedule}
             />
-            {askedToPick && scheduleUnanswered && (
-              <p className="field-error" role="alert">
-                Pick when you take your shots, or “I’d rather not track this”.
-              </p>
-            )}
             {underSchedule}
           </div>
         )}
@@ -524,48 +517,42 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
             not commit, and calling it Save would promise work that already
             happened. */}
         <div className="first-shot-card__done">
-          <button
-            type="button"
-            className={`secondary-button first-shot-card__done-button${
-              dismissal === "idle"
-                ? ""
-                : " first-shot-card__done-button--confirmed"
-            }`}
-            // `aria-disabled`, never `disabled` — disabling the focused button
-            // blurs it, and the browser drops focus to <body> for the whole beat
-            // with nothing handing it on. The guard in the handler does the
-            // actual blocking. Same rule the sheet's Save button records.
-            aria-disabled={dismissal !== "idle"}
-            onClick={() => {
-              if (dismissal !== "idle") return;
-              if (scheduleUnanswered) {
-                setAskedToPick(true);
-                const radios = scheduleRef.current?.querySelectorAll<HTMLElement>(
-                  "input[type=radio]",
-                );
-                handOffFocus(
-                  scheduleRef.current?.querySelector<HTMLElement>(
-                    "input[type=radio]:checked",
-                  ) ?? null,
-                  radios?.[0] ?? null,
-                );
-                return;
-              }
-              dismissing.current = true;
-              setDismissal("confirming");
-            }}
-          >
-            {dismissal === "idle" ? (
-              "Done"
-            ) : (
-              <>
-                {/* aria-hidden so the glyph stays out of the accessible name —
-                    unwrapped it announces as "check mark Done". The word carries
-                    the meaning; the tick is the beat. */}
-                <span aria-hidden="true">✓</span> Done
-              </>
-            )}
-          </button>
+          {scheduleUnanswered ? (
+            <p className="field-hint">
+              Your answers are saved as you go. You can close this card once you
+              pick a schedule or “I’d rather not track this”.
+            </p>
+          ) : (
+            <button
+              type="button"
+              className={`secondary-button first-shot-card__done-button${
+                dismissal === "idle"
+                  ? ""
+                  : " first-shot-card__done-button--confirmed"
+              }`}
+              // `aria-disabled`, never `disabled` — disabling the focused button
+              // blurs it, and the browser drops focus to <body> for the whole beat
+              // with nothing handing it on. The guard in the handler does the
+              // actual blocking. Same rule the sheet's Save button records.
+              aria-disabled={dismissal !== "idle"}
+              onClick={() => {
+                if (dismissal !== "idle") return;
+                dismissing.current = true;
+                setDismissal("confirming");
+              }}
+            >
+              {dismissal === "idle" ? (
+                "Done"
+              ) : (
+                <>
+                  {/* aria-hidden so the glyph stays out of the accessible name —
+                      unwrapped it announces as "check mark Done". The word carries
+                      the meaning; the tick is the beat. */}
+                  <span aria-hidden="true">✓</span> Done
+                </>
+              )}
+            </button>
+          )}
           {/* No caption under the button. It said the card hides for good and
               that the fields live in Settings — the second half repeats the line
               at the top of the card, and the first is what a button labelled Done

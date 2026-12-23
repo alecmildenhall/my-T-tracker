@@ -249,6 +249,35 @@ describe("Home: the setup card asks only for what is missing", () => {
     expect(setup()).toBeNull();
   });
 
+  it("asks for the rest again until the first shot, but never after Done", () => {
+    on("safari");
+    installed();
+    renderApp();
+    const back = () => {
+      goTo("Trends");
+      goTo("Home");
+    };
+    fireEvent.click(screen.getByRole("radio", { name: /I.d rather not track this/ }));
+    back();
+    expect(setup()).toHaveAccessibleName("Finish setting up");
+    expect(within(setup()!).queryByText(RHYTHM)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    back();
+    expect(setup()).toBeNull();
+  });
+
+  it("with shots logged, keeps the name and start date beside the schedule until they leave Home", () => {
+    on("safari");
+    installed();
+    seedShots(3);
+    renderApp();
+    fireEvent.click(screen.getByRole("radio", { name: /I.d rather not track this/ }));
+    expect(within(setup()!).getByText(NAME)).toBeInTheDocument();
+    goTo("Trends");
+    goTo("Home");
+    expect(setup()).toBeNull();
+  });
+
   it("still asks for the schedule after the first shot when it was left out", async () => {
     on("safari");
     installed();

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { FirstShotCard } from "../FirstShotCard";
 import { ProfileProvider } from "../../context/ProfileContext";
@@ -375,60 +375,39 @@ describe("FirstShotCard — leaving without blurring", () => {
 
 describe("FirstShotCard — Done waits for the schedule question", () => {
   // The schedule is what the timing chart needs, so one stray tap must not lose
-  // the question for good. Saying no to it is a labelled answer, not an ✕ or a
-  // "Not now" (Alec, 2026-12-23).
-  const setup = () => {
-    const onDone = vi.fn();
-    render(
-      <ProfileProvider>
-        <FirstShotCard onGoToSettings={vi.fn()} onDone={onDone} />
-      </ProfileProvider>,
-    );
-    const press = () =>
-      fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    const finish = () => {
-      act(() => void vi.advanceTimersByTime(CONFIRM_MS));
-      act(() => void vi.advanceTimersByTime(SHEET_EXIT_MS));
-    };
-    return { onDone, press, finish };
-  };
-  beforeEach(() => void vi.useFakeTimers());
-  afterEach(() => void vi.useRealTimers());
+  // the question for good. Until it has an answer there is no Done to press, so
+  // nobody fills in a name, taps Done and gets told off (Alec, 2026-12-23).
+  const done = () => screen.queryByRole("button", { name: "Done" });
+  const note = () => screen.queryByText(/^Your answers are saved as you go\./);
 
-  it("says what to pick, moves there, and closes nothing", () => {
-    const { onDone, press, finish } = setup();
+  it("says how to close the card, and that answers are already saved", () => {
+    renderCard();
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "What should the app call you?" }),
+      { target: { value: "Lou" } },
+    );
+    expect(storedProfile().preferredName).toBe("Lou");
+    expect(done()).toBeNull();
+    expect(note()).toHaveTextContent(
+      "Your answers are saved as you go. You can close this card once you pick a schedule or “I’d rather not track this”.",
+    );
     expect(screen.queryByRole("alert")).toBeNull();
-    press();
-    finish();
-    expect(onDone).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Pick when you take your shots, or “I’d rather not track this”.",
-    );
-    expect(document.activeElement).toBe(
-      screen.getByRole("radio", { name: /On certain days/ }),
-    );
   });
 
-  it("closes once they'd rather not track it, and the note goes at once", () => {
-    const { onDone, press, finish } = setup();
-    press();
+  it("offers Done in place of the note once they'd rather not track it", () => {
+    renderCard();
     fireEvent.click(screen.getByRole("radio", { name: /rather not track/ }));
-    expect(screen.queryByRole("alert")).toBeNull();
-    press();
-    finish();
-    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(done()).not.toBeNull();
+    expect(note()).toBeNull();
   });
 
   it("isn't satisfied by days that were never picked, and is by one that was", () => {
-    const { onDone, press, finish } = setup();
+    renderCard();
     fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
-    press();
-    finish();
-    expect(onDone).not.toHaveBeenCalled();
+    expect(done()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Monday" }));
-    press();
-    finish();
-    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(done()).not.toBeNull();
+    expect(note()).toBeNull();
   });
 });
 
