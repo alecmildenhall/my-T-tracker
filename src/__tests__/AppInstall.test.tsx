@@ -440,3 +440,23 @@ describe("the steps", () => {
     },
   );
 });
+
+// Alec (2026-12-23): the longer text repeated what the row, the steps and the
+// import dialog already say.
+describe("Settings: Your data", () => {
+  it.each([
+    ["safari", true],
+    ["safari", false],
+    ["android", true],
+    ["computer", false],
+  ] as const)("says the same short thing everywhere (%s, %s)", (device, app) => {
+    on(device);
+    if (app) installed();
+    renderApp();
+    goTo("Settings");
+    const heading = screen.getByRole("heading", { name: "Your data" });
+    expect(heading.nextElementSibling!.textContent).toBe(
+      "Totally private. Your shots are only saved on this device. Export a backup before deleting the app.",
+    );
+  });
+});

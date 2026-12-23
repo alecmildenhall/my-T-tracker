@@ -11,7 +11,6 @@ import { useEarlierShots } from "../hooks/useEarlierShots";
 import { InstallRow } from "./InstallHelp";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
 import { AppearanceSettings, type BackupCopy } from "./AppearanceSettings";
-import { appKeepsItsOwnShots, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 // No `onBack` prop, and no back button. It was kept "for any caller that opens
@@ -243,16 +242,8 @@ export const Settings: React.FC<SettingsProps> = ({
           </p>
         )}
         <p className="settings-section__desc">
-          Totally private: your shots are only saved on this device. Deleting
-          the app can delete them too, so export a backup first.
-          {isOnHomeScreen() && appKeepsItsOwnShots() && (
-            <>
-              {" "}
-              Shots you logged in Safari aren’t here, and Safari deletes them
-              if you don’t use the website for 7 days. Export a backup from the
-              website, then import it here. It replaces any shots already here.
-            </>
-          )}
+          <b>Totally private.</b> Your shots are only saved on this device.
+          Export a backup before deleting the app.
         </p>
         <DataManagement
           shots={shots}
