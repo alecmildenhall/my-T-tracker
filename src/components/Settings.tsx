@@ -9,6 +9,7 @@ import { JourneySettings } from "./JourneySettings";
 import { EarlierShots } from "./EarlierShots";
 import { useEarlierShots } from "../hooks/useEarlierShots";
 import { InstallRow } from "./InstallHelp";
+import { appKeepsItsOwnShots } from "../utils/device";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
 import { AppearanceSettings, type BackupCopy } from "./AppearanceSettings";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
@@ -242,8 +243,10 @@ export const Settings: React.FC<SettingsProps> = ({
           </p>
         )}
         <p className="settings-section__desc">
-          <b>Totally private.</b> Your shots are only saved on this device.
-          Export a backup before deleting the app.
+          Since this app is totally private, deleting it{" "}
+          {/* On Android and computers the browser may still have them. */}
+          {appKeepsItsOwnShots() ? "deletes" : "can delete"} all your shots.{" "}
+          <b>Export a backup first.</b>
         </p>
         <DataManagement
           shots={shots}

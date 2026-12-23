@@ -392,8 +392,8 @@ describe("Settings: App icon", () => {
     fireEvent.click(screen.getByRole("button", { name: second }));
     expect(screen.getByRole("button", { name: button })).toHaveFocus();
     expect(
-      [...document.querySelectorAll(".secondary-button--pointed")].map((b) => b.textContent),
-    ).toEqual([button]);
+      [...document.querySelectorAll(".secondary-button--pointed")],
+    ).toEqual([screen.getByRole("button", { name: button })]);
   });
 
   it("opens a new copy with the icon it was added with, until another is picked", () => {

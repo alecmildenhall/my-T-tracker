@@ -1977,6 +1977,42 @@ select {
   min-height: 44px;
 }
 
+/* An icon, then the name with what it is for underneath. */
+.data-action {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--bg-card-soft);
+  text-align: left;
+}
+
+.data-action svg {
+  grid-row: 1 / 3;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.data-action__name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.data-action__hint {
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
 /* Confirmed-export state: mirrors the reuse chip's selected accent look. */
 .secondary-button--flash {
   background: var(--accent-soft);

@@ -3,7 +3,7 @@
 // import a JSON backup. Import is destructive (it replaces the current data), so
 // it always downloads a safety backup of the current data first and asks for
 // confirmation before replacing.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type { ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { toCsv, toJson } from "../utils/exportData";
@@ -100,6 +100,64 @@ const IMPORT_PARTIAL_ERROR =
 
 const IMPORT_BACKUP_ERROR =
   "Couldn’t back up your current data, so nothing was changed. Try again, or check your browser’s download settings.";
+
+const ICONS = {
+  save: "M12 4v11M7.5 10.5 12 15l4.5-4.5M4 16v4h16v-4",
+  bringIn: "M12 15V4M7.5 8.5 12 4l4.5 4.5M4 16v4h16v-4",
+  table: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14",
+} as const;
+
+interface DataActionProps {
+  icon: keyof typeof ICONS;
+  name: string;
+  /** What it is for, under the name. */
+  hint: string;
+  /** Just exported: the name says so for a moment. */
+  done?: boolean;
+  /** Ringed, because a link elsewhere led here. */
+  pointed?: boolean;
+  buttonRef?: React.RefObject<HTMLButtonElement | null>;
+  onBlur?: () => void;
+  onClick: () => void;
+}
+
+/** One thing to do with your data. All three look the same: a teal fill means
+ *  "selected" in this app, so filling in the backup one made it look already
+ *  picked (decided with Alec, 2026-12-23). */
+const DataAction: React.FC<DataActionProps> = ({
+  icon,
+  name,
+  hint,
+  done = false,
+  pointed = false,
+  buttonRef,
+  onBlur,
+  onClick,
+}) => {
+  const id = useId();
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={`secondary-button data-action${done ? " secondary-button--flash" : ""}${pointed ? " secondary-button--pointed" : ""}`}
+      // The hint is a description, so the button's name stays short.
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-hint`}
+      onBlur={onBlur}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d={ICONS[icon]} />
+      </svg>
+      <span className="data-action__name" id={`${id}-name`}>
+        {done ? "✓ Exported" : name}
+      </span>
+      <span className="data-action__hint" id={`${id}-hint`}>
+        {hint}
+      </span>
+    </button>
+  );
+};
 
 /**
  * Download, returning false instead of throwing if the browser rejects it (e.g.
@@ -320,31 +378,32 @@ export const DataManagement: React.FC<DataManagementProps> = ({
   return (
     <div className="data-management">
       <div className="data-actions">
-        <button
-          type="button"
-          className={`secondary-button${flashed === "csv" ? " secondary-button--flash" : ""}`}
-          onClick={handleExportCsv}
-        >
-          {flashed === "csv" ? "✓ Exported" : "Export spreadsheet (CSV)"}
-        </button>
-        <button
-          ref={exportButtonRef}
-          type="button"
-          className={`secondary-button${flashed === "json" ? " secondary-button--flash" : ""}${pointedAt === "export" ? " secondary-button--pointed" : ""}`}
+        <DataAction
+          icon="save"
+          name="Export backup (JSON)"
+          hint="Keeps all your data. Works on any device."
+          done={flashed === "json"}
+          pointed={pointedAt === "export"}
+          buttonRef={exportButtonRef}
           onBlur={onPointedAway}
           onClick={handleExportJson}
-        >
-          {flashed === "json" ? "✓ Exported" : "Export backup (JSON)"}
-        </button>
-        <button
-          ref={importButtonRef}
-          type="button"
-          className={`secondary-button${pointedAt === "import" ? " secondary-button--pointed" : ""}`}
+        />
+        <DataAction
+          icon="bringIn"
+          name="Import backup (JSON)"
+          hint="Brings your data back into the app."
+          pointed={pointedAt === "import"}
+          buttonRef={importButtonRef}
           onBlur={onPointedAway}
           onClick={() => fileInputRef.current?.click()}
-        >
-          Import backup (JSON)
-        </button>
+        />
+        <DataAction
+          icon="table"
+          name="Export spreadsheet (CSV)"
+          hint="Easy to read and share with a healthcare provider. Can’t be imported."
+          done={flashed === "csv"}
+          onClick={handleExportCsv}
+        />
         <input
           ref={fileInputRef}
           type="file"
@@ -357,7 +416,8 @@ export const DataManagement: React.FC<DataManagementProps> = ({
       </div>
 
       <p className="data-warning">
-        Backups are <b>not encrypted</b>, so save them somewhere private.
+        Keep backups somewhere private that you’ll remember. They’re{" "}
+        <b>not encrypted</b>.
       </p>
 
       {/* ALWAYS mounted, empty while idle. A live region announces CHANGES to

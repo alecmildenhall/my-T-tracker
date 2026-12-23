@@ -441,22 +441,64 @@ describe("the steps", () => {
   );
 });
 
-// Alec (2026-12-23): the longer text repeated what the row, the steps and the
-// import dialog already say.
+// Decided with Alec (2026-12-23) from a prototype: each button says what it is
+// for, instead of paragraphs above them, and none is filled in, because a teal
+// fill already means "selected" in this app.
 describe("Settings: Your data", () => {
+  const dataSection = () =>
+    screen.getByRole("heading", { name: "Your data" }).parentElement!;
+
   it.each([
-    ["safari", true],
-    ["safari", false],
-    ["android", true],
-    ["computer", false],
-  ] as const)("says the same short thing everywhere (%s, %s)", (device, app) => {
-    on(device);
-    if (app) installed();
+    ["safari", true, "deleting it deletes all your shots"],
+    ["safari", false, "deleting it deletes all your shots"],
+    // The browser may still have them there.
+    ["android", true, "deleting it can delete all your shots"],
+    ["computer", false, "deleting it can delete all your shots"],
+  ] as const)(
+    "opens with what deleting the app does (%s, installed: %s)",
+    (device, app, words) => {
+      on(device);
+      if (app) installed();
+      renderApp();
+      goTo("Settings");
+      expect(
+        screen.getByRole("heading", { name: "Your data" }).nextElementSibling!
+          .textContent,
+      ).toBe(
+        `Since this app is totally private, ${words}. Export a backup first.`,
+      );
+    },
+  );
+
+  it("says what each button is for, backup first", () => {
+    on("safari");
     renderApp();
     goTo("Settings");
-    const heading = screen.getByRole("heading", { name: "Your data" });
-    expect(heading.nextElementSibling!.textContent).toBe(
-      "Totally private. Your shots are only saved on this device. Export a backup before deleting the app.",
+    const buttons = within(dataSection()).getAllByRole("button");
+    const said: [string, string][] = [
+      ["Export backup (JSON)", "Keeps all your data. Works on any device."],
+      ["Import backup (JSON)", "Brings your data back into the app."],
+      [
+        "Export spreadsheet (CSV)",
+        "Easy to read and share with a healthcare provider. Can’t be imported.",
+      ],
+    ];
+    expect(buttons).toHaveLength(said.length);
+    said.forEach(([name, what], i) => {
+      // The name alone is the button's name, so voice control and a screen
+      // reader's list of buttons stay short.
+      expect(buttons[i]).toHaveAccessibleName(name);
+      expect(buttons[i]).toHaveAccessibleDescription(what);
+      expect(buttons[i]).toHaveTextContent(name + what);
+    });
+  });
+
+  it("says where to keep a backup", () => {
+    on("safari");
+    renderApp();
+    goTo("Settings");
+    expect(dataSection()).toHaveTextContent(
+      "Keep backups somewhere private that you’ll remember. They’re not encrypted.",
     );
   });
 });
