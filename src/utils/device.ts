@@ -15,6 +15,32 @@ export function isAppleMobile(
   return /Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1;
 }
 
+export type Device = "iphone" | "android" | "computer";
+
+/** Which device's steps to show first. An iPad counts as an iPhone: the steps
+ *  are the same. Every device's steps are one tap away, so a wrong guess costs
+ *  a tap and nothing else. */
+export function deviceKind(
+  nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator,
+): Device {
+  if (isAppleMobile(nav)) return "iphone";
+  return /Android/.test(nav.userAgent) ? "android" : "computer";
+}
+
+/** Safari itself on an iPhone or iPad, which erases a website's data after 7
+ *  days of use without that site (https://webkit.org/tracking-prevention/).
+ *  Other browsers there also say "Safari/", so they are ruled out by the name
+ *  each adds. */
+export function isMobileSafari(
+  nav: Pick<Navigator, "userAgent" | "maxTouchPoints"> = navigator,
+): boolean {
+  return (
+    isAppleMobile(nav) &&
+    /Version\/.*Safari\//.test(nav.userAgent) &&
+    !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|Brave/.test(nav.userAgent)
+  );
+}
+
 /** Whether an installed copy of the app would keep separate shots from this
  *  browser: always on iPhone and iPad, and for apps Safari adds to a Mac's
  *  Dock. A backup made in the browser would then miss the app's shots, so when
@@ -48,4 +74,9 @@ export function appPage(): { href: string; address: string } {
   const { origin, host } = window.location;
   const base = import.meta.env.BASE_URL;
   return { href: origin + base, address: (host + base).replace(/\/$/, "") };
+}
+
+/** A phone's or tablet's browser, where the app isn't on the home screen. */
+export function isPhoneBrowser(): boolean {
+  return !isOnHomeScreen() && deviceKind() !== "computer";
 }

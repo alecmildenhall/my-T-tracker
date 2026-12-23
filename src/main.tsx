@@ -14,6 +14,11 @@ import "./styles.css";
 // a discarded tab) while a dialog was open leaves its history marker behind,
 // where it would quietly eat the user's next Back press.
 clearStaleOverlayEntry();
+// Closing a dialog steps back over its history entry, and the browser would then
+// put the page back where it was scrolled before. That undid a link inside a
+// sheet that closes it and goes to a part of Settings. Nothing here needs the
+// browser's version: every launch opens on Home, at the top.
+window.history.scrollRestoration = "manual";
 
 void askToKeepData();
 

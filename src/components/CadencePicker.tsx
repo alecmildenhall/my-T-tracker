@@ -223,7 +223,13 @@ export function CadencePicker({
       ? days.filter((d) => d !== day)
       : [...days, day];
     setDays(next);
-    onChange({ shotDays: next });
+    // The first day picked also selects Weekly, where they can see and change
+    // it (Alec, 2026-12-23). A day with no number of weeks plans nothing, and
+    // nothing on screen says so, which left people with empty charts.
+    if (next.length > 0 && numDraft.trim() === "" && !touched) {
+      setNumDraft("1");
+      onChange({ shotDays: next, intervalDays: 7 });
+    } else onChange({ shotDays: next });
   };
 
   const sentence = describeWeeklySchedule(
@@ -245,7 +251,8 @@ export function CadencePicker({
           When do you take your shots?
         </legend>
         <p className="field-hint" id={`${idPrefix}-cadence-hint`}>
-          Track how on time your shots are.
+          Trends can then show which shots were early or late, and if your mood
+          or energy felt off around them.
         </p>
         <ModeRow
           idPrefix={idPrefix}

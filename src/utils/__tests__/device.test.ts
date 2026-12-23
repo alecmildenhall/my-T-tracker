@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appKeepsItsOwnShots, isAppleMobile, isOnHomeScreen } from "../device";
+import {
+  appKeepsItsOwnShots,
+  deviceKind,
+  isAppleMobile,
+  isMobileSafari,
+  isOnHomeScreen,
+} from "../device";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
@@ -69,5 +75,23 @@ describe("isOnHomeScreen", () => {
   it("is false where the browser can't say", () => {
     vi.stubGlobal("matchMedia", undefined);
     expect(isOnHomeScreen()).toBe(false);
+  });
+});
+
+describe("deviceKind and isMobileSafari", () => {
+  const nav = (userAgent: string, maxTouchPoints = 5) => ({ userAgent, maxTouchPoints });
+  const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  it.each([
+    ["Safari on iPhone", nav(`${IOS} Version/18.0 Mobile/15E148 Safari/604.1`), "iphone", true],
+    ["Safari on iPad", nav("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"), "iphone", true],
+    ["Chrome on iPhone", nav(`${IOS} CriOS/131.0 Mobile/15E148 Safari/604.1`), "iphone", false],
+    ["Firefox on iPhone", nav(`${IOS} FxiOS/133.0 Mobile/15E148 Safari/605.1.15`), "iphone", false],
+    ["Edge on iPhone", nav(`${IOS} Version/18.0 EdgiOS/131.0 Mobile/15E148 Safari/604.1`), "iphone", false],
+    ["Chrome on Android", nav("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"), "android", false],
+    ["Safari on a Mac", nav("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", 0), "computer", false],
+    ["Chrome on Windows", nav("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", 0), "computer", false],
+  ] as const)("%s", (_, n, kind, safari) => {
+    expect(deviceKind(n)).toBe(kind);
+    expect(isMobileSafari(n)).toBe(safari);
   });
 });

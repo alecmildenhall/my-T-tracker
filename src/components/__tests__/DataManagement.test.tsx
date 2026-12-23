@@ -113,7 +113,7 @@ describe("DataManagement", () => {
           onReplaceProfile={vi.fn(() => true)}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+      fireEvent.click(screen.getByRole("button", { name: "Export spreadsheet (CSV)" }));
 
       expect(downloadMock).toHaveBeenCalledTimes(1);
       const [text, filename, type] = downloadMock.mock.calls[0];
@@ -133,7 +133,7 @@ describe("DataManagement", () => {
         />,
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+      fireEvent.click(screen.getByRole("button", { name: "Export spreadsheet (CSV)" }));
 
       expect(screen.getByRole("status")).toHaveTextContent(
         /couldn.t save the file/i,

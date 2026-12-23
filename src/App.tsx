@@ -15,9 +15,12 @@ import { useDisplaySettings } from "./hooks/useDisplaySettings";
 import { TabBar } from "./components/TabBar";
 import { RecentShots } from "./components/RecentShots";
 import { FirstShotCard } from "./components/FirstShotCard";
+import { EarlierShots } from "./components/EarlierShots";
+import { InstallRow, WelcomeCard } from "./components/InstallHelp";
 import { HistoryView } from "./components/HistoryView";
 import { TrendsView, type ShotField } from "./components/TrendsView";
 import { HistorySegments, type HistorySegment } from "./components/HistorySegments";
+import { isOnHomeScreen, isPhoneBrowser } from "./utils/device";
 import type { TrendsRange } from "./utils/trends";
 import { emptyHistoryQuery, type HistoryQuery } from "./utils/historyQuery";
 import { Modal, SHEET_EXIT_MS } from "./components/Modal";
@@ -52,7 +55,8 @@ const VIEW_TITLES: Record<View, string> = {
 };
 
 const App: React.FC = () => {
-  const { shots, addShot, updateShot, deleteShot } = useShotsContext();
+  const { shots, addShot, updateShot, deleteShot, replaceAll } =
+    useShotsContext();
   const { profile, setScheduleAnchor, updateProfile } = useProfileContext();
   // Light or dark, and the app icon. Owned here, once, and handed to Settings,
   // so the page and the Settings controls read the same stored value.
@@ -686,6 +690,52 @@ const App: React.FC = () => {
     return "saved";
   };
 
+  const goToSettings = (section: SettingsLanding) => {
+    navigate("settings");
+    setSettingsLanding(section);
+  };
+
+  // A first visit in a phone's browser is for seeing what the app is, so the
+  // setup card waits for the first shot or for the app on the home screen,
+  // whichever comes first. On an iPhone that app starts blank, and answers
+  // given in the browser would only be asked for again (Alec, 2026-12-23).
+  const firstPhoneVisit = shots.length === 0 && isPhoneBrowser();
+  // Above Log a shot where setting up is the next thing to do. In a browser
+  // with shots logged it goes under the row that offers the app, which matters
+  // more there.
+  const setupFirst = isOnHomeScreen() || shots.length === 0;
+  const setupCard = !profile.firstRunDone && !firstPhoneVisit && (
+    <FirstShotCard
+      hasShots={shots.length > 0}
+      underSchedule={<EarlierShots idPrefix="first-shot" />}
+      onGoToSettings={() => goToSettings("data")}
+      onDone={(heldFocus) => {
+        updateProfile({ firstRunDone: true });
+        /*
+         * Hand focus on only when the card was the thing holding it,
+         * which is the rule as CLAUDE.md states it: a control that
+         * removes the element that had focus must hand it on. Not
+         * "the card went, therefore move focus".
+         *
+         * That became reachable when the dismissal started committing
+         * from the card's unmount, so a tab tap inside the 440ms beat
+         * could not lose the press — the same callback now runs on a
+         * path where the user has already gone somewhere else.
+         * Measured before the fix: press Done, tap History, and focus
+         * was pulled off the tab just activated onto the <h1>, which
+         * carries a hand-off ring, so an outline appeared round the
+         * page title for no visible reason.
+         *
+         * The card answers this from a layout cleanup while its DOM
+         * still exists, rather than App inferring it from <body> —
+         * see FirstShotCard, where <body> turned out to mean two
+         * different things on iOS.
+         */
+        if (heldFocus) handOffFocus(logCtaRef, titleRef);
+      }}
+    />
+  );
+
   return (
     <div className="app-root">
       {/* The tab bar is visually at the bottom, so it is last in DOM order too
@@ -797,41 +847,8 @@ const App: React.FC = () => {
               ref={greetingRef}
               acknowledged={acknowledgedId !== null}
             />
-            {/* Gated on there being no shots, which IS the dismissal logic:
-              logging one clears it, and so does importing a backup, with no
-              flag to store and no special case. */}
-            {shots.length === 0 && !profile.firstRunDone && (
-              <FirstShotCard
-                onGoToSettings={() => {
-                  navigate("settings");
-                  setSettingsLanding("data");
-                }}
-                onDone={(heldFocus) => {
-                  updateProfile({ firstRunDone: true });
-                  /*
-                   * Hand focus on only when the card was the thing holding it,
-                   * which is the rule as CLAUDE.md states it: a control that
-                   * removes the element that had focus must hand it on. Not
-                   * "the card went, therefore move focus".
-                   *
-                   * That became reachable when the dismissal started committing
-                   * from the card's unmount, so a tab tap inside the 440ms beat
-                   * could not lose the press — the same callback now runs on a
-                   * path where the user has already gone somewhere else.
-                   * Measured before the fix: press Done, tap History, and focus
-                   * was pulled off the tab just activated onto the <h1>, which
-                   * carries a hand-off ring, so an outline appeared round the
-                   * page title for no visible reason.
-                   *
-                   * The card answers this from a layout cleanup while its DOM
-                   * still exists, rather than App inferring it from <body> —
-                   * see FirstShotCard, where <body> turned out to mean two
-                   * different things on iOS.
-                   */
-                  if (heldFocus) handOffFocus(logCtaRef, titleRef);
-                }}
-              />
-            )}
+            {firstPhoneVisit && <WelcomeCard />}
+            {setupFirst && setupCard}
             {/* Under the greeting and above Log a shot, so it is read
                 before logging (Alec, 2026-12-20). */}
             {lastShot && <p className="home-site">{lastShot}</p>}
@@ -843,6 +860,13 @@ const App: React.FC = () => {
             >
               + Log a shot
             </button>
+            <InstallRow
+              shots={shots}
+              profile={profile}
+              appIcon={display.appIcon}
+              onGoToSettings={goToSettings}
+            />
+            {!setupFirst && setupCard}
             {/* `openSheet` directly, the same handler History passes at its
                 own call site below. An `openShotFromTeaser` wrapper used to
                 sit here; once its `navigate("history")` and history-query
@@ -896,6 +920,8 @@ const App: React.FC = () => {
                   range={trendsRange}
                   onRangeChange={setTrendsRange}
                   onEditShot={openSheet}
+                  onSetSchedule={() => goToSettings("journey")}
+                  onReplaceShots={replaceAll}
                 />
               ) : (
                 <HistoryView

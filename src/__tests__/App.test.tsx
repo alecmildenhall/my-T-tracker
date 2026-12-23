@@ -3251,12 +3251,14 @@ describe("dismissing the first-run card", () => {
     expect(card()).toBeNull();
   });
 
-  it("still disappears on its own once a shot exists", () => {
-    // The original rule survives, so an import clears the card for free and the
-    // flag is a second route rather than the only one.
+  it("stays once a shot exists, until Done", () => {
+    // It used to go with the first shot, which lost the schedule question for
+    // anyone who logged first or restored a backup (Alec, 2026-12-23).
     seedShots([{ id: "a", date: "2026-08-05" }]);
     renderApp();
-    expect(card()).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Finish setting up" }),
+    ).toBeInTheDocument();
   });
 });
 

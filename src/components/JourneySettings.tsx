@@ -13,10 +13,13 @@ interface JourneySettingsProps {
   /** The section heading above this panel, focused when "Remove start date"
    *  removes itself. Optional so the panel still renders standalone in tests. */
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
+  /** Shown right under the schedule question. */
+  underSchedule?: React.ReactNode;
 }
 
 export const JourneySettings: React.FC<JourneySettingsProps> = ({
   headingRef,
+  underSchedule,
 }) => {
   const { profile, setStartDate, setPreferredName, setSchedule } =
     useProfileContext();
@@ -311,6 +314,7 @@ export const JourneySettings: React.FC<JourneySettingsProps> = ({
         profile={profile}
         onChange={setSchedule}
       />
+      {underSchedule}
     </div>
   );
 };

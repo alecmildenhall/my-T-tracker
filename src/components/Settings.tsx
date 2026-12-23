@@ -6,8 +6,11 @@ import { useProfileContext } from "../context/ProfileContext";
 import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
+import { EarlierShots } from "./EarlierShots";
+import { InstallRow } from "./InstallHelp";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
 import { AppearanceSettings, type BackupCopy } from "./AppearanceSettings";
+import { appKeepsItsOwnShots, isOnHomeScreen } from "../utils/device";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 // No `onBack` prop, and no back button. It was kept "for any caller that opens
@@ -17,19 +20,19 @@ import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 // destination in the tab bar, or swipe right. A third, in chrome that only
 // exists here, would be the odd one out on every screen.
 /** A section Settings can be asked to land on, rather than at its own top. */
-export type SettingsLanding = "data";
+export type SettingsLanding = "journey" | "appearance" | "data";
 
 interface SettingsProps {
   /** Light or dark, and the app icon: owned by App, which applies them. */
   display: UseDisplaySettings;
-  /** Set when the caller navigated here to reach a particular section — today
-   *  only the first-run card's "Restore it in Settings", which otherwise
+  /** Set when the caller navigated here to reach a particular section, like
+   *  the setup card's "Restore it in Settings", which otherwise
    *  arrived at the top of the page with the import control two panels below
    *  the fold and no sign of where to go next. */
   landOn?: SettingsLanding | null;
   /** Fired once the landing has happened, so the caller can retire the request.
    *  It is a ONE-SHOT: left set, every later return to Settings would yank the
-   *  page down to Your data for someone who came here to change their name. */
+   *  page down to that section for someone who came here to change their name. */
   onLanded?: () => void;
 }
 
@@ -45,6 +48,7 @@ export const Settings: React.FC<SettingsProps> = ({
   /** Where JourneySettings sends focus when its "Remove start date" control
    *  removes itself. A heading, not the date field — see JourneySettings. */
   const journeyHeadingRef = useRef<HTMLHeadingElement>(null);
+  const appearanceHeadingRef = useRef<HTMLHeadingElement>(null);
   const dataHeadingRef = useRef<HTMLHeadingElement>(null);
   // Set by the icon steps' links in a browser tab. They describe buttons in the
   // installed app, which keeps separate shots, so the ones here need a warning.
@@ -72,8 +76,21 @@ export const Settings: React.FC<SettingsProps> = ({
   // section still below the fold — arriving at the name of the thing you
   // wanted rather than at the thing. `block: "start"` puts it at the top with
   // the export and import controls beneath it.
-  const goToData = () =>
-    handOffFocus(dataHeadingRef)?.scrollIntoView({ block: "start" });
+  const goToSection = (section: SettingsLanding) =>
+    handOffFocus(
+      {
+        journey: journeyHeadingRef,
+        appearance: appearanceHeadingRef,
+        data: dataHeadingRef,
+      }[section],
+    )?.scrollIntoView({ block: "start" });
+  // A section asked for from a sheet that is closing. An effect, so it runs
+  // after the sheet has handed focus back to the button that opened it.
+  const [asked, setAsked] = useState<{ section: SettingsLanding } | null>(null);
+  useEffect(() => {
+    if (asked) goToSection(asked.section);
+  }, [asked]);
+  const askFor = (section: SettingsLanding) => setAsked({ section });
 
   // Shows which button to look for in the app. Never presses it: here it would
   // act on the browser's shots.
@@ -87,8 +104,8 @@ export const Settings: React.FC<SettingsProps> = ({
   };
 
   useEffect(() => {
-    if (landOn !== "data") return;
-    goToData();
+    if (!landOn) return;
+    goToSection(landOn);
     onLanded?.();
     // `onLanded` is deliberately not a dependency: it is a fresh closure every
     // render, and including it would re-run this on every parent render — which
@@ -101,6 +118,12 @@ export const Settings: React.FC<SettingsProps> = ({
     <section className="settings">
       {/* No "Settings" heading of its own: the app header already titles the
           view, and repeating it would put two identical headings on the page. */}
+      <InstallRow
+        shots={shots}
+        profile={profile}
+        appIcon={display.appIcon}
+        onGoToSettings={askFor}
+      />
       <div className="settings-section">
         <h2
           className="settings-section__title"
@@ -115,7 +138,10 @@ export const Settings: React.FC<SettingsProps> = ({
           Your name, when you started T, and how often you take it. All
           optional, and all stored only on this device.
         </p>
-        <JourneySettings headingRef={journeyHeadingRef} />
+        <JourneySettings
+          headingRef={journeyHeadingRef}
+          underSchedule={<EarlierShots idPrefix="journey" />}
+        />
       </div>
 
       {/* Right after "Your journey": it is about what you log, which is closer
@@ -136,12 +162,19 @@ export const Settings: React.FC<SettingsProps> = ({
       {/* After the bleeding and cramping section, before Saved values: how the
           app looks is closer to everyday use than renaming values or backups. */}
       <div className="settings-section">
-        <h2 className="settings-section__title">Appearance</h2>
+        <h2
+          className="settings-section__title"
+          ref={appearanceHeadingRef}
+          tabIndex={-1}
+        >
+          Appearance
+        </h2>
         <AppearanceSettings
           display={display}
+          onGoToSettings={askFor}
           onGoToData={(which) => {
             setCopy(which);
-            goToData();
+            goToSection("data");
           }}
         />
       </div>
@@ -172,7 +205,7 @@ export const Settings: React.FC<SettingsProps> = ({
         </h2>
         {copy === "installed" && (
           <p className="settings-section__desc wrong-copy" id={wrongCopyId}>
-            You’re in the browser. If you’ve added the app to your home screen,
+            You’re in the browser. If you’ve added the app to the home screen,
             it keeps its own shots separate. To{" "}
             <button
               type="button"
@@ -207,9 +240,15 @@ export const Settings: React.FC<SettingsProps> = ({
           </p>
         )}
         <p className="settings-section__desc">
-          Export a backup to move or restore your entries, or a CSV to share
-          with a provider. Importing a backup replaces what&apos;s on this
-          device.
+          Totally private: your shots are only saved on this device. Deleting
+          the app can delete them too, so export a backup first.
+          {isOnHomeScreen() && appKeepsItsOwnShots() && (
+            <>
+              {" "}
+              Shots you logged in Safari are still there. Export a backup from
+              the website, then import it here.
+            </>
+          )}
         </p>
         <DataManagement
           shots={shots}

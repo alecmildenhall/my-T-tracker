@@ -7,7 +7,7 @@
 // reader hears "1 of 3" without anything hand-rolled. Each choice is a card
 // with a small picture: a page swatch for the themes, the drawing itself for
 // the icons. The pictures are decoration; the words carry the meaning.
-import React, { useId, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import {
   APPEARANCES,
   APP_ICONS,
@@ -15,6 +15,8 @@ import {
   type Appearance,
 } from "../utils/appearance";
 import { appKeepsItsOwnShots, appPage, isOnHomeScreen } from "../utils/device";
+import { InstallSheet } from "./InstallSheet";
+import type { SettingsLanding } from "./Settings";
 import type { UseDisplaySettings } from "../hooks/useDisplaySettings";
 
 const Swatch: React.FC<{ id: Appearance }> = ({ id }) => (
@@ -46,10 +48,12 @@ type GoToData = (copy: BackupCopy) => void;
  *  browser's steps are ones to follow in the app. Their links show where the
  *  buttons are, and Your data then says that the ones here use the browser's
  *  shots. */
-const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
-  id,
-  onGoToData,
-}) => {
+const IconHint: React.FC<{
+  id: string;
+  onGoToData: GoToData;
+  appIcon: AppIconId;
+  onGoToSettings: (section: SettingsLanding) => void;
+}> = ({ id, onGoToData, appIcon, onGoToSettings }) => {
   const [showSteps, setShowSteps] = useState(false);
   const stepsLink = useId();
   const separate = appKeepsItsOwnShots();
@@ -69,6 +73,20 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
     separate ? otherCopy : "this",
   );
 
+  // The same steps the row on Home shows, so adding the app is explained once.
+  const [adding, setAdding] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const addAppLink = (
+    <button
+      ref={addRef}
+      type="button"
+      className="text-link"
+      onClick={() => setAdding(true)}
+    >
+      add the app to the home screen
+    </button>
+  );
+
   const page = appPage();
   const address = <span className="icon-steps__address">{page.address}</span>;
   // Last, because it also deletes these steps when they're read in the app. An
@@ -77,7 +95,7 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
     <>
       <li>Open the new app. In Settings, {importLink}.</li>
       <li>
-        Once you see your shots in the new app, delete the old one from your home
+        Once you see your shots in the new app, delete the old one from the home
         screen. This also deletes every shot saved in it, which is why you moved
         them first.
       </li>
@@ -89,12 +107,12 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
     steps = (
       <>
         <li>
-          Open the app from your home screen. In Settings,{" "}
+          Open the app from the home screen. In Settings,{" "}
           {dataLink("export a JSON backup", "installed")}.
         </li>
         <li>
-          Come back to this page, pick your icon here and add the app to your
-          home screen again.
+          Come back to this page, pick your icon here and{" "}
+          {addAppLink} again.
         </li>
         {importThenDelete}
       </>
@@ -110,8 +128,9 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
           <a className="text-link" href={`x-safari-${page.href}`}>
             Open this app’s page in Safari
           </a>
-          , pick your icon in Settings there and add the app to your home screen
-          again. The address is {address}.
+          , pick your icon in Settings there and{" "}
+          {addAppLink} again. The
+          address is {address}.
         </li>
         {importThenDelete}
       </>
@@ -121,7 +140,7 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
     steps = (
       <>
         <li>
-          Pick your icon here, then give it a day or two to change on your home
+          Pick your icon here, then give it a day or two to change on the home
           screen.
         </li>
         <li>
@@ -133,13 +152,14 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
           <li>Open your browser, go to {address} and keep that page open.</li>
         )}
         <li>
-          Delete the app from your home screen. This can also delete your shots,
+          Delete the app from the home screen. This can also delete your shots,
           which is why you made a backup in step 2.
         </li>
         <li>
           {installed
-            ? "On the page in your browser, pick your icon in Settings and add the app again."
-            : "Come back to this page, pick your icon here and add the app again."}
+            ? "On the page in your browser, pick your icon in Settings and "
+            : "Come back to this page, pick your icon here and "}
+          {addAppLink} again.
         </li>
         <li>If your shots are missing, {importLink}.</li>
       </>
@@ -148,7 +168,7 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
   return (
     <>
       <p className="settings-section__desc" id={id}>
-        Pick your icon before you add the app to your home screen. Already added
+        Pick your icon before you add the app to the home screen. Already added
         it?{" "}
         <button
           type="button"
@@ -169,6 +189,17 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
           {steps}
         </ol>
       )}
+      {adding && (
+        <InstallSheet
+          shots={[]}
+          profile={{}}
+          appIcon={appIcon}
+          stepsOnly
+          onClose={() => setAdding(false)}
+          onGoToSettings={onGoToSettings}
+          returnFocusRef={addRef}
+        />
+      )}
     </>
   );
 };
@@ -176,11 +207,13 @@ const IconHint: React.FC<{ id: string; onGoToData: GoToData }> = ({
 interface AppearanceSettingsProps {
   display: UseDisplaySettings;
   onGoToData: GoToData;
+  onGoToSettings: (section: SettingsLanding) => void;
 }
 
 export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
   display,
   onGoToData,
+  onGoToSettings,
 }) => {
   const name = useId();
   const iconName = useId();
@@ -214,7 +247,12 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
       </div>
 
       <h3 className="settings-subtitle">App icon</h3>
-      <IconHint id={iconHint} onGoToData={onGoToData} />
+      <IconHint
+        id={iconHint}
+        onGoToData={onGoToData}
+        appIcon={display.appIcon}
+        onGoToSettings={onGoToSettings}
+      />
       <div
         role="radiogroup"
         aria-label="App icon"

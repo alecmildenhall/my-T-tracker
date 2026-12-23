@@ -181,6 +181,19 @@ describe("theme tokens", () => {
       }
     });
 
+    it("keeps the row that offers the app readable", () => {
+      for (const [text, surface] of [
+        ["--offer-title", "--offer"],
+        ["--offer-title", "--offer-button"],
+        ["--text", "--offer"],
+      ]) {
+        expect(
+          contrast(hex(theme, text), hex(theme, surface)),
+          `${text} on ${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
     it("keeps text on the primary button readable", () => {
       expect(
         contrast(hex(theme, "--on-accent"), hex(theme, "--accent")),

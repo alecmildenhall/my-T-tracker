@@ -325,7 +325,7 @@ export const DataManagement: React.FC<DataManagementProps> = ({
           className={`secondary-button${flashed === "csv" ? " secondary-button--flash" : ""}`}
           onClick={handleExportCsv}
         >
-          {flashed === "csv" ? "✓ Exported" : "Export CSV"}
+          {flashed === "csv" ? "✓ Exported" : "Export spreadsheet (CSV)"}
         </button>
         <button
           ref={exportButtonRef}
@@ -357,10 +357,7 @@ export const DataManagement: React.FC<DataManagementProps> = ({
       </div>
 
       <p className="data-warning">
-        Backups are <b>not encrypted</b> — anyone who opens the file can read
-        your entries and your profile.
-        Save them somewhere private, and only import files you exported
-        yourself.
+        Backups are <b>not encrypted</b>, so save them somewhere private.
       </p>
 
       {/* ALWAYS mounted, empty while idle. A live region announces CHANGES to
