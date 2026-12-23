@@ -5,6 +5,7 @@
 // in your right glute."), to keep Trends from piling up charts.
 import React, { useRef, useState } from "react";
 import { PinLane } from "./TrendsPin";
+import { useWidth } from "./trendsChart";
 import { useDismiss, restAboveBoxes, BAR_HINT, useLane } from "./trendsCallout";
 import type { ShotEntry } from "../types/shot";
 import {
@@ -17,6 +18,7 @@ import {
   sitePlaces,
   SITE_MEASURES,
   type SiteColumn,
+  type SiteMeasure,
   type SitePlace,
 } from "../utils/trendsSites";
 import { countOfShots } from "../utils/trends";
@@ -47,8 +49,95 @@ function linesOf(places: SitePlace[], width: number): SitePlace[][] {
   return lines;
 }
 
+/** The columns inside each line of boxes, all as wide as on the widest line, so
+ *  a short line stops short. */
+function lineColumns(line: readonly SitePlace[], widest: number): string {
+  const spare = widest - columnsIn(line);
+  return [...line.map((p) => p.sites.length), ...(spare > 0 ? [spare] : [])]
+    .map((n) => `minmax(0, ${n}fr)`)
+    .join(" ");
+}
+
 /** "right glute" → "Right glute", to lead a callout like the charts' dates. */
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/* ----------------------------------------------------- with nothing to draw */
+
+const Key: React.FC<{ measures: readonly SiteMeasure[] }> = ({ measures }) => (
+  <ul className="trends__key">
+    {measures.map((m) => (
+      <li key={m.id}>
+        <span className="trends__swatch" style={{ background: m.colour }} />
+        {m.label}
+      </li>
+    ))}
+  </ul>
+);
+
+/** Boxes for no place in particular, for someone who hasn't logged one. */
+const NO_PLACES = [1, 2].map((n) => ({
+  name: `Shot site ${n}`,
+  sides: ["Left", "Right"],
+}));
+
+/** The boxes with nothing in them (see TrendsEmpty): their own shot sites if
+ *  they have logged any, with an outline where each answer would go. */
+export const EmptySiteChart: React.FC<{ shots?: readonly ShotEntry[] }> = ({ shots }) => {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const lines = shots ? linesOf(sitePlaces(shots), width) : null;
+  const widest = lines ? Math.max(...lines.map(columnsIn)) : 0;
+  const drawn = lines
+    ? lines.map((line) => ({
+        columns: lineColumns(line, widest),
+        places: line.map((p) => ({
+          name: capitalize(p.name),
+          sides: p.sites.map((s) => (s.noPosition ? "No position" : capitalize(s.side))),
+        })),
+      }))
+    : [{ columns: "minmax(0, 1fr) minmax(0, 1fr)", places: NO_PLACES }];
+  return (
+    <div
+      ref={ref}
+      className="trends__emptychart trends__card--sites"
+      aria-hidden="true"
+      data-testid="empty-chart"
+    >
+      <Key measures={SITE_MEASURES} />
+      {drawn.map((line) => (
+        <div key={line.places[0].name} className="sitebars sitebars--places sitebars--empty">
+          <div className="sitebars__axis">
+            <span>All shots</span>
+            <span>Half</span>
+            <span>No shots</span>
+          </div>
+          <div className="sitebars__plot" style={{ gridTemplateColumns: line.columns }}>
+            {line.places.map((place) => (
+              <div key={place.name} className="sitebars__place">
+                <span className="sitebars__name">{place.name}</span>
+                <div className="sitebars__sides">
+                  {place.sides.map((side) => (
+                    <div key={side} className="sitebars__group">
+                      <span className="sitebars__bars">
+                        {SITE_MEASURES.map((m) => (
+                          <span
+                            key={m.id}
+                            className="sitebars__slot"
+                            style={{ borderColor: m.colour }}
+                          />
+                        ))}
+                      </span>
+                      {side && <span className="sitebars__label">{side}</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 /* ------------------------------------------- pain, lumps, soreness by site */
 
@@ -73,6 +162,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             here once you add the shot site and answer those questions when you
             log a shot.
           </p>
+          <EmptySiteChart />
         </section>
       );
     }
@@ -102,6 +192,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           here once you answer the injection pain, soreness or lump questions
           when you log a shot.
         </p>
+        <EmptySiteChart shots={sited} />
       </section>
     );
   }
@@ -129,14 +220,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   return (
     <section className="trends__card trends__card--sites" ref={cardRef}>
       <p className="trends__headline">{siteHeadline(sited)}</p>
-      <ul className="trends__key">
-        {ms.map((m) => (
-          <li key={m.id}>
-            <span className="trends__swatch" style={{ background: m.colour }} />
-            {m.label}
-          </li>
-        ))}
-      </ul>
+      <Key measures={ms} />
       <PinLane
         laneRef={attachLane}
         W={laneW}
@@ -169,15 +253,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           </div>
           <div
             className="sitebars__plot"
-            style={{
-              // A column is as wide on every line, so a short line stops short.
-              gridTemplateColumns: [
-                ...line.map((p) => p.sites.length),
-                ...(columnsIn(line) < widest ? [widest - columnsIn(line)] : []),
-              ]
-                .map((n) => `minmax(0, ${n}fr)`)
-                .join(" "),
-            }}
+            style={{ gridTemplateColumns: lineColumns(line, widest) }}
           >
             {line.map((place) => (
               <div key={place.name} className="sitebars__place">

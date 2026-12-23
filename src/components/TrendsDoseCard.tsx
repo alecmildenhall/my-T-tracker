@@ -16,6 +16,7 @@ import {
 import type { OpenShot } from "./TrendsView";
 import { useRef } from "react";
 import { PinLane } from "./TrendsPin";
+import { EmptyDoseChart } from "./TrendsEmpty";
 import { groupsBySpot, useDismiss } from "./trendsCallout";
 import { doseGroup } from "../utils/trendsGroup";
 
@@ -48,6 +49,7 @@ export const DoseCard: React.FC<{
           A chart of your dose over time appears here once you add the dose when
           you log a shot.
         </p>
+        <EmptyDoseChart shots={shots} today={today} />
       </section>
     );
   }

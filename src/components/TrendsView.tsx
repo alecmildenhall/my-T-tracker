@@ -54,8 +54,9 @@ import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { timingGroup } from "../utils/trendsGroup";
 import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
-import { SiteCompareCard } from "./TrendsSiteCards";
+import { EmptySiteChart, SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
+import { EmptyFieldsChart, EmptyOffDaysChart, EmptyTimingChart } from "./TrendsEmpty";
 
 /** Open a shot's sheet; `from` is the "See this shot" button that asked, so
  *  focus can go back to it. Several cards have one. */
@@ -173,6 +174,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
           <p className="trends__empty">
             {NO_SHOTS_SENTENCE}
           </p>
+          <EmptySiteChart />
         </section>
       ) : (
         <>
@@ -215,6 +217,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
                     or energy felt off around them, appears here once you set
                     your shot schedule.
                   </p>
+                  <EmptyTimingChart shots={inRange} today={today} />
                   <button
                     type="button"
                     className="primary-button trends__action"
@@ -317,6 +320,7 @@ const TimingCard: React.FC<{
             ? "A chart of how close each shot was to its planned day appears here once you log your second shot."
             : "A chart of how close each shot was to its planned day appears here from the next shot you log."}
         </p>
+        <EmptyTimingChart shots={shots} today={today} />
         {earlier > 0 && (
           <>
             <p className="trends__empty">
@@ -608,6 +612,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
           here once you answer “Any days your mood or energy felt off?” when you
           log a shot.
         </p>
+        <EmptyOffDaysChart />
       </section>
     );
   }
@@ -709,6 +714,7 @@ const FieldsCard: React.FC<{
     return (
       <section className="trends__card">
         <p className="trends__empty">{emptyFieldsLine(waiting)}</p>
+        <EmptyFieldsChart fields={waiting} shots={shots} today={today} />
       </section>
     );
   }

@@ -162,6 +162,11 @@ const SEGMENT_LABEL: Record<Exclude<OffDaysPattern, "none">, string> = {
   "most-of-the-time": "Most days",
 };
 
+/** The columns' names in their fixed order, for the chart with no answers. */
+export const EMPTY_ANSWER_LABELS: readonly string[] = OFF_DAYS_PATTERNS.flatMap(
+  (p) => (p === "none" ? [] : [SEGMENT_LABEL[p]]),
+);
+
 /**
  * The mood and energy columns: every off answer in the interval's order, the
  * most common emphasised (all of them on a tie). Never a "Felt fine" column,

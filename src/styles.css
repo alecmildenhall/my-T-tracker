@@ -4860,6 +4860,36 @@ select {
   color: var(--text-muted);
 }
 
+/* A chart with nothing on it yet, under the sentence saying what fills it. */
+.trends__emptychart {
+  margin-top: 0.7rem;
+}
+
+.trends__emptychart + .trends__empty {
+  margin-top: 0.7rem;
+}
+
+.sitebars--empty .sitebars__label,
+.sitebars--empty .sitebars__name {
+  color: var(--text-muted);
+}
+
+/* An outline where a bar would go: the whole height, so it can't be read as
+   an amount. */
+.sitebars__slot {
+  flex: 1;
+  min-width: 6px;
+  max-width: 18px;
+  height: 100%;
+  border: 1px dashed var(--border-control);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.sitebars__slot--wide {
+  max-width: 36px;
+}
+
 /* A button under the sentence in an empty chart card. Filled and centered, so
    it stands out from the card (Alec, 2026-12-23). */
 .trends__action {
