@@ -202,27 +202,27 @@ describe("Settings: App icon", () => {
   // Safari and the installed app keep separate shots. A backup made in Safari
   // would hold Safari's, and the app's would be deleted with it.
   const FROM_THE_BROWSER = [
-    "Open the app from your home screen. In Settings, export a JSON backup.",
-    "Come back to this page, pick your icon here and add the app to your home screen again.",
+    "Open the app from the home screen. In Settings, export a JSON backup.",
+    "Come back to this page, pick your icon here and add the app to the home screen again.",
     "Open the new app. In Settings, import your backup.",
-    "Once you see your shots in the new app, delete the old one from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
+    "Once you see your shots in the new app, delete the old one from the home screen. This also deletes every shot saved in it, which is why you moved them first.",
   ];
   // The new copy starts empty, and deleting the old one deletes its shots and
   // these steps, so that comes last.
   const FROM_THE_APP = [
     "Export a JSON backup.",
-    "Open this app’s page in Safari, pick your icon in Settings there and add the app to your home screen again. The address is localhost:3000.",
+    "Open this app’s page in Safari, pick your icon in Settings there and add the app to the home screen again. The address is localhost:3000.",
     "Open the new app. In Settings, import your backup.",
-    "Once you see your shots in the new app, delete the old one from your home screen. This also deletes every shot saved in it, which is why you moved them first.",
+    "Once you see your shots in the new app, delete the old one from the home screen. This also deletes every shot saved in it, which is why you moved them first.",
   ];
   // Chrome updates an installed app's icon by itself, and won't add the same
   // app twice.
   const BY_ITSELF = [
-    "Pick your icon here, then give it a day or two to change on your home screen.",
+    "Pick your icon here, then give it a day or two to change on the home screen.",
     "If it doesn’t change, export a JSON backup.",
     "Open your browser, go to localhost:3000 and keep that page open.",
-    "Delete the app from your home screen. This can also delete your shots, which is why you made a backup in step 2.",
-    "On the page in your browser, pick your icon in Settings and add the app again.",
+    "Delete the app from the home screen. This can also delete your shots, which is why you made a backup in step 2.",
+    "On the page in your browser, pick your icon in Settings and add the app to the home screen again.",
     "If your shots are missing, import your backup.",
   ];
 
@@ -230,7 +230,7 @@ describe("Settings: App icon", () => {
   const IN_CHROME = [
     ...BY_ITSELF.slice(0, 2),
     BY_ITSELF[3],
-    "Come back to this page, pick your icon here and add the app again.",
+    "Come back to this page, pick your icon here and add the app to the home screen again.",
     BY_ITSELF[5],
   ];
 
@@ -245,7 +245,7 @@ describe("Settings: App icon", () => {
     renderApp();
     goTo("Settings");
     expect(iconHint()).toBe(
-      "Pick your icon before you add the app to your home screen. Already added it? See how to change it.",
+      "Pick your icon before you add the app to the home screen. Already added it? See how to change it.",
     );
     const link = screen.getByRole("button", { name: "See how to change it" });
     const steps = () => screen.queryByRole("list", { name: "See how to change it" });
@@ -319,7 +319,7 @@ describe("Settings: App icon", () => {
   });
 
   const BROWSER_NOTE =
-    /^You’re in the browser\. If you’ve added the app to your home screen, it keeps its own shots separate\. To export or import those, open the app and go to Settings there\.$/;
+    /^You’re in the browser\. If you’ve added the app to the home screen, it keeps its own shots separate\. To export or import those, open the app and go to Settings there\.$/;
 
   it.each([
     ["in the iPhone app", inIPhoneApp, /^export a JSON backup$/i, false],
@@ -392,8 +392,8 @@ describe("Settings: App icon", () => {
     fireEvent.click(screen.getByRole("button", { name: second }));
     expect(screen.getByRole("button", { name: button })).toHaveFocus();
     expect(
-      [...document.querySelectorAll(".secondary-button--pointed")].map((b) => b.textContent),
-    ).toEqual([button]);
+      [...document.querySelectorAll(".secondary-button--pointed")],
+    ).toEqual([screen.getByRole("button", { name: button })]);
   });
 
   it("opens a new copy with the icon it was added with, until another is picked", () => {

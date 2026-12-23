@@ -28,16 +28,7 @@ export const APPEARANCES: ReadonlyArray<{ id: Appearance; label: string }> = [
   { id: "dark", label: "Dark" },
 ];
 
-/** Shot first, and the default: most people want to find a shot tracker fast.
- *  Notebook and Lines and dots don't say what the app is for. Each drawing
- *  stays inside Android's adaptive-icon crop (a centred circle, 80% wide). */
-// Under the build's base path, so the icons still load if the app is served
-// from a sub-folder.
-const iconFile = (name: string) => `${import.meta.env.BASE_URL}icons/${name}`;
-const manifestFile = (id: AppIconId) =>
-  `${import.meta.env.BASE_URL}manifest-${id}.webmanifest`;
-
-export const APP_ICONS: ReadonlyArray<{
+export interface AppIcon {
   id: AppIconId;
   label: string;
   svg: string;
@@ -51,7 +42,18 @@ export const APP_ICONS: ReadonlyArray<{
   /** The page title: the browser tab, history, and an installed app's window
    *  bar. A discreet icon's follows its name for the same reason. */
   pageTitle: string;
-}> = [
+}
+
+/** Shot first, and the default: most people want to find a shot tracker fast.
+ *  Notebook and Lines and dots don't say what the app is for. Each drawing
+ *  stays inside Android's adaptive-icon crop (a centred circle, 80% wide). */
+// Under the build's base path, so the icons still load if the app is served
+// from a sub-folder.
+const iconFile = (name: string) => `${import.meta.env.BASE_URL}icons/${name}`;
+const manifestFile = (id: AppIconId) =>
+  `${import.meta.env.BASE_URL}manifest-${id}.webmanifest`;
+
+export const APP_ICONS: ReadonlyArray<AppIcon> = [
   {
     id: "shot",
     label: "Shot",
@@ -80,6 +82,9 @@ export const APP_ICONS: ReadonlyArray<{
     pageTitle: "Tracker",
   },
 ];
+
+export const appIconFor = (id: AppIconId): AppIcon =>
+  APP_ICONS.find((i) => i.id === id) ?? APP_ICONS[0];
 
 /** Each theme's page color: the browser bar (theme-color) and the canvas an
  *  overscroll bounce shows. Must equal `--bg` in styles.css (tested). */
@@ -154,7 +159,7 @@ function linkTag(doc: Document, rel: string): HTMLLinkElement {
  *  and takes its icon from Safari's own Settings, not the installed app's, so
  *  the Settings hint there says to back up first and choose it in Safari. */
 export function applyAppIcon(id: AppIconId, doc: Document = document): void {
-  const icon = APP_ICONS.find((i) => i.id === id) ?? APP_ICONS[0];
+  const icon = appIconFor(id);
   const tab = linkTag(doc, "icon");
   tab.type = "image/svg+xml";
   tab.setAttribute("href", icon.svg);

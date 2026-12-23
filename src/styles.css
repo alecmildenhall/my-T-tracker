@@ -97,6 +97,10 @@
   --chart-grid: rgba(43, 38, 34, 0.1);
   --chart-selected: #2b2622;
   --chart-select-wash: rgba(139, 132, 125, 0.14);
+  /* The row that offers the app: tinted, so it is noticed without shouting. */
+  --offer: #f9e3b4;
+  --offer-title: #2b2622;
+  --offer-button: #fffdf8;
 }
 
 :root[data-theme="dark"] {
@@ -114,7 +118,7 @@
   --border-subtle: #332e29;
   --border-control: #7f776f;
   --text: #f1ece5;
-  --text-muted: #a99f94;
+  --text-muted: #c2b8ad;
   --accent: #6cc4b9;
   --accent-engaged: #8ad3ca;
   --accent-soft: #1d3330;
@@ -158,6 +162,9 @@
   --chart-grid: rgba(241, 236, 229, 0.08);
   --chart-selected: #ffffff;
   --chart-select-wash: rgba(169, 159, 148, 0.12);
+  --offer: #302b27;
+  --offer-title: #f2cf87;
+  --offer-button: #302b27;
 }
 
 *,
@@ -939,11 +946,6 @@ select {
   gap: 0.5rem;
   padding-top: 0.7rem;
   border-top: 1px solid var(--border-subtle);
-}
-
-.first-shot-card__done .field-hint {
-  margin-bottom: 0;
-  text-align: center;
 }
 
 /* Full width, filled, label centred. A left-aligned outline button read as one
@@ -1973,6 +1975,42 @@ select {
 .data-actions .secondary-button {
   width: 100%;
   min-height: 44px;
+}
+
+/* An icon, then the name with what it is for underneath. */
+.data-action {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--bg-card-soft);
+  text-align: left;
+}
+
+.data-action svg {
+  grid-row: 1 / 3;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.data-action__name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.data-action__hint {
+  font-size: 0.82rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-muted);
 }
 
 /* Confirmed-export state: mirrors the reuse chip's selected accent look. */
@@ -3709,15 +3747,6 @@ select {
   outline-offset: 2px;
 }
 
-/* "6 shots" under each site's name: how much each column is out of. */
-.sitebars__n {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--text-muted);
-  text-align: center;
-}
-
 .trends__basis {
   margin: 0.75rem 0 0;
   font-size: 0.82rem;
@@ -3873,6 +3902,99 @@ select {
   color: var(--text);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+/* The shot site chart: a shaded box per place on the body, its name on top and
+   a group of columns per side. Names, bars and labels share rows across boxes,
+   so the bars stay level when a long name wraps. */
+.trends__card--sites .trends__key {
+  gap: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.sitebars--places {
+  --plot: 88px;
+  grid-template-rows: auto auto;
+  row-gap: 0;
+  margin-top: 0.35rem;
+}
+
+.sitebars--places + .sitebars--places {
+  margin-top: 0.7rem;
+}
+
+.sitebars--places .sitebars__axis {
+  grid-row: 2;
+  height: calc(var(--plot) + 12px);
+}
+
+.sitebars--places .sitebars__plot {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  grid-template-rows: subgrid;
+  gap: 0 8px;
+}
+
+.sitebars__place {
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  padding: 5px 4px 6px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
+.sitebars__name {
+  align-self: end;
+  padding-bottom: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sitebars__label--whole {
+  overflow-wrap: normal;
+}
+
+.sitebars__sides {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.sitebars--places .sitebars__group {
+  border-radius: 0;
+}
+
+.sitebars--places .sitebars__bars {
+  position: relative;
+  height: var(--plot);
+  padding: 0 6px;
+  gap: 2px;
+  background: linear-gradient(var(--border-subtle), var(--border-subtle)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--border-subtle), var(--border-subtle)) 0 calc(var(--plot) / 2) / 100% 1px
+      no-repeat;
+}
+
+.sitebars--places .sitebars__bar {
+  max-width: 18px;
+}
+
+.sitebars--places .sitebars__label {
+  margin-top: 4px;
+}
+
+/* Where every answer was no, so a row of stubs doesn't read as missing. */
+.sitebars__none {
+  position: absolute;
+  inset: auto 0 6px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--text-muted);
 }
 
 .dose__line {
@@ -4254,4 +4376,563 @@ select {
 .shot-list-item__actions .secondary-button--danger:active {
   border-color: var(--danger-engaged-border);
   background: var(--danger-engaged-bg);
+}
+
+/* ---- Adding the app to the home screen -------------------------------- */
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The one slim row that offers it, on Home and in Settings. Its reason, on an
+   iPhone, sits under a line across the full width. */
+.install-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radius-lg);
+  background: var(--offer);
+}
+
+.settings > .install-row {
+  margin-bottom: 1.25rem;
+}
+
+.install-row__icon {
+  flex: none;
+  border-radius: 10px;
+}
+
+.install-row__title {
+  flex: 1 1 6.5rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+  color: var(--offer-title);
+}
+
+.install-row__how {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 0.75rem;
+  color: var(--offer-title);
+  background: var(--offer-button);
+  border-color: var(--offer-title);
+}
+
+.install-row__why {
+  flex: 1 0 100%;
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-control);
+  /* Two full lines on most iPhones; evened-out lines took a third (Alec,
+     2026-12-23). */
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.install-row__why b {
+  font-weight: 800;
+}
+
+/* A first visit in a phone's browser: what the app is, with an example. */
+.welcome-card {
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  text-align: center;
+}
+
+.welcome-card__title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.welcome-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-wrap: balance;
+  color: var(--text-muted);
+}
+
+.welcome-example {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+.welcome-example figcaption {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.welcome-example__tag {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.welcome-example__key {
+  margin: 0.35rem 0 0.5rem;
+  gap: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.welcome-example__places {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.welcome-example__place {
+  padding: 5px 4px 6px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.welcome-example__place b {
+  font-size: 0.8rem;
+}
+
+.welcome-example__sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 6px;
+}
+
+.welcome-example__bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--chart-baseline);
+}
+
+.welcome-example__bars > span {
+  width: 11px;
+  border-radius: 3px 3px 0 0;
+}
+
+/* The steps. */
+.segments--three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.install-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 1.1rem calc(2rem + var(--safe-bottom, 0px));
+}
+
+.install-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.install-error {
+  margin: 0.5rem 0 0;
+  font-size: 0.88rem;
+  color: var(--danger);
+}
+
+
+
+.install-steps {
+  margin: 0;
+  padding-left: 1.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  line-height: 1.5;
+}
+
+.install-steps li {
+  padding-left: 0.2rem;
+}
+
+.install-steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.install-export {
+  display: flex;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.install-glyph {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.install-note {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.install-note--move {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.9rem;
+}
+
+.install-sub {
+  margin: 0.25rem 0 -0.4rem;
+  font-size: 1rem;
+}
+
+.install-steps li > .install-pic {
+  margin-top: 0.55rem;
+}
+
+.install-pic {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--text);
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.install-pic .install-glyph {
+  stroke: var(--text-muted);
+}
+
+.install-hit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 0.15rem 0.35rem;
+}
+
+.install-hit .install-glyph {
+  stroke: var(--accent);
+}
+
+.pic-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pic-address {
+  flex: 1;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+}
+
+.pic-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.pic-menu > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.pic-menu > span:last-child {
+  border-bottom: 0;
+}
+
+/* The ringed row keeps its whole ring, last or not. */
+.pic-menu > .install-hit {
+  border: 2px solid var(--accent);
+}
+
+.pic-row {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.pic-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pic-link {
+  color: var(--accent);
+}
+
+.install-hit .pic-link {
+  font-weight: 700;
+}
+
+.pic-app {
+  display: flex !important;
+  justify-content: flex-start !important;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.pic-app img,
+.pic-icon img {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 7px;
+}
+
+.pic-switch {
+  width: 2.1rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--success);
+  position: relative;
+}
+
+.pic-switch::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: calc(1.25rem - 4px);
+  height: calc(1.25rem - 4px);
+  border-radius: 50%;
+  background: var(--switch-knob);
+}
+
+.pic-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 2.4rem);
+  gap: 0.8rem;
+  align-items: center;
+}
+
+.pic-grid > span:not(.install-hit) {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 9px;
+  background: var(--surface-subtle);
+}
+
+.pic-icon {
+  padding: 0.15rem;
+  justify-content: center;
+}
+
+.pic-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pic-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  align-items: center;
+}
+
+.install-note--tip {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.install-note--tip b {
+  color: var(--text);
+  font-weight: 800;
+}
+
+/* After --move, whose background it replaces. */
+.install-note--bring {
+  background: var(--offer);
+}
+
+.install-note--bring b {
+  color: var(--offer-title);
+}
+
+/* ---- The setup card ---------------------------------------------------- */
+
+/* Its title folds the whole card into one line, and opens it again. */
+.setup-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.setup-fold__inside {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.setup-fold svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease;
+}
+
+.setup-fold[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-fold svg {
+    transition: none;
+  }
+}
+
+.setup-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* The questions lay out as if they were the card's own children. */
+.setup-body {
+  display: contents;
+}
+
+.setup-body[hidden] {
+  display: none;
+}
+
+.first-shot-card:has(.setup-body[hidden]) {
+  padding-block: 0.7rem;
+}
+
+/* "Use this for my earlier shots too", under the schedule question. The class
+   is repeated to outweigh the rules that stack a card's or a panel's labels
+   above their fields. */
+.earlier.earlier.earlier {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.65rem;
+  height: auto;
+  min-height: max-content;
+  margin-top: 0.7rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.earlier.earlier.earlier input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.earlier__why {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* A chart with nothing on it yet, under the sentence saying what fills it. */
+.trends__emptychart {
+  margin-top: 0.7rem;
+}
+
+.trends__emptychart + .trends__empty {
+  margin-top: 0.7rem;
+}
+
+.sitebars--empty .sitebars__label,
+.sitebars--empty .sitebars__name {
+  color: var(--text-muted);
+}
+
+/* An outline where a bar would go: the whole height, so it can't be read as
+   an amount. */
+.sitebars__slot {
+  flex: 1;
+  min-width: 6px;
+  max-width: 18px;
+  height: 100%;
+  border: 1px dashed var(--border-control);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.sitebars__slot--wide {
+  max-width: 36px;
+}
+
+/* A button under the sentence in an empty chart card. Filled and centered, so
+   it stands out from the card (Alec, 2026-12-23). */
+.trends__action {
+  display: flex;
+  margin: 0.9rem auto 0;
+}
+
+.trends__action + .trends__empty,
+.trends__empty + .trends__empty {
+  margin-top: 0.6rem;
 }

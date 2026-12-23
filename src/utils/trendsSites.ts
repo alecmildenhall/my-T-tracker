@@ -40,6 +40,59 @@ export function sitesUsed(shots: readonly ShotEntry[]): SiteRef[] {
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
+export interface SiteColumn extends SiteRef {
+  /** The position as typed ("left"), or "" when none was given. */
+  side: string;
+  /** No position, in a place where other shots have one. These are kept in
+   *  their own column: they could belong to either side, and dropping them
+   *  would hide shots (Alec, 2026-12-23). */
+  noPosition: boolean;
+}
+
+export interface SitePlace {
+  /** The place on the body, as typed most recently ("stomach"). */
+  name: string;
+  sites: SiteColumn[];
+}
+
+const tidy = (t: string | undefined) => (t ?? "").trim().replace(/\s+/g, " ");
+
+/** The sites used, grouped by the place on the body they belong to. Places and
+ *  sides are alphabetical, for the reason `sitesUsed` gives, with the shots
+ *  that have no position last. */
+export function sitePlaces(shots: readonly ShotEntry[]): SitePlace[] {
+  const places = new Map<string, SitePlace>();
+  for (const ref of sitesUsed(shots)) {
+    const here = shots.filter((s) => siteOf(s)?.key === ref.key);
+    // "left thigh" typed as the site is the same column as "left" and "thigh",
+    // so a shot that split them says which part is the place.
+    const from = here.filter((s) => tidy(s.injectionSitePosition)).at(-1) ?? here.at(-1)!;
+    const name = tidy(from.injectionSite);
+    const key = name.toLowerCase();
+    if (!places.has(key)) {
+      const latest = shots.filter((s) => tidy(s.injectionSite).toLowerCase() === key).at(-1);
+      places.set(key, { name: tidy(latest?.injectionSite), sites: [] });
+    }
+    places.get(key)!.sites.push({
+      ...ref,
+      side: tidy(from.injectionSitePosition),
+      noPosition: false,
+    });
+  }
+  const all = [...places.values()];
+  for (const p of all) {
+    if (p.sites.length > 1) {
+      p.sites = p.sites.map((s) => ({ ...s, noPosition: s.side === "" }));
+    }
+    p.sites.sort(
+      (a, b) =>
+        Number(a.noPosition) - Number(b.noPosition) ||
+        a.side.toLowerCase().localeCompare(b.side.toLowerCase()),
+    );
+  }
+  return all.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+}
+
 /** "Your last shot was on Dec 17, in your right thigh." for Home: the most
  *  recent shot by date and time, its date without this year's year, and its
  *  site when THAT shot has one. An older shot's site is never offered in its
@@ -182,10 +235,11 @@ const listJoin = (a: string[]) =>
  * left glute." Leads with what is measured, since the chart has no title
  * (Alec, 2026-12-20), in the fixed order pain, lumps, soreness. A site is named for a measure only when it alone has the
  * highest share, and only when that share is above zero. With a single site
- * there is nothing to compare, so it says the counts instead.
+ * there is nothing to compare, so it says the counts instead. Shots with no
+ * position, beside ones that have one, are "stomach shots with no position".
  */
 export function siteHeadline(shots: readonly ShotEntry[]): string {
-  const used = sitesUsed(shots);
+  const used = sitePlaces(shots).flatMap((p) => p.sites);
   const sited = shots.filter((s) => siteOf(s) !== null);
   const ms = measuresAnswered(sited);
   if (used.length < 2) {
@@ -213,11 +267,12 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
   // Measure first: "Pain was most common in your left thigh, and lumps and
   // soreness in your right glute." Groups follow the fixed measure order.
   const clauses = [...winners.entries()].map(([key, led], i) => {
-    const label = used.find((u) => u.key === key)!.label;
+    const site = used.find((u) => u.key === key)!;
+    const where = site.noPosition ? `${site.label} shots with no position` : `your ${site.label}`;
     const subject = listJoin(led.map((m) => m.noun));
-    if (i > 0) return `${subject} in your ${label}`;
+    if (i > 0) return `${subject} in ${where}`;
     const verb = led.length > 1 || led[0].plural ? "were" : "was";
-    return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} most common in your ${label}`;
+    return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} most common in ${where}`;
   });
   const last = clauses.pop()!;
   return clauses.length ? `${clauses.join(", ")}, and ${last}.` : `${last}.`;

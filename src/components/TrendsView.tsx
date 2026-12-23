@@ -6,10 +6,12 @@
 // being folded into "fine". The wording and layout were settled in an
 // interactive prototype before any of this was built; the strings live in
 // utils/trends.ts so they are pinned by unit tests.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { OffDaysPattern, ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
+import { planEarlierShots } from "../utils/earlierShots";
+import { handOffFocus } from "../utils/focus";
 import { todayLocalISO } from "../utils/datetime";
 import {
   availableRanges,
@@ -51,9 +53,10 @@ import {
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { timingGroup } from "../utils/trendsGroup";
-import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
+import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
+import { EmptyFieldsChart, EmptyOffDaysChart, EmptyTimingChart } from "./TrendsEmpty";
 
 /** Open a shot's sheet; `from` is the "See this shot" button that asked, so
  *  focus can go back to it. Several cards have one. */
@@ -83,6 +86,11 @@ interface TrendsViewProps {
     /** Where the editor should hand focus back: "See this shot". */
     returnTo?: HTMLElement | null,
   ) => void;
+  /** Takes them to the schedule question in Settings. */
+  onSetSchedule?: () => void;
+  /** Saves the shots with planned days added to earlier ones, and the date the
+   *  weeks were counted from. False when the phone refused to. */
+  onAddEarlierShots?: () => boolean;
   /** Pinned in tests; the real app asks the clock. */
   today?: string;
 }
@@ -102,6 +110,8 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
   range,
   onRangeChange,
   onEditShot,
+  onSetSchedule,
+  onAddEarlierShots,
   today = todayLocalISO(),
 }) => {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -119,6 +129,19 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
   // Off hides a field everywhere, answers and all: only the fields switched
   // on are drawn or read out.
   const onFields = fieldsOn(profile);
+  // Shots logged before there was a schedule: they can have a planned day too.
+  const earlier = tracking ? planEarlierShots(shots, profile, today).size : 0;
+  // The button that adds them goes with the empty card, so the chart that takes
+  // its place takes its focus.
+  const justAddedEarlier = useRef(false);
+  useEffect(() => {
+    if (!justAddedEarlier.current) return;
+    justAddedEarlier.current = false;
+    handOffFocus(
+      rootRef.current?.querySelector<HTMLElement>('[role="slider"]'),
+      rootRef,
+    );
+  }, [shots]);
   const openShot = openId ? shots.find((s) => s.id === openId) ?? null : null;
 
   return (
@@ -173,6 +196,10 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
                 totalShots={shots.length}
                 today={today}
                 onOpen={openShotFrom}
+                earlier={onAddEarlierShots ? earlier : 0}
+                onAddEarlier={() => {
+                  justAddedEarlier.current = onAddEarlierShots?.() ?? false;
+                }}
               />
               {/* Under the timing chart, so a rhythm tracker also sees WHEN
                   the off days fell — the one thing the dots can't say. */}
@@ -180,6 +207,25 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
             </>
           ) : (
             <>
+              {/* Only for someone who never answered. "I'd rather not track
+                  this" is an answer, and isn't asked again. */}
+              {onSetSchedule && profile.scheduleMode !== "none" && (
+                <section className="trends__card">
+                  <p className="trends__empty">
+                    A chart of which shots were early or late, and if your mood
+                    or energy felt off around them, appears here once you set
+                    your shot schedule.
+                  </p>
+                  <EmptyTimingChart shots={inRange} today={today} />
+                  <button
+                    type="button"
+                    className="primary-button trends__action"
+                    onClick={onSetSchedule}
+                  >
+                    Set your shot schedule
+                  </button>
+                </section>
+              )}
               <OffDaysCard shots={inRange} tracking={false} />
               <FieldsCard
                 shots={inRange}
@@ -255,7 +301,10 @@ const TimingCard: React.FC<{
   totalShots: number;
   today: string;
   onOpen: OpenShot;
-}> = ({ shots, fields, rolling, totalShots, today, onOpen }) => {
+  /** How many earlier shots could have a planned day but do not. */
+  earlier: number;
+  onAddEarlier: () => void;
+}> = ({ shots, fields, rolling, totalShots, today, onOpen, earlier, onAddEarlier }) => {
   const points = timingPoints(shots);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const { index, props: scrubProps, select, clear } = useScrub(points.map((p) => p.shot.id));
@@ -270,6 +319,23 @@ const TimingCard: React.FC<{
             ? "A chart of how close each shot was to its planned day appears here once you log your second shot."
             : "A chart of how close each shot was to its planned day appears here from the next shot you log."}
         </p>
+        <EmptyTimingChart shots={shots} today={today} />
+        {earlier > 0 && (
+          <>
+            <p className="trends__empty">
+              If you were on this schedule before, your{" "}
+              {earlier === 1 ? "earlier shot" : `${earlier} earlier shots`} can
+              show here too.
+            </p>
+            <button
+              type="button"
+              className="primary-button trends__action"
+              onClick={onAddEarlier}
+            >
+              {earlier === 1 ? "Add my earlier shot" : "Add my earlier shots"}
+            </button>
+          </>
+        )}
       </section>
     );
   }
@@ -532,8 +598,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
 }) => {
   const [picked, setPicked] = useState<OffDaysPattern | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
-  const laneRef = useRef<HTMLDivElement | null>(null);
-  const [laneW, laneWRef] = useLaneWidth();
+  const [laneW, attachLane, laneRef] = useLane();
   useDismiss(cardRef, picked !== null, () => setPicked(null));
   const tally = offDaysTally(shots);
   const segments = offDaysSegments(tally);
@@ -546,6 +611,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
           here once you answer “Any days your mood or energy felt off?” when you
           log a shot.
         </p>
+        <EmptyOffDaysChart />
       </section>
     );
   }
@@ -559,10 +625,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
       {segments.length > 0 && (
         <>
           <PinLane
-            laneRef={(el) => {
-              laneRef.current = el;
-              laneWRef(el);
-            }}
+            laneRef={attachLane}
             W={laneW}
             testId="offdays-callout"
             hint={BAR_HINT}
@@ -650,6 +713,7 @@ const FieldsCard: React.FC<{
     return (
       <section className="trends__card">
         <p className="trends__empty">{emptyFieldsLine(waiting)}</p>
+        <EmptyFieldsChart fields={waiting} shots={shots} today={today} />
       </section>
     );
   }

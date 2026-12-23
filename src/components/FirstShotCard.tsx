@@ -1,7 +1,7 @@
 // src/components/FirstShotCard.tsx
-// The empty state above "Log a shot": the four optional things worth having
-// before there is any history, and a way out for someone who came back to
-// restore a backup.
+// The setup card on Home: the optional things worth having (when you take your
+// shots, your name, when you started T), and a way out for someone who came
+// back to restore a backup.
 //
 // Not a setup wizard, deliberately. The roadmap's rule is a "short, skippable"
 // pointer rather than a wall, and general onboarding advice — which mostly comes
@@ -9,22 +9,21 @@
 // local-only tracker with nothing to convert to. Most people should be able to
 // learn the interface by using it.
 //
-// It goes on its own the moment there is a shot to show, which is the very thing
-// it is asking you to prepare for — so an IMPORT clears it for free, since
-// restoring a backup creates shots.
+// It asks only for what is still missing, and goes when nothing is, or at Done, which waits for an answer about the schedule.
 //
-// That used to be the ONLY way out, on derive-don't-store reasoning: nothing to
-// dismiss, no flag to keep. The argument was sound and the situation it
-// described was not. Someone who does not want to set a cadence has no shot to
-// create either, so the card sat on Home indefinitely with no way to say "not
-// for me" — a screen you cannot dismiss is not a skippable pointer. `Done`
-// therefore stores `firstRunDone` (see `types/profile.ts` for why that flag is
-// not derivable from anything else), and the shot-exists rule survives beside
-// it as a second route rather than the only one.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+// It used to go with the first shot too. That lost the schedule question for
+// good for anyone who logged first and set up later, and for anyone whose shots
+// came in from a backup, and without a schedule Trends has no timing chart. So
+// having shots no longer hides that question (Alec, 2026-12-23). A name and a T
+// start date are theirs to leave out, so once there are shots those two are only
+// asked beside the schedule, never on their own. `Done` stores
+// `firstRunDone` (see `types/profile.ts` for why that flag is not derivable
+// from anything else), so it is still one tap to say "not for me".
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useProfileContext } from "../context/ProfileContext";
 import { handOffFocus } from "../utils/focus";
 import { CadencePicker } from "./CadencePicker";
+import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
 import { CONFIRM_MS } from "../utils/timing";
 import { SHEET_EXIT_MS } from "./Modal";
@@ -35,6 +34,13 @@ import { commitDateDraft } from "../utils/dateDraft";
 interface FirstShotCardProps {
   /** Takes them to Settings, where all of this lives permanently. */
   onGoToSettings: () => void;
+  /** Whether there are shots already, logged or restored. */
+  hasShots?: boolean;
+  /** Shown right under the schedule question. */
+  underSchedule?: React.ReactNode;
+  /** Saves a change to the schedule. The profile's own setter unless the screen
+   *  has more to do with it (see useEarlierShots). */
+  onScheduleChange?: (patch: Partial<Profile>) => void;
   /** Dismiss the card for good. The parent stores the flag AND hands focus on,
    *  because this removes the section the button lives in — see App. */
   /** @param heldFocus whether the card was holding focus as it went. */
@@ -44,6 +50,9 @@ interface FirstShotCardProps {
 export const FirstShotCard: React.FC<FirstShotCardProps> = ({
   onGoToSettings,
   onDone,
+  hasShots = false,
+  underSchedule,
+  onScheduleChange,
 }) => {
   const {
     profile,
@@ -53,44 +62,61 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
   } = useProfileContext();
 
   /**
-   * Nothing left to ask? Then this card has nothing to offer.
+   * Only what is still missing. Each question is asked until it has an answer,
+   * and with nothing left to ask there is no card.
    *
-   * Someone who opens Settings first and fills it in came back to Home and met
-   * a "Before your first shot" card with every field already populated — a
-   * setup prompt for setup they had just finished.
-   *
-   * EVERY field, not merely one, and the difference is a regression avoided
-   * rather than a nicety. `hasProfileData` was the obvious check and is wrong
-   * here: type a name into this card, wander to History, come back, and the
-   * card you were half way through would be gone, with the rest of it reachable
-   * only from Settings. The card is useless exactly when it can ask nothing new.
-   *
-   * SNAPSHOT at mount, never live — typing into the card writes to the profile
-   * immediately, so a live check would make the card vanish under the person
-   * using it, mid-keystroke. Home unmounts when you leave it, so this re-arms on
-   * every return, which is exactly when the answer can have changed.
+   * SNAPSHOT at mount, never live: typing into the card writes to the profile
+   * immediately, so a live check would make a question vanish under the person
+   * answering it, mid-keystroke. Home unmounts when you leave it, so this
+   * re-arms on every return, which is exactly when the answer can have changed.
    */
-  const [alreadySetUp] = useState(
-    () =>
-      profile.preferredName !== undefined &&
-      profile.startDate !== undefined &&
-      // ANSWERED, not merely started. `pickMode` stores `scheduleMode` the
-      // instant a rhythm is tapped, before the days or the weeks exist — so
-      // "a mode string is present" was true of a cadence that plans nothing.
-      // Tap "On certain days", leave, and the card hid itself forever over an
-      // answer it had only half received, leaving Settings as the only way back.
-      //
-      // This guard matters MORE than when it was written. It used to note that
-      // the picker's own notice ("Add how many weeks to plan your shot dates")
-      // went with the card; that notice has since been removed outright, so a
-      // half-answered cadence is now silent on every surface.
-      //
-      // "I'd rather not track this" is a complete answer with no fields to
-      // fill, which is why it is named rather than inferred from the values.
-      (profile.scheduleMode === "none" ||
-        effectiveScheduleMode(profile) !== "none"),
-  );
-
+  const [needs] = useState(() => ({
+    // ANSWERED, not merely started. `pickMode` stores `scheduleMode` the
+    // instant a rhythm is tapped, before the days or the weeks exist, so "a
+    // mode string is present" was true of a schedule that plans nothing.
+    //
+    // "I'd rather not track this" is a complete answer with no fields to fill,
+    // which is why it is named rather than inferred from the values.
+    schedule:
+      profile.scheduleMode !== "none" &&
+      effectiveScheduleMode(profile) === "none",
+    name: profile.preferredName === undefined,
+    start: profile.startDate === undefined,
+  }));
+  // No Done until the schedule is answered, because without one there is no timing chart
+  // and one stray tap would lose the question for good. The way to say no is an
+  // answer in the picker, "I'd rather not track this", never an ✕ or a "Not
+  // now", which can't tell "later" from "never" (Alec, 2026-12-23). LIVE, unlike
+  // `needs`: it asks whether they have answered by now.
+  // The number counts as it is typed, not once it is saved on leaving the box:
+  // Done appearing right then moved Log a shot out from under the click on it.
+  const [typed, setTyped] = useState<number | undefined>();
+  const scheduleUnanswered =
+    needs.schedule &&
+    profile.scheduleMode !== "none" &&
+    effectiveScheduleMode({
+      ...profile,
+      intervalDays: typed ?? profile.intervalDays,
+    }) === "none";
+  const missing = [
+    needs.schedule && "shot schedule",
+    needs.name && "name",
+    needs.start && "T start date",
+  ].filter((m) => m !== false);
+  const title =
+    missing.length === 3 && !hasShots
+      ? "Before your first shot"
+      : missing.length > 1
+        ? "Finish setting up"
+        : `${needs.schedule ? "Set" : "Add"} your ${missing[0]}`;
+  // Folded, one line says what is inside. A single question is its own title.
+  const inside =
+    missing.length > 1
+      ? `Your ${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`
+      : null;
+  const [open, setOpen] = useState(true);
+  const titleId = useId();
+  const bodyId = useId();
 
   // Follow the profile when it changes underneath this card, the way the same
   // field in JourneySettings does. `useLocalStorage` subscribes to cross-tab
@@ -289,233 +315,278 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
     return () => window.clearTimeout(t);
   }, [dismissal]);
 
+  // With shots logged, only a missing schedule keeps the card. Someone who left
+  // their name or start date blank has seen the questions and chosen, and "I'd
+  // rather not track this" is how they say the same about the schedule.
+  // Remembered, so deleting every shot doesn't bring it back.
+  const finished = hasShots && !needs.schedule;
+  useEffect(() => {
+    if (finished) onDoneRef.current(false);
+  }, [finished]);
+
   // After every hook, never before: bailing early would change the hook order
   // between renders, which React forbids outright.
-  if (alreadySetUp) return null;
+  if (missing.length === 0 || finished) return null;
 
   return (
     <section
       ref={rootRef}
-      className={`first-shot-card${
+      className={`first-shot-card first-shot-card--folds${
         dismissal === "leaving" ? " first-shot-card--leaving" : ""
       }`}
+      aria-labelledby={titleId}
     >
       {/* `tabIndex={-1}` so "Remove start date" can hand focus here when it
           takes itself away. It never joins the tab order. */}
       <h2 className="first-shot-card__title" ref={titleRef} tabIndex={-1}>
-        Before your first shot
-      </h2>
-      {/* The "it's all optional" line leads, rather than closing the card.
-          Marking every field individually is what you do when SOME are
-          required — here none are, so one sentence at the top says it once for
-          all four, and there is nothing left for a footer to repeat. It also
-          has to be read BEFORE the questions to do its job: a reassurance
-          underneath four fields arrives after the moment someone decides
-          whether they are obliged to answer them. */}
-      <p className="first-shot-card__intro">
-        {/* <strong>, not <em>: bold over italics is the accessibility call,
-            since slanted shapes slow word recognition and are worst for the
-            readers most likely to need the reassurance — and <strong> is the
-            element screen readers convey as importance, where <b> is styling
-            only. Emphasis carried by weight AND contrast, the same pair the
-            label hierarchy on this card already uses, because at 0.8rem a
-            weight change alone is easy to miss.
-
-            One word, not two. Emphasis works by contrast, so bolding a third of
-            a six-word sentence spends it — and "All" still scopes the claim
-            perfectly well unbolded, sitting right beside the word that carries
-            it. */}
-        All <strong>optional</strong> — revisit anytime in Settings.
-      </p>
-
-      <div className="first-shot-card__field">
-        <label className="form-column">
-          What should the app call you?
-          <input
-            type="text"
-            value={profile.preferredName ?? ""}
-            onChange={(e) => setPreferredName(e.target.value || undefined)}
-            placeholder="Your name, or anything you like"
-            autoComplete="off"
-          />
-        </label>
-      </div>
-
-      <div className="first-shot-card__field">
-        {/* `htmlFor` rather than a wrapping <label>, so the hint can sit between
-            the question and the control without joining the field's accessible
-            name — text inside a <label> becomes part of it, which would rename
-            this field to "When did you start T? Marks milestones along the
-            way…". The log sheet's Date field already carries this restructure,
-            for the same reason. */}
-        <label htmlFor="first-shot-start">When did you start T?</label>
-        <p className="field-hint" id="first-shot-start-hint">
-          Marks milestones, like your first year on T.
-        </p>
-        <div className="form-column">
-          {/* Deliberately UNBOUNDED, and validated with `isRealDate` rather than
-              `toShotDate` — matching the same field in Settings. This is a fact
-              about someone's life, not a shot: civilDate.ts's own header says the
-              shot range must not be applied here, and the README supports setting
-              a future date to plan ahead. Bounding it here meant one field with
-              two boundaries, where a start date more than a year out was silently
-              reverted in this card and accepted in Settings. */}
-          <input
-            id="first-shot-start"
-            ref={startFieldRef}
-            type="date"
-            value={startDraft}
-            aria-describedby="first-shot-start-hint"
-            onChange={(e) => setStartDraft(e.target.value)}
-            // An emptied field CLEARS, and this card and Settings agree on
-            // that — they have drifted apart on this exact question before,
-            // which is worse than either answer alone. `commitDateDraft` holds
-            // the reasoning and the measurements: `badInput` separates a field
-            // emptied outright from one part-way through being retyped, so
-            // "Reset" in the native picker finally does what it says.
-            //
-            // It matters more here than in Settings. This card has no "Remove
-            // start date" control, so before this an answer given on it could
-            // not be taken back at all — name and interval both cleared, and the
-            // date alone was permanent, on the one screen someone meets before
-            // they know Settings exists.
-            // The LIVE element value, not the draft. On iOS the picker's
-            // own Reset either fires NO change event (WebKit, time inputs) or
-            // fires one carrying the PREVIOUS value (WebKit, date inputs) —
-            // both documented React issues — so the draft is stale by exactly
-            // the amount that matters, and the old value round-trips straight
-            // back. By blur the picker has closed and the element itself is
-            // correct, which is the workaround those reports land on: read the
-            // input, not the event.
-            onBlur={(e) => {
-              const live = e.target.value;
-              const commit = commitDateDraft(live, e.target.validity.badInput);
-              if (commit.action === "set") {
-                setStartDraft(commit.date);
-                setStartDate(commit.date);
-              } else if (commit.action === "clear") {
-                setStartDraft("");
-                setStartDate(undefined);
-              } else setStartDraft(profile.startDate ?? "");
-            }}
-          />
-        </div>
-        {/* The control that does NOT depend on the platform reporting a Reset.
-            iOS's picker offers its own Reset, and WebKit either fires no change
-            event for it or fires one carrying the previous value — so the blur
-            handler above is a best effort that cannot be verified from here.
-            This is the guaranteed path, and it is the same control Settings
-            has: without it, an answer given on this card could not be taken
-            back at all, on the one screen someone meets before they know
-            Settings exists. */}
-        {/* The DRAFT, matching Settings and the two chip Clears: keyed to the
-            committed profile this appeared only after blur, a visible lag on
-            the control that undoes what you just entered. */}
-        {isRealDate(startDraft) && (
-          <button
-            type="button"
-            className="link-button field-clear"
-            // Keep the press from destroying its own target. This control
-            // now renders while the date field still has focus, so tapping it
-            // blurs the field first — that commits, re-renders, and the mouseup
-            // lands on a different node, so the click never fires. Measured: the
-            // event sequence was ["blur"] alone and the date survived.
-            //
-            // `preventDefault` on mousedown stops focus moving at all, so there
-            // is no blur, no re-render, and the click lands. Keyboard is
-            // untouched — Enter and Space fire click without a mousedown — and
-            // the handler moves focus deliberately anyway.
-            onMouseDown={(e) => e.preventDefault()}
-            // Removes ITSELF — it renders only while a start date is set — so
-            // it hands focus on first. To the card's HEADING, never back to the
-            // date field: focusing an `input[type=date]` from a click handler
-            // is what makes iOS throw the picker up again, which is absurd
-            // immediately after an action whose whole point was to have no
-            // date. Same reasoning JourneySettings' Remove already records.
-            onClick={() => {
-              // One candidate, and that is stated rather than hidden: the
-              // notice this used to fall back to went with the shot-day select,
-              // so passing it left a permanently-null second candidate that
-              // looked like the util's "always more than one" rule was being
-              // followed when it was not. `titleRef` carries tabIndex={-1} and
-              // handOffFocus verifies the result, so a failure is visible
-              // rather than silent.
-              handOffFocus(titleRef);
-              setStartDate(undefined);
-              setStartDraft("");
-            }}
-          >
-            Remove start date
-          </button>
-        )}
-      </div>
-
-      <div className="first-shot-card__field">
-        {/* The same control Settings uses, from one file. These two have
-            already answered an identical question opposite ways once. */}
-        <CadencePicker
-          idPrefix="first-shot"
-          profile={profile}
-          onChange={setSchedule}
-        />
-      </div>
-
-      {/* An explicit end to the card.
-          It had none: the only way to make it go was to log a shot, which is
-          not obviously connected to filling this in, so there was no moment
-          where the setup felt finished. Everything here already saves as you
-          type, so the button says Done rather than Save — it dismisses, it does
-          not commit, and calling it Save would promise work that already
-          happened. */}
-      <div className="first-shot-card__done">
         <button
           type="button"
-          className={`secondary-button first-shot-card__done-button${
-            dismissal === "idle"
-              ? ""
-              : " first-shot-card__done-button--confirmed"
-          }`}
-          // `aria-disabled`, never `disabled` — disabling the focused button
-          // blurs it, and the browser drops focus to <body> for the whole beat
-          // with nothing handing it on. The guard in the handler does the
-          // actual blocking. Same rule the sheet's Save button records.
-          aria-disabled={dismissal !== "idle"}
-          onClick={() => {
-            if (dismissal !== "idle") return;
-            dismissing.current = true;
-            setDismissal("confirming");
-          }}
+          className="setup-fold"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen(!open)}
         >
-          {dismissal === "idle" ? (
-            "Done"
-          ) : (
-            <>
-              {/* aria-hidden so the glyph stays out of the accessible name —
-                  unwrapped it announces as "check mark Done". The word carries
-                  the meaning; the tick is the beat. */}
-              <span aria-hidden="true">✓</span> Done
-            </>
-          )}
+          <span>
+            <span id={titleId}>{title}</span>
+            {!open && inside && (
+              <span className="setup-fold__inside">{inside}</span>
+            )}
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
         </button>
-        {/* No caption under the button. It said the card hides for good and
-            that the fields live in Settings — the second half repeats the line
-            at the top of the card, and the first is what a button labelled Done
-            on a card you just filled in already means. */}
-      </div>
+      </h2>
+      <div id={bodyId} className="setup-body" hidden={!open}>
+        {/* The "it's all optional" line leads, rather than closing the card.
+            Marking every field individually is what you do when SOME are
+            required — here none are, so one sentence at the top says it once for
+            all four, and there is nothing left for a footer to repeat. It also
+            has to be read BEFORE the questions to do its job: a reassurance
+            underneath four fields arrives after the moment someone decides
+            whether they are obliged to answer them. */}
+        <p className="first-shot-card__intro">
+          {/* <strong>, not <em>: bold over italics is the accessibility call,
+              since slanted shapes slow word recognition and are worst for the
+              readers most likely to need the reassurance — and <strong> is the
+              element screen readers convey as importance, where <b> is styling
+              only. Emphasis carried by weight AND contrast, the same pair the
+              label hierarchy on this card already uses, because at 0.8rem a
+              weight change alone is easy to miss.
 
-      {/* A returning user and a new one land on the same empty screen needing
-          opposite things, and this one is protective rather than convenient:
-          import REPLACES rather than merges, so logging a shot first and
-          importing afterwards throws that shot away.
-          (Moved back down to the paragraph it describes — the Done block was
-          inserted between the two, leaving it reading as documentation for a
-          button about something else.) */}
-      <p className="first-shot-card__restore">
-        Returning with a backup?{" "}
-        <button type="button" className="link-button" onClick={onGoToSettings}>
-          Restore it in Settings →
-        </button>
-      </p>
+              One word, not two. Emphasis works by contrast, so bolding a third of
+              a six-word sentence spends it — and "All" still scopes the claim
+              perfectly well unbolded, sitting right beside the word that carries
+              it. */}
+          {missing.length > 1 ? (
+            <>
+              All <strong>optional</strong>
+            </>
+          ) : (
+            <strong>Optional</strong>
+          )}{" "}
+          — revisit anytime in Settings.
+        </p>
+
+        {needs.schedule && (
+          <div className="first-shot-card__field">
+            {/* The same control Settings uses, from one file. These two have
+                already answered an identical question opposite ways once. */}
+            <CadencePicker
+              idPrefix="first-shot"
+              profile={profile}
+              onChange={onScheduleChange ?? setSchedule}
+              onTyping={setTyped}
+            />
+            {underSchedule}
+          </div>
+        )}
+        {needs.name && (
+          <div className="first-shot-card__field">
+            <label className="form-column">
+              What should the app call you?
+              <input
+                type="text"
+                value={profile.preferredName ?? ""}
+                onChange={(e) => setPreferredName(e.target.value || undefined)}
+                placeholder="Your name, or anything you like"
+                autoComplete="off"
+              />
+            </label>
+          </div>
+        )}
+        {needs.start && (
+          <div className="first-shot-card__field">
+            {/* `htmlFor` rather than a wrapping <label>, so the hint can sit between
+                the question and the control without joining the field's accessible
+                name — text inside a <label> becomes part of it, which would rename
+                this field to "When did you start T? Marks milestones along the
+                way…". The log sheet's Date field already carries this restructure,
+                for the same reason. */}
+            <label htmlFor="first-shot-start">When did you start T?</label>
+            <p className="field-hint" id="first-shot-start-hint">
+              Marks milestones, like your first year on T.
+            </p>
+            <div className="form-column">
+              {/* Deliberately UNBOUNDED, and validated with `isRealDate` rather than
+                  `toShotDate` — matching the same field in Settings. This is a fact
+                  about someone's life, not a shot: civilDate.ts's own header says the
+                  shot range must not be applied here, and the README supports setting
+                  a future date to plan ahead. Bounding it here meant one field with
+                  two boundaries, where a start date more than a year out was silently
+                  reverted in this card and accepted in Settings. */}
+              <input
+                id="first-shot-start"
+                ref={startFieldRef}
+                type="date"
+                value={startDraft}
+                aria-describedby="first-shot-start-hint"
+                onChange={(e) => setStartDraft(e.target.value)}
+                // An emptied field CLEARS, and this card and Settings agree on
+                // that — they have drifted apart on this exact question before,
+                // which is worse than either answer alone. `commitDateDraft` holds
+                // the reasoning and the measurements: `badInput` separates a field
+                // emptied outright from one part-way through being retyped, so
+                // "Reset" in the native picker finally does what it says.
+                //
+                // It matters more here than in Settings. This card has no "Remove
+                // start date" control, so before this an answer given on it could
+                // not be taken back at all — name and interval both cleared, and the
+                // date alone was permanent, on the one screen someone meets before
+                // they know Settings exists.
+                // The LIVE element value, not the draft. On iOS the picker's
+                // own Reset either fires NO change event (WebKit, time inputs) or
+                // fires one carrying the PREVIOUS value (WebKit, date inputs) —
+                // both documented React issues — so the draft is stale by exactly
+                // the amount that matters, and the old value round-trips straight
+                // back. By blur the picker has closed and the element itself is
+                // correct, which is the workaround those reports land on: read the
+                // input, not the event.
+                onBlur={(e) => {
+                  const live = e.target.value;
+                  const commit = commitDateDraft(live, e.target.validity.badInput);
+                  if (commit.action === "set") {
+                    setStartDraft(commit.date);
+                    setStartDate(commit.date);
+                  } else if (commit.action === "clear") {
+                    setStartDraft("");
+                    setStartDate(undefined);
+                  } else setStartDraft(profile.startDate ?? "");
+                }}
+              />
+            </div>
+            {/* The control that does NOT depend on the platform reporting a Reset.
+                iOS's picker offers its own Reset, and WebKit either fires no change
+                event for it or fires one carrying the previous value — so the blur
+                handler above is a best effort that cannot be verified from here.
+                This is the guaranteed path, and it is the same control Settings
+                has: without it, an answer given on this card could not be taken
+                back at all, on the one screen someone meets before they know
+                Settings exists. */}
+            {/* The DRAFT, matching Settings and the two chip Clears: keyed to the
+                committed profile this appeared only after blur, a visible lag on
+                the control that undoes what you just entered. */}
+            {isRealDate(startDraft) && (
+              <button
+                type="button"
+                className="link-button field-clear"
+                // Keep the press from destroying its own target. This control
+                // now renders while the date field still has focus, so tapping it
+                // blurs the field first — that commits, re-renders, and the mouseup
+                // lands on a different node, so the click never fires. Measured: the
+                // event sequence was ["blur"] alone and the date survived.
+                //
+                // `preventDefault` on mousedown stops focus moving at all, so there
+                // is no blur, no re-render, and the click lands. Keyboard is
+                // untouched — Enter and Space fire click without a mousedown — and
+                // the handler moves focus deliberately anyway.
+                onMouseDown={(e) => e.preventDefault()}
+                // Removes ITSELF — it renders only while a start date is set — so
+                // it hands focus on first. To the card's HEADING, never back to the
+                // date field: focusing an `input[type=date]` from a click handler
+                // is what makes iOS throw the picker up again, which is absurd
+                // immediately after an action whose whole point was to have no
+                // date. Same reasoning JourneySettings' Remove already records.
+                onClick={() => {
+                  // One candidate, and that is stated rather than hidden: the
+                  // notice this used to fall back to went with the shot-day select,
+                  // so passing it left a permanently-null second candidate that
+                  // looked like the util's "always more than one" rule was being
+                  // followed when it was not. `titleRef` carries tabIndex={-1} and
+                  // handOffFocus verifies the result, so a failure is visible
+                  // rather than silent.
+                  handOffFocus(titleRef);
+                  setStartDate(undefined);
+                  setStartDraft("");
+                }}
+              >
+                Remove start date
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* An explicit end to the card.
+            It had none: the only way to make it go was to log a shot, which is
+            not obviously connected to filling this in, so there was no moment
+            where the setup felt finished. Everything here already saves as you
+            type, so the button says Done rather than Save — it dismisses, it does
+            not commit, and calling it Save would promise work that already
+            happened. */}
+        {!scheduleUnanswered && (
+          <div className="first-shot-card__done">
+            <button
+              type="button"
+              className={`secondary-button first-shot-card__done-button${
+                dismissal === "idle"
+                  ? ""
+                  : " first-shot-card__done-button--confirmed"
+              }`}
+              // `aria-disabled`, never `disabled` — disabling the focused button
+              // blurs it, and the browser drops focus to <body> for the whole beat
+              // with nothing handing it on. The guard in the handler does the
+              // actual blocking. Same rule the sheet's Save button records.
+              aria-disabled={dismissal !== "idle"}
+              onClick={() => {
+                if (dismissal !== "idle") return;
+                dismissing.current = true;
+                setDismissal("confirming");
+              }}
+            >
+              {dismissal === "idle" ? (
+                "Done"
+              ) : (
+                <>
+                  {/* aria-hidden so the glyph stays out of the accessible name —
+                      unwrapped it announces as "check mark Done". The word carries
+                      the meaning; the tick is the beat. */}
+                  <span aria-hidden="true">✓</span> Done
+                </>
+              )}
+            </button>
+            {/* No caption under the button. It said the card hides for good and
+                that the fields live in Settings — the second half repeats the line
+                at the top of the card, and the first is what a button labelled Done
+                on a card you just filled in already means. */}
+          </div>
+        )}
+
+        {/* A returning user and a new one land on the same empty screen needing
+            opposite things, and this one is protective rather than convenient:
+            import REPLACES rather than merges, so logging a shot first and
+            importing afterwards throws that shot away.
+            (Moved back down to the paragraph it describes — the Done block was
+            inserted between the two, leaving it reading as documentation for a
+            button about something else.) */}
+        {!hasShots && (
+          <p className="first-shot-card__restore">
+            Returning with a backup?{" "}
+            <button type="button" className="link-button" onClick={onGoToSettings}>
+              Restore it in Settings →
+            </button>
+          </p>
+        )}
+      </div>
     </section>
   );
 };

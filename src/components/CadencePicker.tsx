@@ -33,6 +33,9 @@ export interface CadencePickerProps {
   idPrefix: string;
   profile: Pick<Profile, "shotDays" | "intervalDays" | "scheduleMode">;
   onChange: (patch: Partial<Profile>) => void;
+  /** The interval in the box as it is typed, before it is saved. Undefined when
+   *  it can't be used. */
+  onTyping?: (intervalDays: number | undefined) => void;
 }
 
 /**
@@ -73,6 +76,7 @@ export function CadencePicker({
   idPrefix,
   profile,
   onChange,
+  onTyping,
 }: CadencePickerProps) {
   const [mode, setMode] = useState<ScheduleMode | undefined>(
     profile.scheduleMode,
@@ -199,10 +203,31 @@ export function CadencePicker({
     };
   }, []);
 
+  // The every-so-many-days number that picking a day replaced with Weekly.
+  const replaced = useRef<number | null>(null);
+
+  const typeNum = (value: string) => {
+    setTouched(true);
+    setNumDraft(value);
+    const n = Number(value.trim()) * (unit === "week" ? 7 : 1);
+    onTyping?.(intervalProblem(value, unit) ? undefined : n);
+  };
+
   const pickMode = (next: ScheduleMode) => {
+    const back = next === "rolling" ? replaced.current : null;
+    if (back !== null) replaced.current = null;
     setMode(next);
-    setNumDraft(draftFor(next, profile.intervalDays));
+    // Days picked before, and a number that isn't whole weeks: Weekly, as when
+    // the first day is picked, or a day sits selected with nothing planned.
+    const weekly =
+      next === "grid" &&
+      days.length > 0 &&
+      draftFor(next, profile.intervalDays) === "";
+    if (weekly) replaced.current = profile.intervalDays ?? null;
+    const intervalDays = weekly ? 7 : (back ?? profile.intervalDays);
+    setNumDraft(draftFor(next, intervalDays));
     setTouched(false);
+    onTyping?.(undefined);
     // The newly revealed box has not been typed in, whatever happened in the
     // one before it. Without this, erring in the rolling box and then switching
     // rhythms greeted you with "Enter how many weeks" on a field you had never
@@ -215,7 +240,11 @@ export function CadencePicker({
     // `intervalDays` are deliberately left alone: switching rhythm and
     // switching back returns what you had rather than asking again, and
     // `effectiveScheduleMode` already refuses to plan from a grid with no days.
-    onChange({ scheduleMode: next });
+    // The one number that isn't left alone is a day's Weekly, both ways.
+    onChange({
+      scheduleMode: next,
+      ...((weekly || back !== null) && { intervalDays }),
+    });
   };
 
   const toggleDay = (day: Weekday) => {
@@ -223,7 +252,14 @@ export function CadencePicker({
       ? days.filter((d) => d !== day)
       : [...days, day];
     setDays(next);
-    onChange({ shotDays: next });
+    // The first day picked also selects Weekly, where they can see and change
+    // it (Alec, 2026-12-23). A day with no number of weeks plans nothing, and
+    // nothing on screen says so, which left people with empty charts.
+    if (next.length > 0 && numDraft.trim() === "" && !touched) {
+      setNumDraft("1");
+      replaced.current = profile.intervalDays ?? null;
+      onChange({ shotDays: next, intervalDays: 7 });
+    } else onChange({ shotDays: next });
   };
 
   const sentence = describeWeeklySchedule(
@@ -245,7 +281,8 @@ export function CadencePicker({
           When do you take your shots?
         </legend>
         <p className="field-hint" id={`${idPrefix}-cadence-hint`}>
-          Track how on time your shots are.
+          Trends can then show which shots were early or late, and if your mood
+          or energy felt off around them.
         </p>
         <ModeRow
           idPrefix={idPrefix}
@@ -287,7 +324,7 @@ export function CadencePicker({
               unit="week(s)"
               max={52}
               problem={problem}
-              onChange={(v) => { setTouched(true); setNumDraft(v); }}
+              onChange={typeNum}
               onCommit={() => commitNumRef.current()}
             />
             <div className="suggestion-chips suggestion-chips--tight" role="group" aria-label="Common intervals">
@@ -351,7 +388,7 @@ export function CadencePicker({
               unit="days"
               max={MAX_INTERVAL_DAYS}
               problem={problem}
-              onChange={(v) => { setTouched(true); setNumDraft(v); }}
+              onChange={typeNum}
               onCommit={() => commitNumRef.current()}
             />
             {/* No "add a number" notice here: it restated the empty box beside

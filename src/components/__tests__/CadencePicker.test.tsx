@@ -122,10 +122,10 @@ describe("CadencePicker — choosing a rhythm", () => {
     // for. The error is APPENDED rather than substituted — "what is this" does
     // not stop being useful when something is also wrong with it.
     setup({ scheduleMode: "rolling" });
-    expect(numberBox()).toHaveAccessibleDescription(/Track how on time/);
+    expect(numberBox()).toHaveAccessibleDescription(/Trends can then show which shots were early or late/);
 
     fireEvent.change(numberBox(), { target: { value: "0" } });
-    expect(numberBox()).toHaveAccessibleDescription(/Track how on time/);
+    expect(numberBox()).toHaveAccessibleDescription(/Trends can then show which shots were early or late/);
     expect(numberBox()).toHaveAccessibleDescription(/at least 1 day apart/);
   });
 

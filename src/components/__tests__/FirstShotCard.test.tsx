@@ -26,6 +26,15 @@ const renderCard = () =>
 const startField = () =>
   screen.getByLabelText("When did you start T?") as HTMLInputElement;
 
+/** A date saved from the card itself. Not seeded: with a start date already in
+ *  the profile the card doesn't ask for one, so the only date it can hold is
+ *  one entered on this visit. */
+const enterStart = (date: string) => {
+  fireEvent.change(startField(), { target: { value: date } });
+  fireEvent.blur(startField());
+  expect(storedProfile().startDate).toBe(date);
+};
+
 describe("FirstShotCard — when it should not appear at all", () => {
   it("stays away when Settings already answered everything", () => {
     // The complaint this fixes: fill Settings in first, come back to Home, and
@@ -60,7 +69,7 @@ describe("FirstShotCard — when it should not appear at all", () => {
       </ProfileProvider>,
     );
     expect(
-      screen.getByRole("heading", { name: "Before your first shot" }),
+      screen.getByRole("heading", { name: "Set your shot schedule" }),
     ).toBeInTheDocument();
   });
 
@@ -91,7 +100,7 @@ describe("FirstShotCard — when it should not appear at all", () => {
       </ProfileProvider>,
     );
     expect(
-      screen.getByRole("heading", { name: "Before your first shot" }),
+      screen.getByRole("heading", { name: "Finish setting up" }),
     ).toBeInTheDocument();
   });
 
@@ -132,8 +141,8 @@ describe("FirstShotCard — the start date", () => {
     // answer given here could not be taken back AT ALL, while name and interval
     // both cleared. `commitDateDraft` carries the reasoning and the measured
     // `badInput` behaviour that makes it safe.
-    seedProfile({ startDate: "2024-03-15" });
     renderCard();
+    enterStart("2024-03-15");
 
     fireEvent.change(startField(), { target: { value: "" } });
     fireEvent.blur(startField());
@@ -158,8 +167,8 @@ describe("FirstShotCard — the start date", () => {
     // control needs none of that — and without it, an answer given on this card
     // could not be taken back at all, on the one screen someone meets before
     // they know Settings exists.
-    seedProfile({ startDate: "2024-03-15" });
     renderCard();
+    enterStart("2024-03-15");
 
     fireEvent.click(screen.getByRole("button", { name: "Remove start date" }));
 
@@ -232,8 +241,8 @@ describe("FirstShotCard — the start date", () => {
     // control under the user's finger. And NOT back to the date field: focusing
     // an `input[type=date]` from a click handler is what throws the iOS picker
     // up again, immediately after an action whose point was to have no date.
-    seedProfile({ startDate: "2024-03-15" });
     renderCard();
+    enterStart("2024-03-15");
 
     const remove = screen.getByRole("button", { name: "Remove start date" });
     remove.focus();
@@ -280,8 +289,8 @@ describe("FirstShotCard — leaving without blurring", () => {
     // Same gap as the Settings copy, and the two are explicitly meant to agree
     // on this question: they agreed on blur and diverged on backgrounding,
     // because this hatch could only express "set".
-    seedProfile({ startDate: "2024-03-15" });
     const { removeCard } = renderRemovableCard();
+    enterStart("2024-03-15");
     fireEvent.change(startField(), { target: { value: "" } });
     removeCard();
 
@@ -298,8 +307,8 @@ describe("FirstShotCard — leaving without blurring", () => {
     // chose the destructive branch. Measured before the fix: a stored start
     // date was gone after a tab change, while the SAME state on blur restored
     // it correctly.
-    seedProfile({ startDate: "2020-01-01" });
     const { removeCard } = renderRemovableCard();
+    enterStart("2020-01-01");
     // Ordering is load-bearing: the fact has to be true AT the change, which is
     // the only moment it is observable. Stubbing it afterwards measures a field
     // that was well-formed while the handler ran, and passes vacuously.
@@ -322,8 +331,8 @@ describe("FirstShotCard — leaving without blurring", () => {
     });
 
   it("clears when the last segments go, though no event announced it", () => {
-    seedProfile({ startDate: "2020-01-01" });
     const { removeCard } = renderRemovableCard();
+    enterStart("2020-01-01");
     setBadInput(startField(), true);
     fireEvent.change(startField(), { target: { value: "" } });
     setBadInput(startField(), false); // emptied outright; value never moved
@@ -334,8 +343,8 @@ describe("FirstShotCard — leaving without blurring", () => {
 
   it("restores when retyping starts after a clear, though no event announced it", () => {
     // The losing direction: a sampled answer deletes a date being re-entered.
-    seedProfile({ startDate: "2020-01-01" });
     const { removeCard } = renderRemovableCard();
+    enterStart("2020-01-01");
     setBadInput(startField(), false);
     fireEvent.change(startField(), { target: { value: "" } });
     setBadInput(startField(), true); // retyping began; value never moved
@@ -364,7 +373,63 @@ describe("FirstShotCard — leaving without blurring", () => {
 });
 
 
+describe("FirstShotCard — Done waits for the schedule question", () => {
+  // The schedule is what the timing chart needs, so one stray tap must not lose
+  // the question for good. Until it has an answer there is no Done to press, so
+  // nobody fills in a name, taps Done and gets told off (Alec, 2026-12-23).
+  const done = () => screen.queryByRole("button", { name: "Done" });
+
+  // No line explaining that, either: it says the obvious (Alec, 2026-12-23).
+  it("leaves no Done, no line about it and no empty footer", () => {
+    const { container } = renderCard();
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "What should the app call you?" }),
+      { target: { value: "Lou" } },
+    );
+    expect(storedProfile().preferredName).toBe("Lou");
+    expect(done()).toBeNull();
+    expect(screen.queryByText(/saved as you go|close this card/)).toBeNull();
+    expect(container.querySelector(".first-shot-card__done")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers Done once they'd rather not track it", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: /rather not track/ }));
+    expect(done()).not.toBeNull();
+  });
+
+  // Waiting for the number to be saved, on leaving the box, added Done above
+  // Log a shot in the middle of the click on it, which then missed.
+  it("offers Done as soon as the number typed is one it can use", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: /Every so many days/ }));
+    const box = screen.getByRole("spinbutton");
+    fireEvent.change(box, { target: { value: "10" } });
+    expect(done()).not.toBeNull();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(done()).toBeNull();
+    fireEvent.change(box, { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    expect(done()).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Every so many days/ }));
+    expect(screen.getByRole("spinbutton")).toHaveValue(null);
+    expect(done()).toBeNull();
+  });
+
+  it("isn't satisfied by days that were never picked, and is by one that was", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    expect(done()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Monday" }));
+    expect(done()).not.toBeNull();
+  });
+});
+
 describe("FirstShotCard — Done", () => {
+  // Done closes the card only once the schedule question has an answer.
+  beforeEach(() => seedProfile({ scheduleMode: "none" }));
+
   it("confirms on the button before it calls back", () => {
     // The card originally had no dismiss control: it vanished once a shot
     // existed, so there was nothing to store. Then it had one that acted on the
