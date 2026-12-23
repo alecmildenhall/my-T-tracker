@@ -3716,15 +3716,6 @@ select {
   outline-offset: 2px;
 }
 
-/* "6 shots" under each site's name: how much each column is out of. */
-.sitebars__n {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: var(--text-muted);
-  text-align: center;
-}
-
 .trends__basis {
   margin: 0.75rem 0 0;
   font-size: 0.82rem;
@@ -3880,6 +3871,95 @@ select {
   color: var(--text);
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+/* The shot site chart: a shaded box per place on the body, its name on top and
+   a group of columns per side. Names, bars and labels share rows across boxes,
+   so the bars stay level when a long name wraps. */
+.trends__card--sites .trends__key {
+  gap: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.sitebars--places {
+  --plot: 88px;
+  grid-template-rows: auto auto;
+  row-gap: 0;
+  margin-top: 0.35rem;
+}
+
+.sitebars--places + .sitebars--places {
+  margin-top: 0.7rem;
+}
+
+.sitebars--places .sitebars__axis {
+  grid-row: 2;
+  height: calc(var(--plot) + 12px);
+}
+
+.sitebars--places .sitebars__plot {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  grid-template-rows: subgrid;
+  gap: 0 8px;
+}
+
+.sitebars__place {
+  grid-row: 1 / span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  padding: 5px 4px 6px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
+.sitebars__name {
+  align-self: end;
+  padding-bottom: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sitebars__sides {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.sitebars--places .sitebars__group {
+  border-radius: 0;
+}
+
+.sitebars--places .sitebars__bars {
+  position: relative;
+  height: var(--plot);
+  padding: 0 6px;
+  gap: 2px;
+  background: linear-gradient(var(--border-subtle), var(--border-subtle)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--border-subtle), var(--border-subtle)) 0 calc(var(--plot) / 2) / 100% 1px
+      no-repeat;
+}
+
+.sitebars--places .sitebars__bar {
+  max-width: 18px;
+}
+
+.sitebars--places .sitebars__label {
+  margin-top: 4px;
+}
+
+/* Where every answer was no, so a row of stubs doesn't read as missing. */
+.sitebars__none {
+  position: absolute;
+  inset: auto 0 6px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--text-muted);
 }
 
 .dose__line {

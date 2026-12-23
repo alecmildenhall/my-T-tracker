@@ -3,17 +3,32 @@
 // The non-component half of the pinned callout (TrendsPin.tsx): the bar-chart
 // hint, the lane width hook, dismissal, and where a bar callout rests.
 import type React from "react";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useWidth } from "./trendsChart";
 import { handOffFocus } from "../utils/focus";
 import type { GroupText } from "../utils/trendsGroup";
 
 export const BAR_HINT = "Tap a bar to see the number of shots.";
 
-/** Width of a callout lane, for placing the callout in real pixels. */
-export function useLaneWidth(): [number, (el: HTMLDivElement | null) => void] {
-  const [ref, w] = useWidth<HTMLDivElement>();
-  return [w, ref];
+/** A callout's lane: its width, for placing the callout in real pixels, the
+ *  callback to attach it with, and the element. The callback never changes: a
+ *  new one each render leaves the element null while React swaps them, which is
+ *  just when the callout is being placed. */
+export function useLane(): [
+  number,
+  (el: HTMLDivElement | null) => void,
+  React.RefObject<HTMLDivElement | null>,
+] {
+  const [widthRef, w] = useWidth<HTMLDivElement>();
+  const lane = useRef<HTMLDivElement | null>(null);
+  const attach = useCallback(
+    (el: HTMLDivElement | null) => {
+      lane.current = el;
+      widthRef(el);
+    },
+    [widthRef],
+  );
+  return [w, attach, lane];
 }
 
 /** A callout for several shots on one spot: a title, then a button for each. */
@@ -116,6 +131,26 @@ export function barTop(el: Element): number {
   const h = (el as HTMLElement).style.getPropertyValue("--h").trim();
   const pct = h.endsWith("%") ? parseFloat(h) / 100 : 0;
   return r.bottom - Math.max(2, r.height * pct);
+}
+
+/**
+ * On the shot site chart the callout rests just above the first row of boxes,
+ * whichever site is tapped, so it never covers a place's name. Its leader
+ * reaches the box holding the tapped site. A box on a second line gets no
+ * leader: it would run through another place's box and seem to point at it,
+ * and the tapped site is outlined and named in the callout.
+ */
+export function restAboveBoxes(
+  lane: HTMLElement | null,
+  chart: Element | null | undefined,
+  box: Element | null | undefined,
+  h: number,
+): { top: number; height: number } {
+  if (!lane || !chart || !box) return { top: 0, height: h + 12 };
+  const L = lane.getBoundingClientRect();
+  const top = Math.max(0, chart.getBoundingClientRect().top - L.top - h - 10);
+  if (!chart.contains(box)) return { top, height: h };
+  return { top, height: Math.max(h + 6, box.getBoundingClientRect().top - L.top - top) };
 }
 
 /**

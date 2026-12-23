@@ -53,7 +53,7 @@ import {
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { timingGroup } from "../utils/trendsGroup";
-import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
+import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 
@@ -595,8 +595,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
 }) => {
   const [picked, setPicked] = useState<OffDaysPattern | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
-  const laneRef = useRef<HTMLDivElement | null>(null);
-  const [laneW, laneWRef] = useLaneWidth();
+  const [laneW, attachLane, laneRef] = useLane();
   useDismiss(cardRef, picked !== null, () => setPicked(null));
   const tally = offDaysTally(shots);
   const segments = offDaysSegments(tally);
@@ -622,10 +621,7 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
       {segments.length > 0 && (
         <>
           <PinLane
-            laneRef={(el) => {
-              laneRef.current = el;
-              laneWRef(el);
-            }}
+            laneRef={attachLane}
             W={laneW}
             testId="offdays-callout"
             hint={BAR_HINT}

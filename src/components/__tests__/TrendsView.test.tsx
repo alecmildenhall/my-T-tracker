@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, act, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
+import { render, screen, fireEvent, within, act, cleanup, configure } from "@testing-library/react";
 import { useState } from "react";
 import { TrendsView, type ShotField } from "../TrendsView";
 import type { TrendsRange } from "../../utils/trends";
@@ -353,12 +353,37 @@ describe("TrendsView — callouts", () => {
     const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
     const group = within(card).getByRole("button", { name: /^Right glute:/ });
     fireEvent.click(group);
-    fireEvent.pointerDown(within(card).getByText("left glute"));
+    fireEvent.pointerDown(within(card).getByText("Left"));
     fireEvent.pointerDown(card.querySelector(".sitebars__plot")!);
     expect(within(card).getByTestId("site-callout").querySelector(".pin")).not.toBeNull();
     fireEvent.pointerDown(within(card).getByText("Moderate/severe pain"));
     expect(within(card).getByTestId("site-callout").querySelector(".pin")).toBeNull();
     expect(group).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("rests a bar chart's callout by its bars, not at the top of its lane", () => {
+    // StrictMode runs effects twice, and the second run hid a lane that was
+    // missing in the first, which is the only one a real build gets.
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    // jsdom has no layout, so the places are given: the lane at 0, and the
+    // charts starting 100px below its top.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const top = this.closest(".sitebars") ? 100 : 0;
+        return { top, bottom: top + 50, height: 50, left: 0, right: 40, width: 40 } as DOMRect;
+      },
+    );
+    render(<Harness shots={sited.map((s) => ({ ...s, offDays: "most-of-the-time" as const }))} />);
+    const top = (testId: string) =>
+      screen.getByTestId(testId).querySelector<HTMLElement>(".pin")!.style.top;
+    fireEvent.click(screen.getByRole("button", { name: /^Right glute:/ }));
+    expect(top("site-callout")).toBe("90px"); // 10px clear of the boxes
+    fireEvent.click(screen.getByRole("button", { name: /^Most days:/ }));
+    expect(top("offdays-callout")).toBe("92px"); // 8px clear of the bar
   });
 
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
@@ -821,9 +846,14 @@ describe("TrendsView — shot sites", () => {
     // The scale's ends say what is counted, not a bare "All" and "None".
     const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
     for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
-    // How many shots went in each site, under its name.
-    expect(within(card).getByText("3 shots")).toBeVisible();
-    expect(within(card).getByText("2 shots")).toBeVisible();
+    // The sides sit in a box named for the place. No counts under them: the
+    // callout says those (Alec, 2026-12-23).
+    const place = within(card).getByText("Glute").parentElement!;
+    expect([...place.querySelectorAll(".sitebars__label")].map((l) => l.textContent)).toEqual([
+      "Left",
+      "Right",
+    ]);
+    expect(within(card).queryByText(/^\d+ shots?$/)).toBeNull();
     expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
     // A tap anywhere on a site picks the whole site, and says all three counts.
     const right =
@@ -838,6 +868,38 @@ describe("TrendsView — shot sites", () => {
     // Tapping it again keeps it: only a tap off the chart closes a callout.
     fireEvent.click(group);
     expect(group).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("sets shots with no position apart, by name", () => {
+    render(
+      <Harness
+        shots={[...sited, { id: "g", date: "2026-12-09", injectionSite: "glute", pain: "none" }]}
+      />,
+    );
+    const bare = screen.getByRole("button", { name: /^Glute with no position: moderate/ });
+    expect(bare.querySelector(".sitebars__label")).toHaveTextContent("No position");
+    fireEvent.click(bare);
+    expect(
+      within(screen.getByTestId("site-callout")).getByText("Glute with no position:").tagName,
+    ).toBe("STRONG");
+  });
+
+  it("says None where every answer was no, and only there", () => {
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-11-04", injectionSite: "thigh", pain: "mild", afterLump: false },
+          { id: "b", date: "2026-11-11", injectionSite: "glute", pain: "severe", afterLump: false },
+          // Nothing answered here, which is not the same as no.
+          { id: "c", date: "2026-11-18", injectionSite: "stomach" },
+        ]}
+      />,
+    );
+    const none = (name: RegExp) =>
+      screen.getByRole("button", { name }).querySelector(".sitebars__none");
+    expect(none(/^Thigh:/)).toHaveTextContent("None");
+    expect(none(/^Glute:/)).toBeNull();
+    expect(none(/^Stomach:/)).toBeNull();
   });
 
   it("draws no bar for a measure a site never answered", () => {

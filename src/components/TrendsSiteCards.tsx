@@ -5,7 +5,7 @@
 // in your right glute."), to keep Trends from piling up charts.
 import React, { useRef, useState } from "react";
 import { PinLane } from "./TrendsPin";
-import { useDismiss, restAbove, BAR_HINT, useLaneWidth } from "./trendsCallout";
+import { useDismiss, restAboveBoxes, BAR_HINT, useLane } from "./trendsCallout";
 import type { ShotEntry } from "../types/shot";
 import {
   measureSentence,
@@ -14,10 +14,38 @@ import {
   siteOf,
   siteStats,
   siteHint,
-  sitesUsed,
+  sitePlaces,
   SITE_MEASURES,
+  type SiteColumn,
+  type SitePlace,
 } from "../utils/trendsSites";
 import { countOfShots } from "../utils/trends";
+
+/** Room for a column, so a label never breaks inside a word: "Right", or the
+ *  wider "No position". */
+const COLUMN = 37;
+const COLUMN_NO_POSITION = 47;
+/** The scale beside the boxes, and the gaps around it. */
+const SCALE = 62;
+
+const columnsIn = (places: readonly SitePlace[]) =>
+  places.reduce((n, p) => n + p.sites.length, 0);
+
+/** Whole places, split over as many lines as a narrow phone needs. With no
+ *  width measured yet, one line. */
+function linesOf(places: SitePlace[], width: number): SitePlace[][] {
+  const column = places.some((p) => p.sites.some((s) => s.noPosition))
+    ? COLUMN_NO_POSITION
+    : COLUMN;
+  const fits = width ? Math.max(2, Math.floor((width - SCALE) / column)) : Infinity;
+  const lines: SitePlace[][] = [[]];
+  for (const place of places) {
+    const line = lines[lines.length - 1];
+    if (line.length && columnsIn(line) + place.sites.length > fits) lines.push([place]);
+    else line.push(place);
+  }
+  return lines;
+}
 
 /** "right glute" → "Right glute", to lead a callout like the charts' dates. */
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -30,9 +58,9 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
-  const laneRef = useRef<HTMLDivElement | null>(null);
-  const [laneW, laneWRef] = useLaneWidth();
+  const [laneW, attachLane, laneRef] = useLane();
   useDismiss(cardRef, picked !== null, () => setPicked(null));
+  const tapped = () => cardRef.current?.querySelector(".sitebars__group.is-selected") ?? null;
   const sited = shots.filter((s) => siteOf(s) !== null);
 
   if (sited.length === 0) {
@@ -78,15 +106,14 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     );
   }
 
-  const used = sitesUsed(sited);
-  const bars = used.map((u) => ({
-    u,
-    cols: ms.map((m) => ({ m, st: siteStats(sited, u.key, m) })),
-  }));
-  const sel = bars.find((b) => b.u.key === picked) ?? null;
-  const text = (b: (typeof bars)[number]) =>
-    `${capitalize(b.u.label)}: ` +
-    b.cols
+  const places = sitePlaces(sited);
+  const sites = places.flatMap((p) => p.sites);
+  const sel = sites.find((s) => s.key === picked) ?? null;
+  const statsOf = (site: SiteColumn) =>
+    ms.map((m) => ({ m, st: siteStats(sited, site.key, m) }));
+  const text = (site: SiteColumn) =>
+    `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ` +
+    statsOf(site)
       .map(({ m, st }) =>
         st.total
           ? `${m.label.toLowerCase()} ${countOfShots(st.yes, st.total)}`
@@ -95,10 +122,12 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       .join(", ") +
     ".";
 
+  const lines = linesOf(places, laneW);
+  const widest = Math.max(...lines.map(columnsIn));
   const hint = siteHint(false, SITE_MEASURES.filter((m) => !ms.includes(m)));
 
   return (
-    <section className="trends__card" ref={cardRef}>
+    <section className="trends__card trends__card--sites" ref={cardRef}>
       <p className="trends__headline">{siteHeadline(sited)}</p>
       <ul className="trends__key">
         {ms.map((m) => (
@@ -109,76 +138,97 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         ))}
       </ul>
       <PinLane
-        laneRef={(el) => {
-          laneRef.current = el;
-          laneWRef(el);
-        }}
+        laneRef={attachLane}
         W={laneW}
         testId="site-callout"
         hint={BAR_HINT}
-        reserve={{ texts: bars.map(text), chart: () => cardRef.current }}
+        // Room for the whole callout: the boxes' names sit where a bar chart's
+        // callout would drop into the space above a short bar.
+        reserve={{ texts: sites.map(text), chart: () => null }}
         pick={
           sel && {
             cx: 0,
-            anchor: () => cardRef.current?.querySelector(".sitebars__group.is-selected .sitebars__bars") ?? null,
+            anchor: () => tapped()?.querySelector(".sitebars__bars") ?? null,
             text: text(sel),
-            rest: (left, w, h) =>
-              restAbove(
+            rest: (_left, _w, h) =>
+              restAboveBoxes(
                 laneRef.current,
-                cardRef.current,
-                [
-                  ...(cardRef.current?.querySelectorAll(
-                    ".sitebars__group.is-selected .sitebars__bar.is-selected",
-                  ) ?? []),
-                ],
-                left,
-                w,
+                cardRef.current?.querySelector(".sitebars"),
+                tapped()?.closest(".sitebars__place"),
                 h,
               ),
           }
         }
       />
-      <div className="sitebars">
-        <div className="sitebars__axis" aria-hidden="true">
-          <span>All shots</span>
-          <span>Half</span>
-          <span>No shots</span>
-        </div>
-        <div className="sitebars__plot">
-          {bars.map((bar) => {
-            const { u, cols } = bar;
-            const on = picked === u.key;
-            const n = sited.filter((x) => siteOf(x)?.key === u.key).length;
-            return (
-              <button
-                key={u.key}
-                type="button"
-                className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
-                aria-pressed={on}
-                aria-label={text(bar)}
-                onClick={() => setPicked(u.key)}
-              >
-                <span className="sitebars__bars" aria-hidden="true">
-                  {cols.map(({ m, st }) => (
-                    <span
-                      key={m.id}
-                      className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
-                      style={
-                        {
-                          "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
-                          "--c": m.colour,
-                        } as React.CSSProperties
-                      }
-                    />
-                  ))}
+      {lines.map((line) => (
+        <div key={line[0].name} className="sitebars sitebars--places">
+          <div className="sitebars__axis" aria-hidden="true">
+            <span>All shots</span>
+            <span>Half</span>
+            <span>No shots</span>
+          </div>
+          <div
+            className="sitebars__plot"
+            style={{
+              // A column is as wide on every line, so a short line stops short.
+              gridTemplateColumns: [
+                ...line.map((p) => p.sites.length),
+                ...(columnsIn(line) < widest ? [widest - columnsIn(line)] : []),
+              ]
+                .map((n) => `minmax(0, ${n}fr)`)
+                .join(" "),
+            }}
+          >
+            {line.map((place) => (
+              <div key={place.name} className="sitebars__place">
+                <span className="sitebars__name" aria-hidden="true">
+                  {capitalize(place.name)}
                 </span>
-                <span className="sitebars__label" aria-hidden="true">{u.label}</span>
-                <span className="sitebars__n" aria-hidden="true">{`${n} ${n === 1 ? "shot" : "shots"}`}</span>
-              </button>
-            );
-          })}
+                <div className="sitebars__sides">
+                  {place.sites.map((site) => {
+                    const cols = statsOf(site);
+                    const on = picked === site.key;
+                    const none =
+                      cols.some(({ st }) => st.total > 0) && cols.every(({ st }) => st.yes === 0);
+                    const label = site.noPosition ? "No position" : capitalize(site.side);
+                    return (
+                      <button
+                        key={site.key}
+                        type="button"
+                        className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
+                        aria-pressed={on}
+                        aria-label={text(site)}
+                        onClick={() => setPicked(site.key)}
+                      >
+                        <span className="sitebars__bars" aria-hidden="true">
+                          {cols.map(({ m, st }) => (
+                            <span
+                              key={m.id}
+                              className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
+                              style={
+                                {
+                                  "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
+                                  "--c": m.colour,
+                                } as React.CSSProperties
+                              }
+                            />
+                          ))}
+                          {none && <span className="sitebars__none">None</span>}
+                        </span>
+                        {label && (
+                          <span className="sitebars__label" aria-hidden="true">
+                            {label}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
       {hint && <p className="trends__basis">{hint}</p>}
     </section>
   );

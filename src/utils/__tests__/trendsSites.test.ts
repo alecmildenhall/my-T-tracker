@@ -9,6 +9,7 @@ import {
   siteHeadline,
   siteOf,
   siteStats,
+  sitePlaces,
   sitesUsed,
 } from "../trendsSites";
 
@@ -52,6 +53,47 @@ describe("sitesUsed", () => {
       "left thigh",
       "right glute",
     ]);
+  });
+});
+
+describe("sitePlaces", () => {
+  const sides = (shots: ShotEntry[]) =>
+    sitePlaces(shots).map((p) => [p.name, p.sites.map((s) => s.side)]);
+
+  it("groups the sides under the place they belong to, both in a fixed order", () => {
+    expect(
+      sides([
+        at("2026-11-01", "right", "thigh"),
+        at("2026-11-08", "Right", "Stomach"),
+        at("2026-11-15", "left", "stomach"),
+      ]),
+    ).toEqual([
+      ["stomach", ["left", "Right"]], // as most recently typed
+      ["thigh", ["right"]],
+    ]);
+  });
+
+  it("gives shots with no position their own column, last, where others have one", () => {
+    const places = sitePlaces([
+      shot("2026-11-01", { injectionSite: "stomach" }),
+      at("2026-11-08", "right", "stomach"),
+      shot("2026-11-15", { injectionSite: "thigh" }),
+    ]);
+    expect(places.map((p) => p.sites.map((s) => [s.side, s.noPosition]))).toEqual([
+      [["right", false], ["", true]],
+      // Nowhere to compare it with, so it is simply the thigh.
+      [["", false]],
+    ]);
+  });
+
+  it("keeps a side typed into the site field with the place it names", () => {
+    // Same words, so the same column; the shot that split them says which is which.
+    expect(
+      sides([
+        at("2026-11-01", "left", "thigh"),
+        shot("2026-11-08", { injectionSite: "left thigh" }),
+      ]),
+    ).toEqual([["thigh", ["left"]]]);
   });
 });
 
@@ -187,6 +229,24 @@ describe("pain, lumps and soreness by site", () => {
         { afterLump: false, afterSoreness: "week-plus" },
       ),
     ).toBe("Lumps were most common in your left thigh, and soreness in your right thigh.");
+  });
+
+  it("names shots with no position when they stand out from ones that have one", () => {
+    const pain = { pain: "severe" as const };
+    const bare = { injectionSite: "stomach" };
+    expect(
+      siteHeadline([
+        shot("2026-11-01", { ...bare, ...pain, afterLump: false }),
+        at("2026-11-08", "left", "stomach", { pain: "none", afterLump: true }),
+      ]),
+    ).toBe("Pain was most common in stomach shots with no position, and lumps in your left stomach.");
+    // With no other stomach shots, there is only one stomach to mean.
+    expect(
+      siteHeadline([
+        shot("2026-11-01", { ...bare, ...pain }),
+        at("2026-11-08", "left", "thigh", { pain: "none" }),
+      ]),
+    ).toBe("Pain was most common in your stomach.");
   });
 
   it("names nothing for a tie, and says so when nothing stands out", () => {
