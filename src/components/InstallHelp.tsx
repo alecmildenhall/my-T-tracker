@@ -55,7 +55,7 @@ export const InstallRow: React.FC<InstallRowProps> = ({
       </button>
       {isMobileSafari() && (
         <p className="install-row__why">
-          <b>This is needed to keep your shots.</b> Safari deletes them if you
+          <b>This is needed to remember your shots.</b> Safari deletes them if you
           don’t use this website for 7 days.
         </p>
       )}

@@ -4,7 +4,7 @@ T Tracker opens in a browser at **https://alecmildenhall.github.io/my-T-tracker/
 
 The app is totally private. There's no account and no shared data, so your shots are only saved on your device.
 
-**On an iPhone, this is needed to keep your shots.** Safari deletes them if you don't use the website for 7 days. That doesn't happen once the app is on the home screen.
+**On an iPhone, this is needed to remember your shots.** Safari deletes them if you don't use the website for 7 days. That doesn't happen once the app is on the home screen.
 
 You can find these same steps in the app. Tap **How to download** on Home or at the top of Settings.
 

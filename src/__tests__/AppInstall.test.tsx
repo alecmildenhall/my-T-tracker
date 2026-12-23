@@ -81,7 +81,7 @@ const openSteps = () =>
   fireEvent.click(screen.getByRole("button", { name: "How to download" }));
 
 const SAFARI_WARNING =
-  "This is needed to keep your shots. Safari deletes them if you don’t use this website for 7 days.";
+  "This is needed to remember your shots. Safari deletes them if you don’t use this website for 7 days.";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
