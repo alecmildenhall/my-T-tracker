@@ -56,14 +56,13 @@ const VIEW_TITLES: Record<View, string> = {
 };
 
 const App: React.FC = () => {
-  const { shots, addShot, updateShot, deleteShot, replaceAll } =
+  const { shots, addShot, updateShot, deleteShot } =
     useShotsContext();
   const { profile, setScheduleAnchor, updateProfile } = useProfileContext();
   // Light or dark, and the app icon. Owned here, once, and handed to Settings,
   // so the page and the Settings controls read the same stored value.
   const display = useDisplaySettings();
   const exportBackup = useBackupExport();
-  const earlier = useEarlierShots();
   // Home's one line about the last shot: when, and where, so you can pick the
   // next site. Replaced the Trends rotation grid (decided 2026-12-18); the
   // date joined it on 2026-12-20.
@@ -242,6 +241,34 @@ const App: React.FC = () => {
     const parked = editDrafts[shot.id];
     return parked && parked.parkedAgainst === shot ? parked.draft : null;
   };
+
+  // Shots given planned days, or having them moved, are new objects with nothing
+  // else on them changed, so an edit parked against one still holds. It takes the
+  // new planned day too, unless that field was being edited.
+  const earlier = useEarlierShots((before, after) =>
+    setEditDrafts((parked) =>
+      Object.fromEntries(
+        Object.entries(parked).map(([id, entry]) => {
+          const now = after[before.indexOf(entry.parkedAgainst)];
+          if (!now) return [id, entry];
+          const { draft } = entry;
+          const planned = now.plannedFor ?? "";
+          const edited = draft.plannedFor !== draft.plannedBaseline;
+          return [
+            id,
+            {
+              parkedAgainst: now,
+              draft: {
+                ...draft,
+                plannedFor: edited ? draft.plannedFor : planned,
+                plannedBaseline: planned,
+              },
+            },
+          ];
+        }),
+      ),
+    ),
+  );
 
   // Only edit a shot that still exists. If the one being edited disappears —
   // deleted from the list, or wiped by a backup import — editing ends on its own
@@ -927,11 +954,7 @@ const App: React.FC = () => {
                   onRangeChange={setTrendsRange}
                   onEditShot={openSheet}
                   onSetSchedule={() => goToSettings("journey")}
-                  onAddEarlierShots={(next, anchor) => {
-                    if (!replaceAll(next)) return false;
-                    if (anchor) setScheduleAnchor(anchor);
-                    return true;
-                  }}
+                  onAddEarlierShots={() => earlier.setOn(true)}
                 />
               ) : (
                 <HistoryView
@@ -955,6 +978,7 @@ const App: React.FC = () => {
           <main className="app-main">
             <Settings
               display={display}
+              earlier={earlier}
               landOn={settingsLanding}
               onLanded={() => setSettingsLanding(null)}
             />

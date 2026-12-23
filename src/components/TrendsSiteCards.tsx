@@ -251,7 +251,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             rest: (_left, _w, h) =>
               restAboveBoxes(
                 laneRef.current,
-                cardRef.current?.querySelector(".sitebars"),
+                tapped()?.closest(".sitebars"),
                 tapped()?.closest(".sitebars__place"),
                 h,
               ),

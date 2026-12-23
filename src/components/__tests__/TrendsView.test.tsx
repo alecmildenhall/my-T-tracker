@@ -386,6 +386,39 @@ describe("TrendsView — callouts", () => {
     expect(top("offdays-callout")).toBe("92px"); // 8px clear of the bar
   });
 
+  // Above the first line it could be off the top of a phone's screen.
+  it("rests a shot site callout above the line of boxes it is about", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const line = this.closest(".sitebars");
+        const top = line ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(line) : 0;
+        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
+    const places = ["stomach", "thigh", "glute"].flatMap((injectionSite, i) =>
+      ["left", "right"].map((injectionSitePosition, j) => ({
+        id: `${i}${j}`,
+        date: `2026-11-1${2 * i + j}`,
+        injectionSite,
+        injectionSitePosition,
+        pain: "severe" as const,
+      })),
+    );
+    render(<Harness shots={places} />);
+    expect(document.querySelectorAll(".sitebars--places").length).toBe(3);
+    const last = document.querySelectorAll(".sitebars--places")[2];
+    fireEvent.click(last.querySelector("button")!);
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe("490px"); // 10px clear of the third line, at 500
+  });
+
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
     render(<Harness shots={yearOfShots} />);
     const bar = screen.getByRole("button", { name: /^Right before: 1 of 2 shots/ });

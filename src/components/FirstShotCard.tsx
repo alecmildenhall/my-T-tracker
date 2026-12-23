@@ -88,10 +88,16 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
   // answer in the picker, "I'd rather not track this", never an ✕ or a "Not
   // now", which can't tell "later" from "never" (Alec, 2026-12-23). LIVE, unlike
   // `needs`: it asks whether they have answered by now.
+  // The number counts as it is typed, not once it is saved on leaving the box:
+  // Done appearing right then moved Log a shot out from under the click on it.
+  const [typed, setTyped] = useState<number | undefined>();
   const scheduleUnanswered =
     needs.schedule &&
     profile.scheduleMode !== "none" &&
-    effectiveScheduleMode(profile) === "none";
+    effectiveScheduleMode({
+      ...profile,
+      intervalDays: typed ?? profile.intervalDays,
+    }) === "none";
   const missing = [
     needs.schedule && "shot schedule",
     needs.name && "name",
@@ -390,6 +396,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
               idPrefix="first-shot"
               profile={profile}
               onChange={onScheduleChange ?? setSchedule}
+              onTyping={setTyped}
             />
             {underSchedule}
           </div>

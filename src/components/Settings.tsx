@@ -7,7 +7,7 @@ import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
 import { EarlierShots } from "./EarlierShots";
-import { useEarlierShots } from "../hooks/useEarlierShots";
+import type { UseEarlierShots } from "../hooks/useEarlierShots";
 import { InstallRow } from "./InstallHelp";
 import { appKeepsItsOwnShots } from "../utils/device";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
@@ -26,6 +26,9 @@ export type SettingsLanding = "journey" | "appearance" | "data";
 interface SettingsProps {
   /** Light or dark, and the app icon: owned by App, which applies them. */
   display: UseDisplaySettings;
+  /** Planned days for shots logged before the schedule: also App's, so the ones
+   *  added on Home or in Trends are the ones this screen moves. */
+  earlier: UseEarlierShots;
   /** Set when the caller navigated here to reach a particular section, like
    *  the setup card's "Restore it in Settings", which otherwise
    *  arrived at the top of the page with the import control two panels below
@@ -39,6 +42,7 @@ interface SettingsProps {
 
 export const Settings: React.FC<SettingsProps> = ({
   display,
+  earlier,
   landOn,
   onLanded,
 }) => {
@@ -46,7 +50,6 @@ export const Settings: React.FC<SettingsProps> = ({
   // four props purely to reach the panels below.
   const { shots, renameValue, clearValue, replaceAll } = useShotsContext();
   const { profile, replaceProfile } = useProfileContext();
-  const earlier = useEarlierShots();
   /** Where JourneySettings sends focus when its "Remove start date" control
    *  removes itself. A heading, not the date field — see JourneySettings. */
   const journeyHeadingRef = useRef<HTMLHeadingElement>(null);

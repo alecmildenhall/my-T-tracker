@@ -1,7 +1,7 @@
 // Someone logs shots first and sets a schedule later. Trends asks for the
 // schedule, and their earlier shots can use it, only if they say so.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import App from "../App";
 import { ShotsProvider } from "../context/ShotsContext";
 import { ProfileProvider } from "../context/ProfileContext";
@@ -262,5 +262,136 @@ describe("picking a shot day", () => {
     fireEvent.click(screen.getByRole("button", { name: "Every 2 weeks" }));
     pickDay(nextDay);
     expect(saved().intervalDays).toBe(14);
+  });
+
+  it("selects Weekly again on coming back to days already picked", () => {
+    seed(SHOTS, { scheduleMode: "rolling", intervalDays: 10 });
+    renderApp();
+    goTo("Settings");
+    const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+    pick(/On certain days/);
+    pickDay(day);
+    pick(/Every so many days/);
+    pick(/On certain days/);
+    expect(savedProfile()).toMatchObject({ scheduleMode: "grid", shotDays: [day], intervalDays: 7 });
+    expect(screen.getByRole("spinbutton")).toHaveValue(1);
+    pick(/Every so many days/);
+    expect(savedProfile().intervalDays).toBe(10);
+  });
+});
+
+describe("earlier shots added on one screen", () => {
+  const onADifferentDay = () => {
+    pickDay(nextDay);
+    pickDay(day);
+  };
+  const moved = [ago(20), ago(13), ago(6)];
+
+  it("move with a schedule corrected on another", () => {
+    seed(SHOTS);
+    renderApp();
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    pickDay(day);
+    fireEvent.click(box()!);
+    expect(plans()).toEqual([ago(21), ago(14), ago(7)]);
+    goTo("Settings");
+    expect(box()).toBeChecked();
+    onADifferentDay();
+    expect(plans()).toEqual(moved);
+    fireEvent.click(box()!);
+    expect(plans()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("aren't asked about once they'd rather not track, and come back with a schedule", () => {
+    seed(SHOTS, WEEKLY);
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(box()!);
+    fireEvent.click(screen.getByRole("radio", { name: /rather not track/ }));
+    expect(box()).toBeNull();
+    expect(plans()).toEqual([undefined, undefined, undefined]);
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    expect(box()).toBeChecked();
+    expect(plans()).toEqual([ago(21), ago(14), ago(7)]);
+  });
+
+  it("move with it when they were added in Trends, too", () => {
+    seed(SHOTS, WEEKLY);
+    renderApp();
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("button", { name: "Add my earlier shots" }));
+    goTo("Settings");
+    expect(box()).toBeChecked();
+    onADifferentDay();
+    expect(plans()).toEqual(moved);
+  });
+
+  it("are no longer offered once those shots are gone", async () => {
+    seed(SHOTS.slice(0, 1), WEEKLY);
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(box()!);
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+    goTo("Settings");
+    expect(box()).toBeNull();
+  });
+});
+
+describe("an unfinished edit, when its shot is given a planned day", () => {
+  const openMiddle = async () => {
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit/ })[1]);
+    return within(await screen.findByRole("dialog"));
+  };
+  const close = async () => {
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  };
+
+  it("is kept, with the new planned day in it", async () => {
+    seed(SHOTS, WEEKLY);
+    renderApp();
+    let sheet = await openMiddle();
+    fireEvent.change(sheet.getByLabelText(/^Notes/), { target: { value: "half-typed" } });
+    await close();
+    goTo("Settings");
+    fireEvent.click(box()!);
+    sheet = await openMiddle();
+    expect(sheet.getByLabelText(/^Notes/)).toHaveValue("half-typed");
+    fireEvent.click(sheet.getByRole("button", { name: /^(Save|Update)/ }));
+    expect(stored()[1]).toMatchObject({ notes: "half-typed", plannedFor: ago(14) });
+  });
+
+  it("saved with another planned day, is no longer one of the ticked shots", async () => {
+    seed([{ ...SHOTS[0], plannedFor: ago(21) }, SHOTS[1]], WEEKLY);
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(box()!);
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit/ })[0]);
+    const sheet = within(await screen.findByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText(/^Planned for/), { target: { value: ago(12) } });
+    fireEvent.click(sheet.getByRole("button", { name: /^(Save|Update)/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(plans()).toEqual([ago(21), ago(12)]);
+    goTo("Settings");
+    expect(box()).toBeNull();
+  });
+
+  it("is kept with a planned day typed by hand", async () => {
+    seed(SHOTS, WEEKLY);
+    renderApp();
+    let sheet = await openMiddle();
+    fireEvent.change(sheet.getByLabelText(/^Planned for/), { target: { value: ago(12) } });
+    await close();
+    goTo("Settings");
+    fireEvent.click(box()!);
+    sheet = await openMiddle();
+    expect(sheet.getByLabelText(/^Planned for/)).toHaveValue(ago(12));
   });
 });

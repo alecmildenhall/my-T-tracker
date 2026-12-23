@@ -134,22 +134,19 @@ export function barTop(el: Element): number {
 }
 
 /**
- * On the shot site chart the callout rests just above the first row of boxes,
- * whichever site is tapped, so it never covers a place's name. Its leader
- * reaches the box holding the tapped site. A box on a second line gets no
- * leader: it would run through another place's box and seem to point at it,
- * and the tapped site is outlined and named in the callout.
+ * On the shot site chart the callout rests just above the line of boxes holding
+ * the tapped site, so it never covers that place's name, and its leader reaches
+ * the box. Above the first line instead, it could be off the top of the screen.
  */
 export function restAboveBoxes(
   lane: HTMLElement | null,
-  chart: Element | null | undefined,
+  line: Element | null | undefined,
   box: Element | null | undefined,
   h: number,
 ): { top: number; height: number } {
-  if (!lane || !chart || !box) return { top: 0, height: h + 12 };
+  if (!lane || !line || !box) return { top: 0, height: h + 12 };
   const L = lane.getBoundingClientRect();
-  const top = Math.max(0, chart.getBoundingClientRect().top - L.top - h - 10);
-  if (!chart.contains(box)) return { top, height: h };
+  const top = Math.max(0, line.getBoundingClientRect().top - L.top - h - 10);
   return { top, height: Math.max(h + 6, box.getBoundingClientRect().top - L.top - top) };
 }
 

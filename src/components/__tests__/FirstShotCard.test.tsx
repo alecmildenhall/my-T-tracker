@@ -399,6 +399,24 @@ describe("FirstShotCard — Done waits for the schedule question", () => {
     expect(done()).not.toBeNull();
   });
 
+  // Waiting for the number to be saved, on leaving the box, added Done above
+  // Log a shot in the middle of the click on it, which then missed.
+  it("offers Done as soon as the number typed is one it can use", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: /Every so many days/ }));
+    const box = screen.getByRole("spinbutton");
+    fireEvent.change(box, { target: { value: "10" } });
+    expect(done()).not.toBeNull();
+    fireEvent.change(box, { target: { value: "" } });
+    expect(done()).toBeNull();
+    fireEvent.change(box, { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    expect(done()).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Every so many days/ }));
+    expect(screen.getByRole("spinbutton")).toHaveValue(null);
+    expect(done()).toBeNull();
+  });
+
   it("isn't satisfied by days that were never picked, and is by one that was", () => {
     renderCard();
     fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
