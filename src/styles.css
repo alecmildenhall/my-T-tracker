@@ -3925,6 +3925,10 @@ select {
   overflow-wrap: anywhere;
 }
 
+.sitebars__label--whole {
+  overflow-wrap: normal;
+}
+
 .sitebars__sides {
   display: grid;
   grid-auto-flow: column;

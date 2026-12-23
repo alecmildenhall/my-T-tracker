@@ -30,8 +30,21 @@ const COLUMN_NO_POSITION = 47;
 /** The scale beside the boxes, and the gaps around it. */
 const SCALE = 62;
 
+const longestWord = (t: string) => Math.max(0, ...t.split(/[\s-]+/).map((w) => w.length));
+/** How many columns wide a place's box is: one per side, or enough for the
+ *  longest word of a typed name ("Ventrogluteal"), so it doesn't break inside
+ *  it. About 7.2px a letter in the name's bold type, plus the box's padding.
+ *  Past 14 letters it may break, or it would squeeze every other box. */
+const span = (p: SitePlace) =>
+  Math.max(p.sites.length, (Math.min(longestWord(p.name), 14) * 7.2 + 8) / COLUMN);
+
 const columnsIn = (places: readonly SitePlace[]) =>
-  places.reduce((n, p) => n + p.sites.length, 0);
+  places.reduce((n, p) => n + span(p), 0);
+
+/** A label of ordinary words stays whole, even a hair past its column, since
+ *  the labels beside it have room. Only a very long typed word may break. */
+const labelClass = (label: string) =>
+  `sitebars__label${longestWord(label) <= 8 ? " sitebars__label--whole" : ""}`;
 
 /** Whole places, split over as many lines as a narrow phone needs. With no
  *  width measured yet, one line. */
@@ -39,11 +52,11 @@ function linesOf(places: SitePlace[], width: number): SitePlace[][] {
   const column = places.some((p) => p.sites.some((s) => s.noPosition))
     ? COLUMN_NO_POSITION
     : COLUMN;
-  const fits = width ? Math.max(2, Math.floor((width - SCALE) / column)) : Infinity;
+  const fits = width ? Math.max(2, (width - SCALE) / column) : Infinity;
   const lines: SitePlace[][] = [[]];
   for (const place of places) {
     const line = lines[lines.length - 1];
-    if (line.length && columnsIn(line) + place.sites.length > fits) lines.push([place]);
+    if (line.length && columnsIn([...line, place]) > fits) lines.push([place]);
     else line.push(place);
   }
   return lines;
@@ -53,7 +66,7 @@ function linesOf(places: SitePlace[], width: number): SitePlace[][] {
  *  a short line stops short. */
 function lineColumns(line: readonly SitePlace[], widest: number): string {
   const spare = widest - columnsIn(line);
-  return [...line.map((p) => p.sites.length), ...(spare > 0 ? [spare] : [])]
+  return [...line.map(span), ...(spare > 0 ? [spare] : [])]
     .map((n) => `minmax(0, ${n}fr)`)
     .join(" ");
 }
@@ -126,7 +139,7 @@ export const EmptySiteChart: React.FC<{ shots?: readonly ShotEntry[] }> = ({ sho
                           />
                         ))}
                       </span>
-                      {side && <span className="sitebars__label">{side}</span>}
+                      {side && <span className={labelClass(side)}>{side}</span>}
                     </div>
                   ))}
                 </div>
@@ -293,7 +306,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
                           {none && <span className="sitebars__none">None</span>}
                         </span>
                         {label && (
-                          <span className="sitebars__label" aria-hidden="true">
+                          <span className={labelClass(label)} aria-hidden="true">
                             {label}
                           </span>
                         )}
