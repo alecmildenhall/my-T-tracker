@@ -521,13 +521,8 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
             type, so the button says Done rather than Save — it dismisses, it does
             not commit, and calling it Save would promise work that already
             happened. */}
-        <div className="first-shot-card__done">
-          {scheduleUnanswered ? (
-            <p className="field-hint">
-              Your answers are saved as you go. You can close this card once you
-              pick a schedule or “I’d rather not track this”.
-            </p>
-          ) : (
+        {!scheduleUnanswered && (
+          <div className="first-shot-card__done">
             <button
               type="button"
               className={`secondary-button first-shot-card__done-button${
@@ -557,12 +552,12 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
                 </>
               )}
             </button>
-          )}
-          {/* No caption under the button. It said the card hides for good and
-              that the fields live in Settings — the second half repeats the line
-              at the top of the card, and the first is what a button labelled Done
-              on a card you just filled in already means. */}
-        </div>
+            {/* No caption under the button. It said the card hides for good and
+                that the fields live in Settings — the second half repeats the line
+                at the top of the card, and the first is what a button labelled Done
+                on a card you just filled in already means. */}
+          </div>
+        )}
 
         {/* A returning user and a new one land on the same empty screen needing
             opposite things, and this one is protective rather than convenient:

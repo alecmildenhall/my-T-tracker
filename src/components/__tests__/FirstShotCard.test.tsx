@@ -378,27 +378,25 @@ describe("FirstShotCard — Done waits for the schedule question", () => {
   // the question for good. Until it has an answer there is no Done to press, so
   // nobody fills in a name, taps Done and gets told off (Alec, 2026-12-23).
   const done = () => screen.queryByRole("button", { name: "Done" });
-  const note = () => screen.queryByText(/^Your answers are saved as you go\./);
 
-  it("says how to close the card, and that answers are already saved", () => {
-    renderCard();
+  // No line explaining that, either: it says the obvious (Alec, 2026-12-23).
+  it("leaves no Done, no line about it and no empty footer", () => {
+    const { container } = renderCard();
     fireEvent.change(
       screen.getByRole("textbox", { name: "What should the app call you?" }),
       { target: { value: "Lou" } },
     );
     expect(storedProfile().preferredName).toBe("Lou");
     expect(done()).toBeNull();
-    expect(note()).toHaveTextContent(
-      "Your answers are saved as you go. You can close this card once you pick a schedule or “I’d rather not track this”.",
-    );
+    expect(screen.queryByText(/saved as you go|close this card/)).toBeNull();
+    expect(container.querySelector(".first-shot-card__done")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("offers Done in place of the note once they'd rather not track it", () => {
+  it("offers Done once they'd rather not track it", () => {
     renderCard();
     fireEvent.click(screen.getByRole("radio", { name: /rather not track/ }));
     expect(done()).not.toBeNull();
-    expect(note()).toBeNull();
   });
 
   it("isn't satisfied by days that were never picked, and is by one that was", () => {
@@ -407,7 +405,6 @@ describe("FirstShotCard — Done waits for the schedule question", () => {
     expect(done()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Monday" }));
     expect(done()).not.toBeNull();
-    expect(note()).toBeNull();
   });
 });
 

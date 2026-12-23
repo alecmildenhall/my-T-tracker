@@ -948,11 +948,6 @@ select {
   border-top: 1px solid var(--border-subtle);
 }
 
-.first-shot-card__done .field-hint {
-  margin-bottom: 0;
-  text-align: center;
-}
-
 /* Full width, filled, label centred. A left-aligned outline button read as one
    more link in a card full of them rather than as the thing that finishes it.
    Full width is also the one-handed choice: the bottom corners are the hardest
