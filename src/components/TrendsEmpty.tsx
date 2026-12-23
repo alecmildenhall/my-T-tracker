@@ -18,8 +18,9 @@ const AXIS_H = 24;
 
 /** Where the months fall, on the shots' own dates, like the drawn charts. */
 function timeAxis(shots: readonly ShotEntry[], today: string, width: number) {
-  const x0 = at(shots[0]?.date ?? today);
-  const x1 = Math.max(at(today), at(shots[shots.length - 1]?.date ?? today));
+  const dates = shots.map((s) => at(s.date)).filter(Number.isFinite);
+  const x0 = dates[0] ?? at(today);
+  const x1 = Math.max(at(today), dates[dates.length - 1] ?? at(today));
   const span = Math.max(x1 - x0, 7 * DAY);
   const plotW = width - GUTTER - PAD_R - 8;
   return monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);

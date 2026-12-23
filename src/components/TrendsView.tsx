@@ -10,7 +10,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { OffDaysPattern, ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
-import { planEarlierShots, withPlans } from "../utils/earlierShots";
+import { earlierShotsAnchor, planEarlierShots, withPlans } from "../utils/earlierShots";
 import { handOffFocus } from "../utils/focus";
 import { todayLocalISO } from "../utils/datetime";
 import {
@@ -88,8 +88,9 @@ interface TrendsViewProps {
   ) => void;
   /** Takes them to the schedule question in Settings. */
   onSetSchedule?: () => void;
-  /** Saves the shots with planned days added to earlier ones. */
-  onReplaceShots?: (shots: ShotEntry[]) => void;
+  /** Saves the shots with planned days added to earlier ones, and the date the
+   *  weeks were counted from. False when the phone refused to. */
+  onAddEarlierShots?: (shots: ShotEntry[], anchor: string | undefined) => boolean;
   /** Pinned in tests; the real app asks the clock. */
   today?: string;
 }
@@ -110,7 +111,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
   onRangeChange,
   onEditShot,
   onSetSchedule,
-  onReplaceShots,
+  onAddEarlierShots,
   today = todayLocalISO(),
 }) => {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -129,7 +130,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
   // on are drawn or read out.
   const onFields = fieldsOn(profile);
   // Shots logged before there was a schedule: they can have a planned day too.
-  const earlier = tracking ? planEarlierShots(shots, profile) : new Map();
+  const earlier = tracking ? planEarlierShots(shots, profile, today) : new Map();
   // The button that adds them goes with the empty card, so the chart that takes
   // its place takes its focus.
   const justAddedEarlier = useRef(false);
@@ -195,10 +196,13 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
                 totalShots={shots.length}
                 today={today}
                 onOpen={openShotFrom}
-                earlier={onReplaceShots ? earlier.size : 0}
+                earlier={onAddEarlierShots ? earlier.size : 0}
                 onAddEarlier={() => {
-                  justAddedEarlier.current = true;
-                  onReplaceShots?.(withPlans(shots, earlier));
+                  justAddedEarlier.current =
+                    onAddEarlierShots?.(
+                      withPlans(shots, earlier),
+                      earlierShotsAnchor(shots, profile, today),
+                    ) ?? false;
                 }}
               />
               {/* Under the timing chart, so a rhythm tracker also sees WHEN

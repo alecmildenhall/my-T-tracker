@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planEarlierShots, withPlans } from "../earlierShots";
+import { planEarlierShots, replanAdded, withPlans } from "../earlierShots";
 import { addDaysCivil, daysFromPlanned } from "../schedule";
 import type { ShotEntry } from "../../types/shot";
 import type { Profile } from "../../types/profile";
@@ -52,6 +52,25 @@ describe("planEarlierShots", () => {
     expect(plans.get("next")).toBe("2026-12-09");
   });
 
+  it("doesn't line the weeks up with a shot dated in the future", () => {
+    const shots = ["2026-11-25", "2026-12-09", "2026-12-23", "2027-01-13"].map((d) => shot(d, d));
+    const plans = planEarlierShots(shots, { ...weekly, intervalDays: 14 }, "2026-12-23");
+    expect(["2026-11-25", "2026-12-09", "2026-12-23"].map((d) => plans.get(d))).toEqual([
+      "2026-11-25", "2026-12-09", "2026-12-23",
+    ]);
+  });
+
+  it("counts a second shot on one day from the last earlier day", () => {
+    const shots: ShotEntry[] = [
+      shot("a", "2026-12-01"),
+      { ...shot("b1", "2026-12-11"), time: "09:00" },
+      { ...shot("b2", "2026-12-11"), time: "21:00" },
+      shot("c", "2026-12-21"),
+    ];
+    const plans = planEarlierShots(shots, { scheduleMode: "rolling", intervalDays: 10 });
+    expect(Object.fromEntries(plans)).toEqual({ b1: "2026-12-11", b2: "2026-12-11", c: "2026-12-21" });
+  });
+
   it("counts from the shot before in an every-so-many-days rhythm", () => {
     const shots = [shot("c", "2026-12-23"), shot("a", "2026-12-01"), shot("b", "2026-12-11")];
     const plans = planEarlierShots(shots, { scheduleMode: "rolling", intervalDays: 10 });
@@ -71,5 +90,15 @@ describe("planEarlierShots", () => {
         const planned = withPlans(shots, planEarlierShots(shots, profile));
         expect([weeks, d, planned.map(daysFromPlanned)]).toEqual([weeks, d, [0, 0, 0, 0, 0, 0]]);
       }
+  });
+});
+
+describe("replanAdded", () => {
+  it("leaves a planned day edited by hand since, and forgets that shot", () => {
+    const shots = [shot("mine", "2026-12-02", "2026-12-02"), shot("edited", "2026-12-09", "2026-12-07")];
+    const added = new Map([["mine", "2026-12-02"], ["edited", "2026-12-09"]]);
+    const next = replanAdded(shots, added, { ...weekly, shotDays: ["thursday"] });
+    expect(next.shots.map((s) => s.plannedFor)).toEqual(["2026-12-03", "2026-12-07"]);
+    expect([...next.added]).toEqual([["mine", "2026-12-03"]]);
   });
 });

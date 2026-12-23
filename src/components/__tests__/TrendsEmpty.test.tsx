@@ -57,6 +57,13 @@ describe("Trends charts with nothing to draw", () => {
     expect(chartFor(/how close each shot was to its planned day/)).toBeInTheDocument();
   });
 
+  // Storage can hold a hand-edited shot with no real date. The month axis
+  // looped forever on one, freezing the app.
+  it("still draws with a date that isn't a real day", () => {
+    view([...dateOnly, { id: "bad", date: "2026-13-40" }]);
+    expect(within(chartFor(/^A chart of your dose/)).getByText("Nov")).toBeInTheDocument();
+  });
+
   // One sentence stands for every chart, so no one chart is drawn under it.
   it("draws no chart when nothing is logged", () => {
     view([]);

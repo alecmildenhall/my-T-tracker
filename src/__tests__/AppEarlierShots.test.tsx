@@ -1,6 +1,6 @@
 // Someone logs shots first and sets a schedule later. Trends asks for the
 // schedule, and their earlier shots can use it, only if they say so.
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import App from "../App";
 import { ShotsProvider } from "../context/ShotsContext";
@@ -12,6 +12,7 @@ import { addDaysCivil } from "../utils/schedule";
 import { todayLocalISO } from "../utils/datetime";
 import { weekdayOf, WEEKDAYS } from "../utils/weekday";
 import { expectFocusSettled } from "../test/focus";
+import * as download from "../utils/download";
 
 const today = todayLocalISO();
 const ago = (n: number) => addDaysCivil(today, -n);
@@ -55,7 +56,18 @@ const box = () =>
 const pickDay = (d: string) =>
   fireEvent.click(screen.getByRole("button", { name: Name(d) }));
 
+const savedProfile = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.profile)!);
+/** The phone refuses to save shots, and only shots. */
+const refuseShots = () => {
+  const real = Storage.prototype.setItem;
+  return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, k, v) {
+    if (k === STORAGE_KEYS.shots) throw new DOMException("full", "QuotaExceededError");
+    real.call(this, k, v);
+  });
+};
+
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe("the setup card and Settings offer the schedule to earlier shots", () => {
   it.each(["Home", "Settings"] as const)("on %s, off until ticked", (where) => {
@@ -102,6 +114,72 @@ describe("the setup card and Settings offer the schedule to earlier shots", () =
   });
 });
 
+describe("earlier shots, once ticked", () => {
+  const tick = (profile: Record<string, unknown> = WEEKLY, shots = SHOTS) => {
+    seed(shots, profile);
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(box()!);
+  };
+
+  it("leaves a restored backup's planned days alone", async () => {
+    vi.spyOn(download, "tryDownloadTextFile").mockReturnValue(true);
+    tick();
+    const backup = {
+      app: "t-shot-tracker",
+      formatVersion: 1,
+      appVersion: "0.0.0",
+      exportedAt: `${today}T12:00:00.000Z`,
+      shots: SHOTS.map((s) => ({ ...s, plannedFor: ago(30) })),
+      profile: { ...WEEKLY, shotDays: [nextDay] },
+    };
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    // jsdom's File has no reliable text(), which is all the app reads.
+    const file = { name: "b.json", text: async () => JSON.stringify(backup) } as unknown as File;
+    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await screen.findByText(/^Restored 3/);
+    expect(savedProfile().shotDays).toEqual([nextDay]);
+    expect(plans()).toEqual([ago(30), ago(30), ago(30)]);
+    expect(box()).toBeNull();
+  });
+
+  // Safari doesn't blur a field when a button is tapped.
+  it("follows a number typed just before leaving the screen", () => {
+    tick(WEEKLY, [{ id: "a", date: ago(21) }, { id: "c", date: ago(0) }]);
+    expect(plans()).toEqual([ago(21), ago(0)]);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "2" } });
+    goTo("Home");
+    expect(savedProfile().intervalDays).toBe(14);
+    expect(plans()).toEqual([ago(14), ago(0)]);
+  });
+
+  it("measures the next shot on the same weeks, until unticked", () => {
+    tick({ ...WEEKLY, intervalDays: 28 });
+    expect(savedProfile().scheduleAnchor).toBe(ago(7));
+    fireEvent.click(box()!);
+    expect(savedProfile().scheduleAnchor).toBeUndefined();
+  });
+
+  it("stays ticked when the phone refuses to take the days off", () => {
+    tick();
+    refuseShots();
+    fireEvent.click(box()!);
+    expect(plans()).toEqual([ago(21), ago(14), ago(7)]);
+    expect(box()).toBeChecked();
+  });
+
+  it("stays unticked when the phone refuses to add them", () => {
+    seed(SHOTS, WEEKLY);
+    renderApp();
+    goTo("Settings");
+    refuseShots();
+    fireEvent.click(box()!);
+    expect(box()).not.toBeChecked();
+    expect(savedProfile().scheduleAnchor).toBeUndefined();
+  });
+});
+
 describe("Trends without a schedule", () => {
   it("asks for one, and lands on the question", () => {
     seed(SHOTS);
@@ -138,7 +216,42 @@ describe("Trends without a schedule", () => {
   });
 });
 
+describe("Trends, adding earlier shots", () => {
+  it("measures the next shot on the same weeks", () => {
+    seed(SHOTS, { ...WEEKLY, intervalDays: 28 });
+    renderApp();
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("button", { name: "Add my earlier shots" }));
+    expect(savedProfile().scheduleAnchor).toBe(ago(7));
+  });
+
+  it("keeps the button, and focus on it, when the phone refuses", () => {
+    seed(SHOTS, WEEKLY);
+    renderApp();
+    goTo("Trends");
+    refuseShots();
+    const add = screen.getByRole("button", { name: "Add my earlier shots" });
+    add.focus();
+    fireEvent.click(add);
+    expect(add).toBeInTheDocument();
+    expect(add).toHaveFocus();
+    expect(savedProfile().scheduleAnchor).toBeUndefined();
+  });
+});
+
 describe("picking a shot day", () => {
+  it("gives back an every-so-many-days number after a look at certain days", () => {
+    seed(SHOTS, { scheduleMode: "rolling", intervalDays: 10 });
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("radio", { name: /On certain days/ }));
+    pickDay(day);
+    expect(savedProfile().intervalDays).toBe(7);
+    fireEvent.click(screen.getByRole("radio", { name: /Every so many days/ }));
+    expect(savedProfile()).toMatchObject({ scheduleMode: "rolling", intervalDays: 10 });
+    expect(screen.getByRole("spinbutton")).toHaveValue(10);
+  });
+
   it("selects Weekly along with the first day, and leaves a later choice alone", () => {
     seed(SHOTS);
     renderApp();

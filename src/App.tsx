@@ -16,6 +16,7 @@ import { TabBar } from "./components/TabBar";
 import { RecentShots } from "./components/RecentShots";
 import { FirstShotCard } from "./components/FirstShotCard";
 import { EarlierShots } from "./components/EarlierShots";
+import { useEarlierShots } from "./hooks/useEarlierShots";
 import { InstallRow, WelcomeCard } from "./components/InstallHelp";
 import { HistoryView } from "./components/HistoryView";
 import { TrendsView, type ShotField } from "./components/TrendsView";
@@ -62,6 +63,7 @@ const App: React.FC = () => {
   // so the page and the Settings controls read the same stored value.
   const display = useDisplaySettings();
   const exportBackup = useBackupExport();
+  const earlier = useEarlierShots();
   // Home's one line about the last shot: when, and where, so you can pick the
   // next site. Replaced the Trends rotation grid (decided 2026-12-18); the
   // date joined it on 2026-12-20.
@@ -710,7 +712,8 @@ const App: React.FC = () => {
       // someone who set a schedule and skipped the rest is done with it.
       key={shots.length > 0 ? "has-shots" : "no-shots"}
       hasShots={shots.length > 0}
-      underSchedule={<EarlierShots idPrefix="first-shot" />}
+      underSchedule={<EarlierShots idPrefix="first-shot" earlier={earlier} />}
+      onScheduleChange={earlier.changeSchedule}
       onGoToSettings={() => goToSettings("data")}
       onDone={(heldFocus) => {
         updateProfile({ firstRunDone: true });
@@ -924,7 +927,11 @@ const App: React.FC = () => {
                   onRangeChange={setTrendsRange}
                   onEditShot={openSheet}
                   onSetSchedule={() => goToSettings("journey")}
-                  onReplaceShots={replaceAll}
+                  onAddEarlierShots={(next, anchor) => {
+                    if (!replaceAll(next)) return false;
+                    if (anchor) setScheduleAnchor(anchor);
+                    return true;
+                  }}
                 />
               ) : (
                 <HistoryView

@@ -199,9 +199,14 @@ export function CadencePicker({
     };
   }, []);
 
+  // The every-so-many-days number that picking a day replaced with Weekly.
+  const replaced = useRef<number | null>(null);
+
   const pickMode = (next: ScheduleMode) => {
+    const back = next === "rolling" ? replaced.current : null;
+    if (back !== null) replaced.current = null;
     setMode(next);
-    setNumDraft(draftFor(next, profile.intervalDays));
+    setNumDraft(draftFor(next, back ?? profile.intervalDays));
     setTouched(false);
     // The newly revealed box has not been typed in, whatever happened in the
     // one before it. Without this, erring in the rolling box and then switching
@@ -215,7 +220,11 @@ export function CadencePicker({
     // `intervalDays` are deliberately left alone: switching rhythm and
     // switching back returns what you had rather than asking again, and
     // `effectiveScheduleMode` already refuses to plan from a grid with no days.
-    onChange({ scheduleMode: next });
+    // The one number that isn't left alone, a day's Weekly, is put back here.
+    onChange({
+      scheduleMode: next,
+      ...(back !== null && { intervalDays: back }),
+    });
   };
 
   const toggleDay = (day: Weekday) => {
@@ -228,6 +237,7 @@ export function CadencePicker({
     // nothing on screen says so, which left people with empty charts.
     if (next.length > 0 && numDraft.trim() === "" && !touched) {
       setNumDraft("1");
+      replaced.current = profile.intervalDays ?? null;
       onChange({ shotDays: next, intervalDays: 7 });
     } else onChange({ shotDays: next });
   };

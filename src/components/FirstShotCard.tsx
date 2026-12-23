@@ -23,6 +23,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import { useProfileContext } from "../context/ProfileContext";
 import { handOffFocus } from "../utils/focus";
 import { CadencePicker } from "./CadencePicker";
+import type { Profile } from "../types/profile";
 import { effectiveScheduleMode } from "../utils/schedule";
 import { CONFIRM_MS } from "../utils/timing";
 import { SHEET_EXIT_MS } from "./Modal";
@@ -37,6 +38,9 @@ interface FirstShotCardProps {
   hasShots?: boolean;
   /** Shown right under the schedule question. */
   underSchedule?: React.ReactNode;
+  /** Saves a change to the schedule. The profile's own setter unless the screen
+   *  has more to do with it (see useEarlierShots). */
+  onScheduleChange?: (patch: Partial<Profile>) => void;
   /** Dismiss the card for good. The parent stores the flag AND hands focus on,
    *  because this removes the section the button lives in — see App. */
   /** @param heldFocus whether the card was holding focus as it went. */
@@ -48,6 +52,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
   onDone,
   hasShots = false,
   underSchedule,
+  onScheduleChange,
 }) => {
   const {
     profile,
@@ -384,7 +389,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
             <CadencePicker
               idPrefix="first-shot"
               profile={profile}
-              onChange={setSchedule}
+              onChange={onScheduleChange ?? setSchedule}
             />
             {underSchedule}
           </div>

@@ -72,6 +72,8 @@ export function monthTicks(
   toX: (t: number) => number,
 ): { x: number; label: string }[] {
   const ticks: { x: number; label: string }[] = [];
+  // A date that isn't a real day compares false forever, and never ends the loop.
+  if (!Number.isFinite(x0) || !Number.isFinite(x1)) return ticks;
   const start = new Date(x0);
   let y = start.getUTCFullYear();
   let m = start.getUTCMonth();

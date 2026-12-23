@@ -7,6 +7,7 @@ import { ManageValues } from "./ManageValues";
 import { DataManagement } from "./DataManagement";
 import { JourneySettings } from "./JourneySettings";
 import { EarlierShots } from "./EarlierShots";
+import { useEarlierShots } from "../hooks/useEarlierShots";
 import { InstallRow } from "./InstallHelp";
 import { OptionalFieldsSettings } from "./OptionalFieldsSettings";
 import { AppearanceSettings, type BackupCopy } from "./AppearanceSettings";
@@ -45,6 +46,7 @@ export const Settings: React.FC<SettingsProps> = ({
   // four props purely to reach the panels below.
   const { shots, renameValue, clearValue, replaceAll } = useShotsContext();
   const { profile, replaceProfile } = useProfileContext();
+  const earlier = useEarlierShots();
   /** Where JourneySettings sends focus when its "Remove start date" control
    *  removes itself. A heading, not the date field — see JourneySettings. */
   const journeyHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -140,7 +142,8 @@ export const Settings: React.FC<SettingsProps> = ({
         </p>
         <JourneySettings
           headingRef={journeyHeadingRef}
-          underSchedule={<EarlierShots idPrefix="journey" />}
+          underSchedule={<EarlierShots idPrefix="journey" earlier={earlier} />}
+          onScheduleChange={earlier.changeSchedule}
         />
       </div>
 
@@ -245,14 +248,19 @@ export const Settings: React.FC<SettingsProps> = ({
           {isOnHomeScreen() && appKeepsItsOwnShots() && (
             <>
               {" "}
-              Shots you logged in Safari are still there. Export a backup from
-              the website, then import it here.
+              Shots you logged in Safari aren’t here, and Safari deletes them
+              if you don’t use the website for 7 days. Export a backup from the
+              website, then import it here. It replaces any shots already here.
             </>
           )}
         </p>
         <DataManagement
           shots={shots}
-          onReplaceAll={replaceAll}
+          onReplaceAll={(next) => {
+            const saved = replaceAll(next);
+            if (saved) earlier.forget();
+            return saved;
+          }}
           profile={profile}
           onReplaceProfile={replaceProfile}
           exportButtonRef={exportButtonRef}

@@ -8,6 +8,7 @@ import { isRealDate } from "../utils/civilDate";
 import { commitDateDraft } from "../utils/dateDraft";
 import { handOffFocus } from "../utils/focus";
 import { CadencePicker } from "./CadencePicker";
+import type { Profile } from "../types/profile";
 
 interface JourneySettingsProps {
   /** The section heading above this panel, focused when "Remove start date"
@@ -15,11 +16,15 @@ interface JourneySettingsProps {
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
   /** Shown right under the schedule question. */
   underSchedule?: React.ReactNode;
+  /** Saves a change to the schedule. The profile's own setter unless the screen
+   *  has more to do with it (see useEarlierShots). */
+  onScheduleChange?: (patch: Partial<Profile>) => void;
 }
 
 export const JourneySettings: React.FC<JourneySettingsProps> = ({
   headingRef,
   underSchedule,
+  onScheduleChange,
 }) => {
   const { profile, setStartDate, setPreferredName, setSchedule } =
     useProfileContext();
@@ -312,7 +317,7 @@ export const JourneySettings: React.FC<JourneySettingsProps> = ({
       <CadencePicker
         idPrefix="journey"
         profile={profile}
-        onChange={setSchedule}
+        onChange={onScheduleChange ?? setSchedule}
       />
       {underSchedule}
     </div>
