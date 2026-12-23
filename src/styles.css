@@ -4315,9 +4315,10 @@ select {
   margin: 0;
   padding-top: 0.6rem;
   border-top: 1px solid var(--border-control);
-  font-size: 0.9rem;
+  /* Two full lines on most iPhones; evened-out lines took a third (Alec,
+     2026-12-23). */
+  font-size: 0.85rem;
   line-height: 1.4;
-  text-wrap: balance;
 }
 
 .install-row__why b {
