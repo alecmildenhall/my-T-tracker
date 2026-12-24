@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_ICONS } from "../utils/appearance";
@@ -179,10 +179,11 @@ const PUBLISHED: Record<string, string> = {
 // Chrome never looks again at an icon address it already has, so a new picture
 // at an old address never reaches a phone with the app installed.
 // https://developer.chrome.com/blog/improvements-to-web-app-updates
+// The old ones stay, because a page opened before an update still points at
+// them, and adding the app from it would find no icon.
 describe("a new picture gets a new address", () => {
-  it.each(Object.entries(PUBLISHED))("%s is never redrawn in place", (path, print) => {
+  it.each(Object.entries(PUBLISHED))("%s is still there, and never redrawn in place", (path, print) => {
     const file = resolve(root, "public", path);
-    if (!existsSync(file)) return;
     const now = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
     expect(now, `${path} changed: move the icons to a new folder instead`).toBe(print);
   });
