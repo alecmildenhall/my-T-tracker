@@ -404,28 +404,37 @@ export async function checkCrashFix(browser, url, publish) {
 }
 
 /**
- * Publish a second version, then reload the open tab. The browser alone would
- * go on serving the old one until the tab is closed.
+ * Publish a second version, then reload two open tabs at once. The browser
+ * alone would go on serving the old one until both are closed.
  */
 export async function checkReopened(browser, url, publish) {
   const problems = [];
   await guard("reopened", problems, async () => {
     const context = await browser.newContext();
-    const page = await openControlled(context, url);
-    let loads = 0;
-    page.on("load", () => loads++);
+    const tabs = [
+      await openControlled(context, url),
+      await openControlled(context, url),
+    ];
+    const loads = tabs.map(() => 0);
+    tabs.forEach((page, i) => page.on("load", () => loads[i]++));
     publish(newVersion);
-    await page.reload();
-    await page
-      .waitForFunction(
-        () => document.documentElement.dataset.version === "new",
-        null,
-        { timeout: TIMEOUT },
-      )
-      .catch(() => problems.push("reopened: a reload kept the old version"));
-    await page.waitForTimeout(1_000);
-    if (loads !== 2)
-      problems.push(`reopened: loaded ${loads} times, expected 2`);
+    await Promise.all(tabs.map((page) => page.reload()));
+    await Promise.all(
+      tabs.map((page, i) =>
+        page
+          .waitForFunction(
+            () => document.documentElement.dataset.version === "new",
+            null,
+            { timeout: TIMEOUT },
+          )
+          .catch(() =>
+            problems.push(`reopened: tab ${i + 1} kept the old version`),
+          ),
+      ),
+    );
+    await tabs[0].waitForTimeout(1_000);
+    if (loads.some((n) => n !== 2))
+      problems.push(`reopened: loaded ${loads.join(" and ")} times, expected 2`);
     await context.close();
   });
   publish((_file, body) => body);

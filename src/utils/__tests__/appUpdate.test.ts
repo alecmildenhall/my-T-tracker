@@ -70,6 +70,7 @@ const start = (
 };
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.useFakeTimers();
   visibility = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(
@@ -165,6 +166,7 @@ describe("quiet updates", () => {
   it("does not reload when another tab updates, until you next come back", () => {
     const b = fakeBrowser();
     const reload = start(b);
+    window.dispatchEvent(new Event("pointerdown")); // in use
     b.takeOver();
     expect(reload).not.toHaveBeenCalled();
     leaveFor(AWAY_MS);
@@ -188,6 +190,7 @@ describe("quiet updates", () => {
     // page although the app is installed. The next takeover is an update.
     const b = fakeBrowser({ controlled: false, installed: true });
     const reload = start(b);
+    window.dispatchEvent(new Event("pointerdown")); // in use
     b.takeOver();
     expect(reload).not.toHaveBeenCalled();
     leaveFor(AWAY_MS);
@@ -342,7 +345,8 @@ describe("a page that was only just opened", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["pointerdown", "keydown", "touchstart", "wheel"])(
+  // A screen reader or voice control presses a button with a click alone.
+  it.each(["pointerdown", "keydown", "touchstart", "wheel", "click"])(
     "leaves it alone after a %s",
     (event) => {
       const b = fakeBrowser();
@@ -390,6 +394,54 @@ describe("a page that was only just opened", () => {
     const reload = start(b, () => false);
     expect(waiting.postMessage).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  // Two tabs opened together: whichever asks first moves both.
+  it("moves when another tab asked for the new version", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    b.takeOver();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not move for another tab once touched", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    window.dispatchEvent(new Event("pointerdown"));
+    b.takeOver();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  // While a publish spreads, one server can offer the new version and the next
+  // the old one, and each looks like an update to the other.
+  it("reloads itself only once in a row", () => {
+    const first = fakeBrowser();
+    first.download();
+    expect(start(first)).toHaveBeenCalledTimes(1);
+    stop();
+    vi.advanceTimersByTime(2000);
+
+    const second = fakeBrowser();
+    second.download();
+    const again = start(second);
+    expect(again).not.toHaveBeenCalled();
+    second.takeOver();
+    expect(again).not.toHaveBeenCalled();
+    stop();
+    vi.advanceTimersByTime(60_000);
+
+    const later = fakeBrowser();
+    later.download();
+    expect(start(later)).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays put if it can't remember having reloaded", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    const b = fakeBrowser();
+    b.download();
+    expect(start(b)).not.toHaveBeenCalled();
   });
 
   it("does not take the first ever install for an update", () => {
@@ -453,6 +505,79 @@ describe("an old tab, come back to after a while", () => {
     stop();
     b.finish();
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe("while the browser is still getting ready", () => {
+  const open = () => {
+    const b = fakeBrowser();
+    let ready = () => {};
+    const reload = vi.fn();
+    stop = keepUpToDate({
+      container: b.container as unknown as ServiceWorkerContainer,
+      register: () =>
+        new Promise((resolve) => {
+          ready = () =>
+            resolve(b.registration as unknown as ServiceWorkerRegistration);
+        }),
+      isSafe: () => true,
+      reload,
+    });
+    const finish = async () => {
+      ready();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    return { b, reload, ready: finish };
+  };
+
+  it("moves onto a waiting version once it is ready", async () => {
+    const { b, reload, ready } = open();
+    b.download();
+    await ready();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a tap made before then", async () => {
+    const { b, reload, ready } = open();
+    b.download();
+    window.dispatchEvent(new Event("pointerdown"));
+    await ready();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("counts leaving the page before then", async () => {
+    const { b, reload, ready } = open();
+    b.download();
+    leaveFor(1000);
+    await ready();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("counts the time that took", async () => {
+    const { b, reload, ready } = open();
+    b.download();
+    vi.advanceTimersByTime(JUST_OPENED_MS);
+    await ready();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("notices another tab moving on before then", async () => {
+    const { b, reload, ready } = open();
+    Object.assign(b.container, { controller: { newer: true } });
+    b.takeOver();
+    await ready();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves on the next return if it was touched by then", async () => {
+    const { b, reload, ready } = open();
+    window.dispatchEvent(new Event("pointerdown"));
+    Object.assign(b.container, { controller: { newer: true } });
+    b.takeOver();
+    await ready();
+    expect(reload).not.toHaveBeenCalled();
+    leaveFor(AWAY_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 
