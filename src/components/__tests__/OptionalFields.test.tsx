@@ -301,7 +301,7 @@ describe("Settings", () => {
     expect(toggle("Bleeding")).toHaveAttribute("aria-checked", "false");
     expect(toggle("Cramping")).toHaveAttribute("aria-checked", "false");
     expect(toggle("Cramping")).toHaveAccessibleDescription(
-      "Track pelvic cramping with your shots",
+      "Pelvic cramping",
     );
     expect(screen.queryByText("What should it be called?")).toBeNull();
   });
@@ -315,6 +315,17 @@ describe("Settings", () => {
     expect(screen.queryByText(/What should it be called/)).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("flips once from a tap anywhere on its row, words included", () => {
+    renderPanel();
+    fireEvent.click(screen.getByText("Pelvic cramping"));
+    expect(toggle("Cramping")).toHaveAttribute("aria-checked", "true");
+    expect(storedProfile().crampingOn).toBe(true);
+    expect(toggle("Bleeding")).toHaveAttribute("aria-checked", "false");
+    // The switch sits inside the row, so its own tap must not count twice.
+    fireEvent.click(toggle("Cramping"));
+    expect(toggle("Cramping")).toHaveAttribute("aria-checked", "false");
   });
 
   it("turning off keeps every answer, and says nothing about it", () => {

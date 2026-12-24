@@ -31,7 +31,7 @@ const renderSettings = () => {
 
 const section = () =>
   screen
-    .getByRole("heading", { name: "Optional bleeding and cramping tracking" })
+    .getByRole("heading", { name: "Track bleeding and cramping" })
     .closest(".settings-section") as HTMLElement;
 
 describe("Settings: optional bleeding and cramping tracking", () => {
@@ -44,9 +44,9 @@ describe("Settings: optional bleeding and cramping tracking", () => {
     expect(within(s).getAllByRole("switch")).toHaveLength(2);
     // Only the names and their fixed lines: nothing else is said.
     expect(s.textContent).toBe(
-      "Optional bleeding and cramping tracking" +
-        "BleedingTrack spotting or menstrual bleeding with your shots" +
-        "CrampingTrack pelvic cramping with your shots",
+      "Track bleeding and cramping" +
+        "BleedingSpotting or menstrual bleeding" +
+        "CrampingPelvic cramping",
     );
   });
 

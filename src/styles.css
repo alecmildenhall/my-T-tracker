@@ -3990,15 +3990,20 @@ select {
 }
 
 /* ---- Opt-in fields: Settings ---------------------------------------------
-   A row per field with a switch, the name choice under it while on, and the
-   erase link. */
+   A row per field: its name, which kind it means, and a switch. */
 .opt-list {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  /* More than the heading's own margin: these are boxes, not a line of text,
+     and sat tight against it. */
+  margin-top: 0.9rem;
 }
+/* A <label>, so the row direction undoes the stacking every label gets. */
 .opt-row {
   display: flex;
+  flex-direction: row;
+  cursor: pointer;
   align-items: center;
   gap: 0.9rem;
   padding: 0.8rem 0.9rem;
@@ -4026,8 +4031,8 @@ select {
   color: var(--text-muted);
   line-height: 1.4;
 }
-/* 52x32 visible, inside a 44px-tall hit area via the row's padding; the button
-   itself is the switch, with `role="switch"` and `aria-checked`. */
+/* 52x32 visible, and the whole row is its tap area; the button itself is the
+   switch, with `role="switch"` and `aria-checked`. */
 .opt-switch {
   flex: none;
   position: relative;

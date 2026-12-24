@@ -1,6 +1,6 @@
 // src/components/OptionalFieldsSettings.tsx
 //
-// Settings → "Optional bleeding and cramping tracking": one switch per opt-in
+// Settings → "Track bleeding and cramping": one switch per opt-in
 // question (bleeding, cramping), each with its fixed line saying what it is.
 //
 // The safety model this follows is the README's, and it is not negotiable:
@@ -25,20 +25,26 @@ import {
 const OptionalField: React.FC<{ def: OptionalFieldDef }> = ({ def }) => {
   const { profile, updateProfile } = useProfileContext();
   const on = isFieldOn(def, profile);
+  const switchId = useId();
   const nameId = useId();
   const hintId = useId();
 
   return (
-    <div className={`opt-row${on ? " opt-row--on" : ""}`}>
-      <div className="opt-row__text">
+    // A label, so a tap anywhere on the row flips its switch.
+    <label
+      htmlFor={switchId}
+      className={`opt-row${on ? " opt-row--on" : ""}`}
+    >
+      <span className="opt-row__text">
         <span className="opt-row__name" id={nameId}>
           {def.name}
         </span>
         <span className="opt-row__sub" id={hintId}>
           {def.hint}
         </span>
-      </div>
+      </span>
       <button
+        id={switchId}
         type="button"
         className="opt-switch"
         role="switch"
@@ -47,7 +53,7 @@ const OptionalField: React.FC<{ def: OptionalFieldDef }> = ({ def }) => {
         aria-describedby={hintId}
         onClick={() => updateProfile({ [def.onKey]: !on })}
       />
-    </div>
+    </label>
   );
 };
 
