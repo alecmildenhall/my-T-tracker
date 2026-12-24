@@ -25,6 +25,7 @@ import {
   HomeScreen,
   InstallDialog,
   SafariBar,
+  ShareButtons,
   ShareMenu,
 } from "./InstallPictures";
 import type { SettingsLanding } from "./Settings";
@@ -269,22 +270,29 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <span className="install-nowrap">
                     <Glyph name="share" />.
                   </span>{" "}
-                  It’s a square with an arrow pointing up. If you don’t see
-                  it, tap the three dots <Glyph name="moreAcross" /> and then{" "}
+                  If you don’t see it, tap the three lines <Glyph name="lines" /> or three dots{" "}
+                  <Glyph name="moreAcross" /> next to the web address, then{" "}
                   <b>Share</b>. On an iPad, it’s at the top. In another browser,
                   look for it near the web address or in the menu.
                   <SafariBar />
                 </li>
                 <li>
-                  Scroll down the list and tap{" "}
+                  Tap{" "}
+                  <span className="install-nowrap">
+                    <b>View More</b> <Glyph name="chevronDown" />,
+                  </span>{" "}
+                  then{" "}
                   <span className="install-nowrap">
                     <b>Add to Home Screen</b> <Glyph name="add" />.
-                  </span>
+                  </span>{" "}
+                  If there’s no <b>View More</b>, scroll down the list.
+                  <ShareButtons />
                   <ShareMenu />
                 </li>
                 <li>
-                  Check that <b>Open as Web App</b> is turned on, so it opens
-                  like an app. Then tap <b>Add</b>. You can also change the
+                  If you see <b>Open as Web App</b>, keep it turned on. If it’s
+                  off, the icon only opens the website, and Safari can still
+                  delete your shots. Then tap <b>Add</b>. You can also change the
                   name here if you’d like it to be more private.
                   <AddScreen icon={icon} />
                 </li>
@@ -321,12 +329,12 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <ChromeBar />
                 </li>
                 <li>
-                  Tap <b>Install app</b>. Some phones call it{" "}
-                  <b>Add to home screen</b>.
+                  Tap <b>Install and create shortcut</b>.
                   <ChromeMenu />
                 </li>
                 <li>
-                  Tap <b>Install</b>.
+                  Tap <b>Install</b>. If it asks again, tap <b>Install</b> once
+                  more.
                   <InstallDialog icon={icon} />
                 </li>
                 <li>
@@ -351,7 +359,9 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
               <ol className="install-steps">
                 <li>
                   At the right end of the web address, click the install
-                  button <Glyph name="install" />. It’s a screen with an arrow.
+                  button <Glyph name="install" />.
+                  If you don’t see it in Chrome, open the three dots menu, then{" "}
+                  <b>Cast, save, and share</b>, then <b>Install page as app</b>.
                 </li>
                 <li>
                   Click <b>Install</b>. Any shots you’ve already logged will be
@@ -372,7 +382,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                 </li>
                 <li>
                   In the menu at the top of the screen, click <b>File</b>, then{" "}
-                  <b>Add to Dock</b>.
+                  <b>Add to Dock</b>. Then click <b>Add</b>.
                 </li>
                 <li>
                   Open the app from the Dock. It starts out blank, so if you
