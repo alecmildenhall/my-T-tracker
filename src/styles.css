@@ -4497,8 +4497,10 @@ select {
 }
 
 /* The steps. */
+/* Large text sizes put the last one on a second line instead of off the
+   screen. */
 .segments--three {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(4.1rem, 1fr));
 }
 
 .install-body {
@@ -4596,6 +4598,7 @@ select {
 }
 
 .install-pic .install-glyph {
+  flex-shrink: 0;
   stroke: var(--text-muted);
 }
 
@@ -4658,7 +4661,8 @@ select {
 /* The round buttons in an iPhone's Share sheet, each over its name. */
 .pic-actions-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Four in a row, fewer at large text sizes. */
+  grid-template-columns: repeat(auto-fit, minmax(3.1rem, 1fr));
   align-items: start;
   gap: 0.15rem;
   font-size: 0.68rem;
@@ -4734,16 +4738,22 @@ select {
 
 .pic-grid {
   display: grid;
-  grid-template-columns: repeat(4, 2.4rem);
+  grid-template-columns: repeat(4, minmax(0, 2.4rem));
   gap: 0.8rem;
   align-items: center;
 }
 
 .pic-grid > span:not(.install-hit) {
-  width: 2.2rem;
-  height: 2.2rem;
+  width: 100%;
+  max-width: 2.2rem;
+  aspect-ratio: 1;
   border-radius: 9px;
   background: var(--surface-subtle);
+}
+
+.pic-icon img {
+  max-width: 100%;
+  height: auto;
 }
 
 .pic-icon {
