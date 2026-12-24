@@ -404,6 +404,35 @@ export async function checkCrashFix(browser, url, publish) {
 }
 
 /**
+ * Publish a second version, then reload the open tab. The browser alone would
+ * go on serving the old one until the tab is closed.
+ */
+export async function checkReopened(browser, url, publish) {
+  const problems = [];
+  await guard("reopened", problems, async () => {
+    const context = await browser.newContext();
+    const page = await openControlled(context, url);
+    let loads = 0;
+    page.on("load", () => loads++);
+    publish(newVersion);
+    await page.reload();
+    await page
+      .waitForFunction(
+        () => document.documentElement.dataset.version === "new",
+        null,
+        { timeout: TIMEOUT },
+      )
+      .catch(() => problems.push("reopened: a reload kept the old version"));
+    await page.waitForTimeout(1_000);
+    if (loads !== 2)
+      problems.push(`reopened: loaded ${loads} times, expected 2`);
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
+/**
  * Publish a second version while the app is open, leave, and come back.
  * `publish` sets how the server changes each file it sends.
  */

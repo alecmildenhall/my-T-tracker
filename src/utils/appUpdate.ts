@@ -7,11 +7,22 @@
 // and a phone pauses apps rather than closing them. So when someone comes back
 // after a while and nothing would be lost, the app reloads itself into the new
 // version (Alec, 2026-12-21: this instead of a "New version ready" banner).
+//
+// Opening or reloading the page doesn't move it either: the browser serves the
+// old version until every tab with the app is closed. So a page that was only
+// just opened, and hasn't been touched, moves straight away.
 
 /** How long the app must have been away before it may reload. Coming back from
  *  the file picker or the share sheet looks exactly like coming back to the
  *  app, and a reload there would drop the backup file just picked. */
 export const AWAY_MS = 5 * 60 * 1000;
+
+/** How long after opening an untouched page may still reload itself. Long enough
+ *  to download the app on a phone. If it takes longer, the new version is ready
+ *  and waiting the next time the page is opened. */
+export const JUST_OPENED_MS = 10 * 1000;
+
+const TOUCHES = ["pointerdown", "touchstart", "keydown", "wheel"] as const;
 
 interface UpdateWatch {
   container: ServiceWorkerContainer;
@@ -40,6 +51,39 @@ export function watchForUpdates({
   // handover another tab asked for waits for this one's next return.
   let asked = false;
 
+  // Opened moments ago, and nobody has done anything yet. Ends once.
+  let justOpened = true;
+  const settle = () => {
+    justOpened = false;
+    clearTimeout(settling);
+    TOUCHES.forEach((t) => window.removeEventListener(t, settle, true));
+  };
+  const settling = setTimeout(settle, JUST_OPENED_MS);
+  TOUCHES.forEach((t) =>
+    window.addEventListener(t, settle, { capture: true, passive: true }),
+  );
+  // The handover was asked for by a page just opened, so a tap before it
+  // happens calls the reload off.
+  let onlyIfUntouched = false;
+
+  const askForHandover = () => {
+    asked = true;
+    registration.waiting?.postMessage({ type: "SKIP_WAITING" });
+  };
+
+  const moveIfJustOpened = () => {
+    if (!justOpened || !installed || !registration.waiting || !isSafe()) return;
+    onlyIfUntouched = true;
+    askForHandover();
+  };
+
+  const followDownload = () => {
+    const worker = registration.installing;
+    worker?.addEventListener("statechange", () => {
+      if (worker.state === "installed") moveIfJustOpened();
+    });
+  };
+
   const reloadIfSafe = () => {
     if (!isSafe()) return;
     outdated = false;
@@ -54,6 +98,9 @@ export function watchForUpdates({
     outdated = true;
     if (!asked) return;
     asked = false;
+    const touched = onlyIfUntouched && !justOpened;
+    onlyIfUntouched = false;
+    if (touched) return;
     // Asked again: the handover takes a moment, long enough to have tapped
     // "Log a shot".
     reloadIfSafe();
@@ -62,6 +109,7 @@ export function watchForUpdates({
   const onVisibility = () => {
     if (document.visibilityState === "hidden") {
       hiddenAt = Date.now();
+      settle();
       return;
     }
     const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
@@ -72,8 +120,8 @@ export function watchForUpdates({
         return;
       }
       if (registration.waiting) {
-        asked = true;
-        registration.waiting.postMessage({ type: "SKIP_WAITING" });
+        onlyIfUntouched = false;
+        askForHandover();
         return;
       }
     }
@@ -84,7 +132,12 @@ export function watchForUpdates({
 
   container.addEventListener("controllerchange", onHandover);
   document.addEventListener("visibilitychange", onVisibility);
+  registration.addEventListener("updatefound", followDownload);
+  followDownload(); // one already under way
+  moveIfJustOpened(); // or already here
   return () => {
+    settle();
+    registration.removeEventListener("updatefound", followDownload);
     container.removeEventListener("controllerchange", onHandover);
     document.removeEventListener("visibilitychange", onVisibility);
   };

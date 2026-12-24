@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AWAY_MS, keepUpToDate, reloadIntoNewest, watchForUpdates } from "../appUpdate";
+import { AWAY_MS, JUST_OPENED_MS, keepUpToDate, reloadIntoNewest, watchForUpdates } from "../appUpdate";
 
 // The browser's side of an update, driven by hand: `waiting` is a new version
 // that has finished downloading, and taking it over fires `controllerchange`.
@@ -16,16 +16,31 @@ function fakeBrowser({
     registration.waiting = null;
     container.dispatchEvent(new Event("controllerchange"));
   };
-  const registration = {
+  const registration = Object.assign(new EventTarget(), {
     active: installed ? {} : null,
     waiting: null as { postMessage: ReturnType<typeof vi.fn> } | null,
+    installing: null as (EventTarget & { state: string }) | null,
     update: vi.fn(async () => {}),
-  };
+  });
   const download = (onAsk: () => void = takeOver) => {
     registration.waiting = { postMessage: vi.fn(onAsk) };
     return registration.waiting;
   };
-  return { container, registration, takeOver, download };
+  // The same, one step at a time: a new version is found, then has downloaded.
+  const find = () => {
+    registration.installing = Object.assign(new EventTarget(), {
+      state: "installing",
+    });
+    registration.dispatchEvent(new Event("updatefound"));
+  };
+  const finish = () => {
+    const worker = registration.installing!;
+    registration.installing = null;
+    download();
+    worker.state = "installed";
+    worker.dispatchEvent(new Event("statechange"));
+  };
+  return { container, registration, takeOver, download, find, finish };
 }
 
 let visibility: DocumentVisibilityState = "visible";
@@ -295,6 +310,96 @@ describe("reloading into the newest version", () => {
     void c.press();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(c.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A browser tab is often reloaded and rarely closed, and the browser keeps the
+// old version running through any number of reloads (Alec, 2026-12-24: the live
+// site showed him last week's app).
+describe("a page that was only just opened", () => {
+  it("moves onto a version that was already waiting", () => {
+    const b = fakeBrowser();
+    const waiting = b.download();
+    const reload = start(b);
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves onto one that finishes downloading straight after", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    b.find();
+    expect(reload).not.toHaveBeenCalled();
+    b.finish();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("notices a download that began before it was watching", () => {
+    const b = fakeBrowser();
+    b.find();
+    const reload = start(b);
+    b.finish();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["pointerdown", "keydown", "touchstart", "wheel"])(
+    "leaves it alone after a %s",
+    (event) => {
+      const b = fakeBrowser();
+      const reload = start(b);
+      b.find();
+      window.dispatchEvent(new Event(event));
+      b.finish();
+      expect(b.registration.waiting!.postMessage).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+
+  it("counts a tap during the handover", () => {
+    const b = fakeBrowser();
+    b.download(() => {});
+    const reload = start(b);
+    window.dispatchEvent(new Event("pointerdown"));
+    b.takeOver();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("leaves it alone once someone has had time to start reading", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    b.find();
+    vi.advanceTimersByTime(JUST_OPENED_MS);
+    b.finish();
+    expect(reload).not.toHaveBeenCalled();
+    leaveFor(AWAY_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves it alone after a short trip away", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    b.find();
+    leaveFor(1000);
+    b.finish();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("leaves it alone while something would be lost", () => {
+    const b = fakeBrowser();
+    const waiting = b.download();
+    const reload = start(b, () => false);
+    expect(waiting.postMessage).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("does not take the first ever install for an update", () => {
+    const b = fakeBrowser({ controlled: false });
+    const reload = start(b);
+    b.find();
+    b.finish();
+    expect(b.registration.waiting!.postMessage).not.toHaveBeenCalled();
+    b.takeOver();
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
