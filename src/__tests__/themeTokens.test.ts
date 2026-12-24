@@ -454,6 +454,8 @@ describe.each(THEMES)("a selected tab and a filter that is on, in %s mode", (the
   it.each(drawn)("%s has an edge you can see on the page (WCAG 1.4.11, 3:1)", (_, edge) => {
     const decls = ruleWith(edge, "border");
     expect(contrast(token(decls, "border"), t["--bg"])).toBeGreaterThanOrEqual(3);
+    // And against its own fill, or the drawn line sinks into it.
+    expect(contrast(token(decls, "border"), token(decls, "background"))).toBeGreaterThanOrEqual(3);
     // Drawn by hand like the box around it, never a neat outline inside it.
     expect(decls).toMatch(/filter:\s*url\(#rough\)/);
   });

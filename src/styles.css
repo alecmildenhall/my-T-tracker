@@ -167,7 +167,9 @@
   --offer: #302b27;
   --offer-title: #f2cf87;
   --offer-button: #302b27;
-  --selected: #3d3732;
+  /* The cards' background, slightly lighter. Not exactly theirs: the pencil
+     filter draws --bg-card with a purple tint. */
+  --selected: #2e2a26;
 }
 
 *,
