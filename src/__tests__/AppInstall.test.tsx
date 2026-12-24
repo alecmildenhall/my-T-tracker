@@ -380,7 +380,7 @@ describe("the steps", () => {
       /^Tap View More , then Add to Home Screen \. If there’s no View More, scroll down/,
     );
     expect(step("Open as Web App")).toMatch(
-      /^Check that Open as Web App is turned on.* If it’s off, the icon only opens the website, and Safari can still delete your shots\. Then tap Add\./,
+      /^If you see Open as Web App, keep it turned on\. If it’s off, the icon only opens the website, and Safari can still delete your shots\. Then tap Add\./,
     );
   });
 

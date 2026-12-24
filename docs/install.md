@@ -31,7 +31,7 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
    <img src="screenshots/install/iphone-add-to-home-screen.png" alt="The Share list with Add to Home Screen circled" width="300">
 
-5. **Check that Open as Web App is turned on, then tap Add.** If it's off, the icon only opens the website, and Safari can still delete your shots. Older iPhones don't have this switch, and that's fine. You can also change the name here if you'd like it to be more private.
+5. **If you see Open as Web App, keep it turned on. Then tap Add.** If it's off, the icon only opens the website, and Safari can still delete your shots. You can also change the name here if you'd like it to be more private.
 
    <img src="screenshots/install/iphone-add.png" alt="The Add to Home Screen page with the Open as Web App switch and the Add button circled" width="300">
 

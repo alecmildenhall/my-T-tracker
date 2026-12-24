@@ -290,7 +290,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <ShareMenu />
                 </li>
                 <li>
-                  Check that <b>Open as Web App</b> is turned on. If it’s
+                  If you see <b>Open as Web App</b>, keep it turned on. If it’s
                   off, the icon only opens the website, and Safari can still
                   delete your shots. Then tap <b>Add</b>. You can also change the
                   name here if you’d like it to be more private.
