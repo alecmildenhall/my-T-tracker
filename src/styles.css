@@ -274,6 +274,66 @@ body::before {
   background: var(--bg);
 }
 
+/* A new version is ready. Edge to edge at the very top of the page, taking its
+   space back from the page's own padding so it takes none while hidden. */
+.update-bar {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin: -1.5rem calc(-1 * max(1.25rem, var(--safe-right))) 1.5rem
+    calc(-1 * max(1.25rem, var(--safe-left)));
+  transition: grid-template-rows 0.25s ease;
+}
+
+.update-bar--shown {
+  grid-template-rows: 1fr;
+}
+
+.update-bar__clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.update-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.5rem max(1.25rem, var(--safe-right)) 0.5rem
+    max(1.25rem, var(--safe-left));
+  border-bottom: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.update-bar__text {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.update-bar .update-bar__go {
+  flex: none;
+  /* As wide as "Update now", so it doesn't shrink on "Updating…". */
+  min-width: 7rem;
+  border-color: var(--accent);
+  background: var(--bg-card);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* The app never fills more than its column. */
+@media (min-width: 960px) {
+  .update-bar__row {
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-bar {
+    transition: none;
+  }
+}
+
 .app-header {
   position: relative;
   margin-bottom: 1.25rem;
@@ -1798,6 +1858,17 @@ select {
   box-shadow: var(--shadow-soft);
 }
 
+/* With very large text a small dialog can be taller than the screen, so it
+   scrolls to its buttons. The auto margin centers it: centering by alignment
+   would put its top out of reach. */
+.dialog-overlay--dialog {
+  overflow-y: auto;
+}
+
+.dialog-overlay--dialog > .dialog {
+  margin: auto;
+}
+
 .dialog h3 {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
@@ -1848,12 +1919,15 @@ select {
 
 .dialog-actions {
   display: flex;
+  /* Only when large text leaves no room side by side. */
+  flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: 1.1rem;
 }
 
 .dialog-actions button {
   flex: 1;
+  margin-top: 0; /* or a filled button sits lower than the one beside it */
 }
 
 /* A modal moves focus to a button on open (e.g. the confirm dialog auto-focuses

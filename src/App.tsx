@@ -25,8 +25,10 @@ import { isOnHomeScreen, isPhoneBrowser } from "./utils/device";
 import type { TrendsRange } from "./utils/trends";
 import { emptyHistoryQuery, type HistoryQuery } from "./utils/historyQuery";
 import { Modal, SHEET_EXIT_MS } from "./components/Modal";
+import { UpdateBar, type Unsaved } from "./components/UpdateBar";
 import { StorageBanner } from "./components/StorageBanner";
 import { useAppUpdates } from "./hooks/useAppUpdates";
+import { keepScreen, takeScreen } from "./utils/keepScreen";
 import { useStorageHealth } from "./context/StorageHealthContext";
 import { isAnyDialogOpen } from "./utils/dialogStack";
 import { useBackupExport } from "./hooks/useBackupExport";
@@ -72,8 +74,10 @@ const App: React.FC = () => {
   // greeting, the primary action, and the recent teaser all fit above the fold.
   const [loggingNew, setLoggingNew] = useState(false);
   // Always starts on Home — never "last tab used". Logging is the primary
-  // action, and reopening the app never lands on a data view in public.
-  const [view, setView] = useState<View>("home");
+  // action, and reopening the app never lands on a data view in public. The one
+  // exception is Update now, which reloads the app under someone using it.
+  const [cameFrom] = useState(takeScreen);
+  const [view, setView] = useState<View>(cameFrom?.view ?? "home");
   // Every route to a new destination goes through here, so none of them can
   // forget the scroll reset — "See all" used to, and opened History at whatever
   // offset Home was scrolled to.
@@ -103,8 +107,10 @@ const App: React.FC = () => {
   // session-only for the same reason as the filter: a trip to Home and back
   // keeps them, a fresh launch starts on Trends at its default range.
   const [historySegment, setHistorySegment] =
-    useState<HistorySegment>("trends");
-  const [trendsRange, setTrendsRange] = useState<TrendsRange>("6m");
+    useState<HistorySegment>(cameFrom?.segment ?? "trends");
+  const [trendsRange, setTrendsRange] = useState<TrendsRange>(
+    cameFrom?.range ?? "6m",
+  );
   /** The field "Add" on a chart's shot sheet asked to land on, if any. */
   const [focusField, setFocusField] = useState<ShotField | undefined>(
     undefined,
@@ -290,24 +296,36 @@ const App: React.FC = () => {
 
   const sheetOpen = loggingNew || activeEditingShot !== null;
 
-  // Whether the app may reload itself into a new version right now. A reload
-  // keeps only what is in storage, so not while anything lives in memory
-  // alone: a shot started and closed (drafts are session-only), an edit
-  // likewise, or changes the device is refusing to save. Settings is left out
-  // whole, because a half-typed name or an unread restore report is held by
-  // the screens inside it. A "no" only delays the update: once the app is
-  // really closed, the next launch is on the new version anyway.
   const { failingKeys } = useStorageHealth();
-  useAppUpdates(
-    () =>
-      view !== "settings" &&
-      draft === null &&
-      !shots.some((s) => draftForShot(s) !== null) &&
-      failingKeys.size === 0 &&
-      !sheetOpen &&
-      !isAnyDialogOpen() &&
-      !document.activeElement?.matches("input, textarea, select"),
-  );
+  // Whether Update now is asking about unsaved work, and the work someone has
+  // agreed to lose.
+  const [askingToUpdate, setAskingToUpdate] = useState(false);
+  const agreedToLose = useRef<{
+    draft: unknown;
+    editDrafts: unknown;
+    failing: boolean;
+  } | null>(null);
+  const appUpdate = useAppUpdates({
+    // Asked again, because the app stays usable while the new version takes
+    // over: something may have been opened, typed or refused since the press.
+    mayReload: () => {
+      if (isAnyDialogOpen()) return false;
+      if (document.activeElement?.matches("input, textarea, select"))
+        return false;
+      const agreed = agreedToLose.current;
+      if (
+        !unsaved ||
+        (agreed?.draft === draft &&
+          agreed.editDrafts === editDrafts &&
+          agreed.failing === (failingKeys.size > 0))
+      )
+        return true;
+      setAskingToUpdate(true);
+      return false;
+    },
+    beforeReload: () =>
+      keepScreen({ view, segment: historySegment, range: trendsRange }),
+  });
 
   // Dismissing plays the sheet's exit animation before unmounting: React would
   // otherwise remove the element instantly, leaving nothing on screen to animate
@@ -724,6 +742,55 @@ const App: React.FC = () => {
     setSettingsLanding(section);
   };
 
+  // What Update now would throw away: it reloads, and a reload keeps only what
+  // is in storage. Anything new that lives in memory alone and would be missed
+  // has to be added here.
+  const unsaved = ((): Unsaved | null => {
+    const failing = failingKeys.size > 0;
+    const edits = shots.filter((s) => draftForShot(s) !== null);
+    const count = edits.length + (draft ? 1 : 0);
+    if (count === 0)
+      return failing
+        ? {
+            title: "Some changes aren’t saved",
+            text: "This device isn’t saving changes right now. Updating will lose the ones it didn’t save.",
+            keep: "Export a backup first",
+            onKeep: () => goToSettings("data"),
+          }
+        : null;
+    // Leads back to the shot, not to the backup, which never has one that is
+    // still in the form.
+    const alsoFailing = failing
+      ? " This device isn’t saving changes right now, and a backup won’t include it."
+      : "";
+    const onKeep = (opener: HTMLElement | null) =>
+      openSheet(draft ? undefined : edits[0], undefined, opener);
+    if (count > 1)
+      return {
+        title: `You have ${count} unsaved shots`,
+        text: "You started logging or editing them and didn’t save. Updating now will clear what you entered." + alsoFailing,
+        keep: "Finish the first one",
+        onKeep,
+      };
+    return draft
+      ? {
+          title: "You have an unsaved shot",
+          text: "You started logging a shot and didn’t save it. Updating now will clear it." + alsoFailing,
+          keep: "Finish the shot",
+          onKeep,
+        }
+      : {
+          title: "You have an unsaved edit",
+          text: "You started editing a shot and didn’t save. Updating now will clear your changes." + alsoFailing,
+          keep: "Finish the edit",
+          onKeep,
+        };
+  })();
+
+  // Saved in the meantime (the device recovered, another tab): nothing left to
+  // ask, now or the next time something is unsaved.
+  if (askingToUpdate && !unsaved) setAskingToUpdate(false);
+
   // A first visit in a phone's browser is for seeing what the app is, so the
   // setup card waits for the first shot or for the app on the home screen,
   // whichever comes first. On an iPhone that app starts blank, and answers
@@ -807,6 +874,22 @@ const App: React.FC = () => {
           transform on an ancestor becomes the containing block for
           `position: fixed` descendants, so animating a wrapper that held the tab
           bar would drag the bar along with the screen for the duration. */}
+      <UpdateBar
+        ready={appUpdate.ready}
+        updating={appUpdate.updating}
+        unsaved={unsaved}
+        asking={askingToUpdate}
+        onAsk={setAskingToUpdate}
+        onUpdate={() => {
+          agreedToLose.current = unsaved && {
+            draft,
+            editDrafts,
+            failing: failingKeys.size > 0,
+          };
+          appUpdate.update();
+        }}
+      />
+
       <div className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}>
         {/* On Trends the title is for screen readers only: the Trends / History
           segments directly below already name the screen, and a visible heading

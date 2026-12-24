@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AWAY_MS, JUST_OPENED_MS, keepUpToDate, reloadIntoNewest, watchForUpdates } from "../appUpdate";
+import {
+  keepUpToDate,
+  reloadIntoNewest,
+  updateNow,
+  watchForUpdates,
+} from "../appUpdate";
 
 // The browser's side of an update, driven by hand: `waiting` is a new version
 // that has finished downloading, and taking it over fires `controllerchange`.
@@ -7,21 +12,22 @@ function fakeBrowser({
   controlled = true,
   installed = controlled,
 }: { controlled?: boolean; installed?: boolean } = {}) {
-  const container = new EventTarget() as EventTarget & {
-    controller: object | null;
-  };
-  container.controller = controlled ? {} : null;
-  const takeOver = () => {
-    container.controller = {};
-    registration.waiting = null;
-    container.dispatchEvent(new Event("controllerchange"));
-  };
+  const container = Object.assign(new EventTarget(), {
+    controller: controlled ? {} : (null as object | null),
+    getRegistration: async () => registration,
+  });
   const registration = Object.assign(new EventTarget(), {
-    active: installed ? {} : null,
+    active: installed ? {} : (null as object | null),
     waiting: null as { postMessage: ReturnType<typeof vi.fn> } | null,
     installing: null as (EventTarget & { state: string }) | null,
     update: vi.fn(async () => {}),
   });
+  const takeOver = () => {
+    container.controller = {};
+    registration.active = {};
+    registration.waiting = null;
+    container.dispatchEvent(new Event("controllerchange"));
+  };
   const download = (onAsk: () => void = takeOver) => {
     registration.waiting = { postMessage: vi.fn(onAsk) };
     return registration.waiting;
@@ -48,29 +54,24 @@ const setVisibility = (v: DocumentVisibilityState) => {
   visibility = v;
   document.dispatchEvent(new Event("visibilitychange"));
 };
-const leaveFor = (ms: number) => {
+const leaveAndReturn = () => {
   setVisibility("hidden");
-  vi.setSystemTime(Date.now() + ms);
   setVisibility("visible");
 };
+const settle = () => vi.advanceTimersByTimeAsync(0);
 
 let stop = () => {};
-const start = (
-  b: ReturnType<typeof fakeBrowser>,
-  isSafe: () => boolean = () => true,
-) => {
-  const reload = vi.fn();
+const start = (b: ReturnType<typeof fakeBrowser>) => {
+  const onReady = vi.fn();
   stop = watchForUpdates({
     container: b.container as unknown as ServiceWorkerContainer,
     registration: b.registration as unknown as ServiceWorkerRegistration,
-    isSafe,
-    reload,
+    onReady,
   });
-  return reload;
+  return onReady;
 };
 
 beforeEach(() => {
-  sessionStorage.clear();
   vi.useFakeTimers();
   visibility = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(
@@ -83,47 +84,56 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("quiet updates", () => {
-  it("reloads into a waiting version when you come back after a while", () => {
+describe("noticing a new version", () => {
+  it("says so when one was already waiting", () => {
     const b = fakeBrowser();
-    const reload = start(b);
-    const waiting = b.download();
-    leaveFor(AWAY_MS);
-    expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not reload while you are using the app", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    const waiting = b.download();
-    vi.advanceTimersByTime(AWAY_MS * 10);
-    expect(waiting.postMessage).not.toHaveBeenCalled();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("does not reload after a short trip, like the file picker", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
     b.download();
-    leaveFor(AWAY_MS - 1);
-    expect(reload).not.toHaveBeenCalled();
+    expect(start(b)).toHaveBeenCalled();
   });
 
-  it("does nothing when there is no new version", () => {
+  it("says so once one has downloaded, not before", () => {
     const b = fakeBrowser();
-    const reload = start(b);
-    leaveFor(AWAY_MS);
-    expect(reload).not.toHaveBeenCalled();
+    const onReady = start(b);
+    b.find();
+    expect(onReady).not.toHaveBeenCalled();
+    b.finish();
+    expect(onReady).toHaveBeenCalled();
   });
 
-  it("looks for a new version each time you come back", () => {
+  it("notices a download that began before it was watching", () => {
+    const b = fakeBrowser();
+    b.find();
+    const onReady = start(b);
+    b.finish();
+    expect(onReady).toHaveBeenCalled();
+  });
+
+  // Nothing may move the app but the button (Alec, 2026-12-24).
+  it("never takes the new version by itself", () => {
+    const b = fakeBrowser();
+    const waiting = b.download();
+    start(b);
+    setVisibility("hidden");
+    vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+    setVisibility("visible");
+    vi.advanceTimersByTime(60 * 60 * 1000);
+    expect(waiting.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when there is no new version", () => {
+    const b = fakeBrowser();
+    const onReady = start(b);
+    leaveAndReturn();
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it("looks for one each time you come back", () => {
     // A phone pauses the app rather than closing it, so without this it would
     // never check again after the first launch.
     const b = fakeBrowser();
     start(b);
-    leaveFor(1000);
-    leaveFor(1000);
+    leaveAndReturn();
+    leaveAndReturn();
     expect(b.registration.update).toHaveBeenCalledTimes(2);
   });
 
@@ -131,78 +141,92 @@ describe("quiet updates", () => {
     const b = fakeBrowser();
     b.registration.update.mockRejectedValue(new Error("offline"));
     start(b);
-    leaveFor(1000);
-    await vi.advanceTimersByTimeAsync(0);
+    leaveAndReturn();
+    await settle();
   });
 
-  it("waits while something would be lost, then updates next time", () => {
+  it("says so when another tab moved onto it", () => {
     const b = fakeBrowser();
-    let safe = false;
-    const reload = start(b, () => safe);
-    const waiting = b.download();
-    leaveFor(AWAY_MS);
-    expect(waiting.postMessage).not.toHaveBeenCalled();
-    expect(reload).not.toHaveBeenCalled();
-    safe = true;
-    leaveFor(AWAY_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("checks again at the moment of reloading", () => {
-    // Handing over takes a moment, long enough to tap Log a shot.
-    const b = fakeBrowser();
-    let safe = true;
-    const reload = start(b, () => safe);
-    b.download(() => {});
-    leaveFor(AWAY_MS);
-    safe = false;
+    const onReady = start(b);
     b.takeOver();
-    expect(reload).not.toHaveBeenCalled();
-    safe = true;
-    leaveFor(AWAY_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onReady).toHaveBeenCalled();
   });
 
-  it("does not reload when another tab updates, until you next come back", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown")); // in use
-    b.takeOver();
-    expect(reload).not.toHaveBeenCalled();
-    leaveFor(AWAY_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not count the first ever install as an update", () => {
+  it("does not take the first ever install for an update", () => {
     const b = fakeBrowser({ controlled: false });
-    const reload = start(b);
+    const onReady = start(b);
+    b.find();
+    b.finish();
     b.takeOver();
-    leaveFor(AWAY_MS);
-    expect(reload).not.toHaveBeenCalled();
+    expect(onReady).not.toHaveBeenCalled();
     // The next one is.
-    b.takeOver();
-    leaveFor(AWAY_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    b.find();
+    b.finish();
+    expect(onReady).toHaveBeenCalled();
   });
 
-  it("updates a page opened with a hard reload", () => {
+  it("counts a takeover on a page opened with a hard reload", () => {
     // A hard reload skips the service worker, so nothing is in charge of the
     // page although the app is installed. The next takeover is an update.
     const b = fakeBrowser({ controlled: false, installed: true });
-    const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown")); // in use
+    const onReady = start(b);
     b.takeOver();
+    expect(onReady).toHaveBeenCalled();
+  });
+
+  it("stops listening when it stops watching", () => {
+    const b = fakeBrowser();
+    const onReady = start(b);
+    b.find();
+    stop();
+    b.finish();
+    b.takeOver();
+    leaveAndReturn();
+    expect(onReady).not.toHaveBeenCalled();
+    expect(b.registration.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("pressing Update now", () => {
+  const press = (b: ReturnType<typeof fakeBrowser>) => {
+    const reload = vi.fn();
+    void updateNow(b.container as unknown as ServiceWorkerContainer, reload);
+    return reload;
+  };
+
+  it("hands over to the waiting version, then reloads once", async () => {
+    const b = fakeBrowser();
+    const waiting = b.download(() => {});
+    const reload = press(b);
+    await settle();
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    // Reloading before the handover would open the old version again.
     expect(reload).not.toHaveBeenCalled();
-    leaveFor(AWAY_MS);
+    b.takeOver();
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("reloads once per version", () => {
+  it("does not stop to look for something newer still", async () => {
     const b = fakeBrowser();
-    const reload = start(b);
     b.download();
-    leaveFor(AWAY_MS);
-    leaveFor(AWAY_MS);
+    const reload = press(b);
+    await settle();
+    expect(b.registration.update).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("just reloads when another tab already moved onto it", async () => {
+    const reload = press(fakeBrowser());
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("never leaves the button dead when the handover stalls", async () => {
+    const b = fakeBrowser();
+    b.download(() => {});
+    const reload = press(b);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
@@ -316,203 +340,11 @@ describe("reloading into the newest version", () => {
   });
 });
 
-// A browser tab is often reloaded and rarely closed, and the browser keeps the
-// old version running through any number of reloads (Alec, 2026-12-24: the live
-// site showed him last week's app).
-describe("a page that was only just opened", () => {
-  it("moves onto a version that was already waiting", () => {
-    const b = fakeBrowser();
-    const waiting = b.download();
-    const reload = start(b);
-    expect(waiting.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("moves onto one that finishes downloading straight after", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    b.find();
-    expect(reload).not.toHaveBeenCalled();
-    b.finish();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("notices a download that began before it was watching", () => {
-    const b = fakeBrowser();
-    b.find();
-    const reload = start(b);
-    b.finish();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  // A screen reader or voice control presses a button with a click alone.
-  it.each(["pointerdown", "keydown", "touchstart", "wheel", "click"])(
-    "leaves it alone after a %s",
-    (event) => {
-      const b = fakeBrowser();
-      const reload = start(b);
-      b.find();
-      window.dispatchEvent(new Event(event));
-      b.finish();
-      expect(b.registration.waiting!.postMessage).not.toHaveBeenCalled();
-      expect(reload).not.toHaveBeenCalled();
-    },
-  );
-
-  it("counts a tap during the handover", () => {
-    const b = fakeBrowser();
-    b.download(() => {});
-    const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown"));
-    b.takeOver();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("leaves it alone once someone has had time to start reading", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    b.find();
-    vi.advanceTimersByTime(JUST_OPENED_MS);
-    b.finish();
-    expect(reload).not.toHaveBeenCalled();
-    leaveFor(AWAY_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves it alone after a short trip away", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    b.find();
-    leaveFor(1000);
-    b.finish();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("leaves it alone while something would be lost", () => {
-    const b = fakeBrowser();
-    const waiting = b.download();
-    const reload = start(b, () => false);
-    expect(waiting.postMessage).not.toHaveBeenCalled();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  // Two tabs opened together: whichever asks first moves both.
-  it("moves when another tab asked for the new version", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    b.takeOver();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not move for another tab once touched", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown"));
-    b.takeOver();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  // While a publish spreads, one server can offer the new version and the next
-  // the old one, and each looks like an update to the other.
-  it("reloads itself only once in a row", () => {
-    const first = fakeBrowser();
-    first.download();
-    expect(start(first)).toHaveBeenCalledTimes(1);
-    stop();
-    vi.advanceTimersByTime(2000);
-
-    const second = fakeBrowser();
-    second.download();
-    const again = start(second);
-    expect(again).not.toHaveBeenCalled();
-    second.takeOver();
-    expect(again).not.toHaveBeenCalled();
-    stop();
-    vi.advanceTimersByTime(60_000);
-
-    const later = fakeBrowser();
-    later.download();
-    expect(start(later)).toHaveBeenCalledTimes(1);
-  });
-
-  it("stays put if it can't remember having reloaded", () => {
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("full");
-    });
-    const b = fakeBrowser();
-    b.download();
-    expect(start(b)).not.toHaveBeenCalled();
-  });
-
-  it("does not take the first ever install for an update", () => {
-    const b = fakeBrowser({ controlled: false });
-    const reload = start(b);
-    b.find();
-    b.finish();
-    expect(b.registration.waiting!.postMessage).not.toHaveBeenCalled();
-    b.takeOver();
-    expect(reload).not.toHaveBeenCalled();
-  });
-});
-
-// Most people never close a tab in Safari (Alec, 2026-12-24). A phone's paused
-// tab only looks for a new version once it is back on screen.
-describe("an old tab, come back to after a while", () => {
-  it("moves onto a version it only finds on coming back", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown"));
-    leaveFor(AWAY_MS);
-    b.find();
-    b.finish();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves it alone once touched again", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    leaveFor(AWAY_MS);
-    b.find();
-    window.dispatchEvent(new Event("pointerdown"));
-    b.finish();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("leaves it alone once someone has had time to start reading", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    leaveFor(AWAY_MS);
-    b.find();
-    vi.advanceTimersByTime(JUST_OPENED_MS);
-    b.finish();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("leaves it alone while something would be lost", () => {
-    const b = fakeBrowser();
-    const reload = start(b, () => false);
-    leaveFor(AWAY_MS);
-    b.find();
-    b.finish();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("stops listening when it stops watching", () => {
-    const b = fakeBrowser();
-    const reload = start(b);
-    leaveFor(AWAY_MS);
-    b.find();
-    stop();
-    b.finish();
-    expect(reload).not.toHaveBeenCalled();
-  });
-});
-
 describe("while the browser is still getting ready", () => {
-  const open = () => {
+  it("notices another tab moving on before then", async () => {
     const b = fakeBrowser();
     let ready = () => {};
-    const reload = vi.fn();
+    const onReady = vi.fn();
     stop = keepUpToDate({
       container: b.container as unknown as ServiceWorkerContainer,
       register: () =>
@@ -520,64 +352,12 @@ describe("while the browser is still getting ready", () => {
           ready = () =>
             resolve(b.registration as unknown as ServiceWorkerRegistration);
         }),
-      isSafe: () => true,
-      reload,
+      onReady,
     });
-    const finish = async () => {
-      ready();
-      await vi.advanceTimersByTimeAsync(0);
-    };
-    return { b, reload, ready: finish };
-  };
-
-  it("moves onto a waiting version once it is ready", async () => {
-    const { b, reload, ready } = open();
-    b.download();
-    await ready();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("counts a tap made before then", async () => {
-    const { b, reload, ready } = open();
-    b.download();
-    window.dispatchEvent(new Event("pointerdown"));
-    await ready();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("counts leaving the page before then", async () => {
-    const { b, reload, ready } = open();
-    b.download();
-    leaveFor(1000);
-    await ready();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("counts the time that took", async () => {
-    const { b, reload, ready } = open();
-    b.download();
-    vi.advanceTimersByTime(JUST_OPENED_MS);
-    await ready();
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("notices another tab moving on before then", async () => {
-    const { b, reload, ready } = open();
-    Object.assign(b.container, { controller: { newer: true } });
     b.takeOver();
-    await ready();
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("moves on the next return if it was touched by then", async () => {
-    const { b, reload, ready } = open();
-    window.dispatchEvent(new Event("pointerdown"));
-    Object.assign(b.container, { controller: { newer: true } });
-    b.takeOver();
-    await ready();
-    expect(reload).not.toHaveBeenCalled();
-    leaveFor(AWAY_MS);
-    expect(reload).toHaveBeenCalledTimes(1);
+    ready();
+    await settle();
+    expect(onReady).toHaveBeenCalled();
   });
 });
 
@@ -589,23 +369,21 @@ describe("a first install that fails", () => {
     return Object.assign(b.registration, { installing: null as object | null });
   };
   const watch = (register: () => Promise<unknown>, container = new EventTarget()) => {
-    const reload = vi.fn();
+    const onReady = vi.fn();
     stop = keepUpToDate({
       container: container as unknown as ServiceWorkerContainer,
       register: register as () => Promise<ServiceWorkerRegistration>,
-      isSafe: () => true,
-      reload,
+      onReady,
     });
-    return reload;
+    return onReady;
   };
-  const settle = () => vi.advanceTimersByTimeAsync(0);
 
   it("tries again when you come back", async () => {
     const register = vi.fn(async () => refused());
     watch(register);
     await settle();
     expect(register).toHaveBeenCalledTimes(1);
-    leaveFor(1000);
+    leaveAndReturn();
     await settle();
     expect(register).toHaveBeenCalledTimes(2);
   });
@@ -616,30 +394,26 @@ describe("a first install that fails", () => {
     });
     watch(register);
     await settle();
-    leaveFor(1000);
+    leaveAndReturn();
     await settle();
     expect(register).toHaveBeenCalledTimes(2);
   });
 
-  it("then updates as usual, without taking the install for an update", async () => {
+  it("then notices updates as usual, without taking the install for an update", async () => {
     const b = fakeBrowser({ controlled: false });
     const register = vi
       .fn<() => Promise<unknown>>()
       .mockResolvedValueOnce(refused())
       .mockResolvedValue(b.registration);
-    const reload = watch(register, b.container);
+    const onReady = watch(register, b.container);
     await settle();
-    leaveFor(1000);
+    leaveAndReturn();
     await settle();
-    b.registration.active = {};
     b.takeOver();
-    leaveFor(AWAY_MS);
-    await settle();
-    expect(reload).not.toHaveBeenCalled();
-    b.download();
-    leaveFor(AWAY_MS);
-    await settle();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onReady).not.toHaveBeenCalled();
+    b.find();
+    b.finish();
+    expect(onReady).toHaveBeenCalled();
     expect(register).toHaveBeenCalledTimes(2);
   });
 
@@ -651,7 +425,7 @@ describe("a first install that fails", () => {
       );
       watch(register);
       await settle();
-      leaveFor(1000);
+      leaveAndReturn();
       await settle();
       expect(register).toHaveBeenCalledTimes(1);
     },
@@ -660,7 +434,7 @@ describe("a first install that fails", () => {
   it("does not start a second try while the first is still going", async () => {
     const register = vi.fn(() => new Promise(() => {}));
     watch(register);
-    leaveFor(1000);
+    leaveAndReturn();
     await settle();
     expect(register).toHaveBeenCalledTimes(1);
   });
@@ -669,14 +443,14 @@ describe("a first install that fails", () => {
     let done: (registration: unknown) => void = () => {};
     const b = fakeBrowser();
     const register = vi.fn(() => new Promise((r) => (done = r)));
-    const reload = watch(register, b.container);
+    const onReady = watch(register, b.container);
     stop();
     done(b.registration);
     await settle();
-    b.download();
-    leaveFor(AWAY_MS);
+    leaveAndReturn();
+    b.takeOver();
     await settle();
     expect(register).toHaveBeenCalledTimes(1);
-    expect(reload).not.toHaveBeenCalled();
+    expect(onReady).not.toHaveBeenCalled();
   });
 });
