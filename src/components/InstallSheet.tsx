@@ -330,8 +330,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <ChromeBar />
                 </li>
                 <li>
-                  Tap <b>Install and create shortcut</b>. Some phones call it{" "}
-                  <b>Install app</b> or <b>Add to home screen</b>.
+                  Tap <b>Install and create shortcut</b>.
                   <ChromeMenu />
                 </li>
                 <li>

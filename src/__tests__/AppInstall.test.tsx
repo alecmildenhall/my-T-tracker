@@ -359,7 +359,7 @@ describe("the steps", () => {
     openSteps();
     const tab = (name: string) => screen.getByRole("tab", { name });
     expect(tab("Android")).toHaveAttribute("aria-selected", "true");
-    expect(steps().some((s) => s.includes("Install app"))).toBe(true);
+    expect(steps().some((s) => s.includes("Install and create shortcut"))).toBe(true);
     fireEvent.keyDown(tab("Android"), { key: "ArrowLeft" });
     expect(tab("iPhone")).toHaveAttribute("aria-selected", "true");
     expect(tab("iPhone")).toHaveFocus();
