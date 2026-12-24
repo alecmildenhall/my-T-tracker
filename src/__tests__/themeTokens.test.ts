@@ -360,10 +360,49 @@ describe("review fixes in the stylesheet", () => {
     expect(d).toMatch(/text-decoration:\s*underline/);
   });
 
-  it("6: sizes Rename and the remove button to Apple's 44pt", () => {
-    const remove = ruleWith(".manage-row__remove", "width");
-    expect(px(remove, "width")).toBeGreaterThanOrEqual(44);
-    expect(px(remove, "height")).toBeGreaterThanOrEqual(44);
-    expect(px(ruleWith(".manage-row__action", "min-height"), "min-height")).toBeGreaterThanOrEqual(44);
+  it("6: sizes Rename and Remove to Apple's 44pt", () => {
+    expect(px(ruleWith(".secondary-button", "min-height"), "min-height")).toBeGreaterThanOrEqual(44);
+    for (const button of [".manage-row__action", ".manage-row__remove"])
+      expect(px(ruleWith(button, "min-width"), "min-width")).toBeGreaterThanOrEqual(44);
+  });
+
+  it("leaves Rename and Remove the shared buttons' colors and text size", () => {
+    // Rename once had its own outline, at 1.3:1, and its own smaller text.
+    const own = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) =>
+      /\.manage-row__(action|remove)/.test(sel),
+    );
+    expect(own.length).toBeGreaterThan(0);
+    for (const [, sel, decls] of own)
+      expect(decls, sel.trim()).not.toMatch(/(^|[\s;])(color|border|border-color|background|font-size)\s*:/);
+  });
+
+  // Found on a small phone, with large text and with a very long name.
+  it("breaks a long name anywhere in the app instead of running off the screen", () => {
+    expect(ruleWith("body", "overflow-wrap")).toMatch(/overflow-wrap:\s*(break-word|anywhere)/);
+  });
+
+  it("keeps a long name inside the filters and the log form's chips", () => {
+    expect(ruleWith(".form-row > *", "max-width")).toMatch(/max-width:\s*100%/);
+    const chip = ruleWith(".suggestion-chips .chip", "max-width");
+    expect(chip).toMatch(/max-width:\s*100%/);
+    expect(chip).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it("moves Rename and Remove under a name that has no room beside them", () => {
+    expect(ruleWith(".manage-row", "display")).toMatch(/flex-wrap:\s*wrap/);
+    expect(ruleWith(".manage-row__actions", "flex")).toMatch(/flex:\s*\d+\s+0\s/);
+  });
+
+  it("keeps How to download inside its row at large text sizes", () => {
+    expect(ruleWith(".install-row__how", "flex")).toMatch(/max-width:\s*100%/);
+  });
+});
+
+describe.each(THEMES)("a secondary button in %s mode", (theme) => {
+  it("has an outline you can see on a card (WCAG 1.4.11, 3:1)", () => {
+    const token = ruleWith(".secondary-button", "padding-inline").match(/border:[^;]*var\((--[\w-]+)\)/)?.[1];
+    expect(token).toBeDefined();
+    const t = tokens(theme);
+    expect(contrast(t[token!], t["--bg-card"])).toBeGreaterThanOrEqual(3);
   });
 });

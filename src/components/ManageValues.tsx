@@ -243,25 +243,27 @@ export const ManageValues: React.FC<ManageValuesProps> = ({
                         used in {entries(count)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className="manage-row__action"
-                      onClick={(e) =>
-                        openRename(e.currentTarget, field, value, count)
-                      }
-                    >
-                      Rename
-                    </button>
-                    <button
-                      type="button"
-                      className="manage-row__remove"
-                      aria-label={`Remove ${value}`}
-                      onClick={(e) =>
-                        openRemove(e.currentTarget, field, value, count)
-                      }
-                    >
-                      ×
-                    </button>
+                    <div className="manage-row__actions">
+                      <button
+                        type="button"
+                        className="secondary-button manage-row__action"
+                        onClick={(e) =>
+                          openRename(e.currentTarget, field, value, count)
+                        }
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button secondary-button--danger manage-row__remove"
+                        aria-label={`Remove ${value}`}
+                        onClick={(e) =>
+                          openRemove(e.currentTarget, field, value, count)
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </li>
                 );
               })}

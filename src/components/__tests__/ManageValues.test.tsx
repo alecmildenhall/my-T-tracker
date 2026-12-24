@@ -183,6 +183,20 @@ describe("ManageValues", () => {
     expect(document.body).not.toHaveFocus();
   });
 
+  // Faint outlines and a bare × were hard to read (Alec, 2026-12-24).
+  it("draws Rename and Remove as the app's own Edit and Delete buttons, in words", () => {
+    renderPanel();
+    const row = screen.getByText("glute").closest("li")!;
+    const rename = within(row).getByRole("button", { name: "Rename" });
+    const remove = within(row).getByRole("button", { name: "Remove glute" });
+    expect(rename).toHaveClass("secondary-button");
+    expect(remove).toHaveClass("secondary-button", "secondary-button--danger");
+    expect(remove).toHaveTextContent("Remove");
+    // One group, so both move under the name together when there is no room.
+    expect(remove.parentElement).toBe(rename.parentElement);
+    expect(rename.parentElement).toHaveClass("manage-row__actions");
+  });
+
   it("moves focus to the panel when Remove deletes the opener's row", () => {
     render(<StatefulPanel />);
     const row = screen.getByText("glute").closest("li")!;
