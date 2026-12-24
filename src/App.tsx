@@ -84,8 +84,8 @@ const App: React.FC = () => {
   // Whether anything on this screen has been pressed or typed in since it was
   // opened. Scrolling doesn't count, because the scroll position is kept.
   const screenUsed = useRef(false);
-  // Back after a long absence and nothing pressed since: what was pressed or
-  // chosen before leaving no longer keeps the old version on screen.
+  // Back after a long absence and nothing pressed since: what was pressed
+  // before leaving no longer keeps the old version on screen.
   const backAfterAWhile = useRef(false);
   const markUsed = () => {
     screenUsed.current = true;
@@ -122,8 +122,10 @@ const App: React.FC = () => {
   // session-only for the same reason as the filter: a trip to Home and back
   // keeps them, a fresh launch starts on Trends at its default range.
   const [historySegment, setHistorySegment] =
-    useState<HistorySegment>("trends");
-  const [trendsRange, setTrendsRange] = useState<TrendsRange>("6m");
+    useState<HistorySegment>(reopened?.segment ?? "trends");
+  const [trendsRange, setTrendsRange] = useState<TrendsRange>(
+    reopened?.range ?? "6m",
+  );
   /** The field "Add" on a chart's shot sheet asked to land on, if any. */
   const [focusField, setFocusField] = useState<ShotField | undefined>(
     undefined,
@@ -338,30 +340,34 @@ const App: React.FC = () => {
       !sheetOpen &&
       !isAnyDialogOpen() &&
       !document.activeElement?.matches("input, textarea, select"),
-    // A filter or a chart range is session-only too. Losing one after five
-    // minutes away is fine, but not while you are here.
+    // A search or a filter is session-only too. Losing one after five minutes
+    // away is fine, but not while you are here.
     isUnused: () =>
-      backAfterAWhile.current ||
-      (!screenUsed.current &&
-        acknowledgedId === null &&
-        historySegment === "trends" &&
-        trendsRange === "6m" &&
-        historyQuery.text === "" &&
-        countActiveFacets(historyQuery) === 0),
+      (backAfterAWhile.current || !screenUsed.current) &&
+      acknowledgedId === null &&
+      historyQuery.text === "" &&
+      countActiveFacets(historyQuery) === 0,
     cameBack: () => {
       backAfterAWhile.current = true;
     },
     keepScreen: () =>
       keepScreen({
         view,
+        segment: historySegment,
+        range: trendsRange,
         top: window.scrollY,
         // Only for someone using a keyboard: after a tap it would draw a ring
         // nobody asked for.
         focusTab: !!document.activeElement?.matches(":focus-visible"),
       }),
   });
-  // Changing tabs is a good moment to move onto a new version.
-  useEffect(() => offerUpdate(), [view, offerUpdate]);
+  // Changing tabs is a good moment to move onto a new version. A moment later,
+  // because Settings saves a half-finished field as it closes, and `isSafe` has
+  // to know whether the device refused it.
+  useEffect(() => {
+    const soon = setTimeout(offerUpdate, 0);
+    return () => clearTimeout(soon);
+  }, [view, offerUpdate]);
 
   // Dismissing plays the sheet's exit animation before unmounting: React would
   // otherwise remove the element instantly, leaving nothing on screen to animate

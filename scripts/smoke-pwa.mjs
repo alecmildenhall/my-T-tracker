@@ -498,7 +498,7 @@ export async function checkOldTab(browser, url, publish) {
   await guard("old tab", problems, async () => {
     const context = await browser.newContext();
     const page = await openControlled(context, url);
-    await page.getByRole("heading", { level: 1 }).click(); // used
+    await page.locator(".greeting").first().click(); // used
     let loads = 0;
     page.on("load", () => loads++);
     publish(newVersion);

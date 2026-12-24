@@ -172,38 +172,62 @@ describe("when the app may reload while you are using it", () => {
     expect(held.isUnused()).toBe(false);
   });
 
-  it("may again on the next tab, and offers the moment to an update", () => {
+  it("may again on the next tab, and offers the moment to an update", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("heading", { level: 1 }));
     expect(held.isUnused()).toBe(false);
     held.offered.mockClear();
     goTo("Trends");
     expect(held.isUnused()).toBe(true);
-    expect(held.offered).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(held.offered).toHaveBeenCalledTimes(1));
   });
 
-  it("may not while a chart range or the History list is chosen", () => {
+  // A search is never written anywhere, so a reload could not bring it back.
+  it("may not while the History list is searched", () => {
     renderApp();
     goTo("Trends");
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "first" } });
     goTo("Home");
-    goTo("Trends");
     expect(held.isUnused()).toBe(false);
+  });
+
+  it("is not offered the moment until what Settings saves on leaving is saved", async () => {
+    renderApp();
+    goTo("Settings");
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    try {
+      // No blur: tapping a tab on an iPhone doesn't take focus from the field.
+      fireEvent.change(screen.getByLabelText(/start date/i), {
+        target: { value: "2025-01-07" },
+      });
+      held.offered.mockClear();
+      let safeThen: boolean | null = null;
+      held.offered.mockImplementation(() => {
+        safeThen = held.isSafe();
+      });
+      goTo("Trends");
+      await waitFor(() => expect(held.offered).toHaveBeenCalled());
+      expect(safeThen).toBe(false);
+    } finally {
+      held.offered.mockReset();
+      refuse.mockRestore();
+    }
   });
 
   // A week-old tab must not keep the old version because of what was pressed
   // before leaving it.
-  it("may after a long absence, whatever was pressed or chosen before", () => {
+  it("may after a long absence, whatever was pressed before", () => {
     renderApp();
     goTo("Trends");
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(held.isUnused()).toBe(false);
     held.cameBack();
     expect(held.isUnused()).toBe(true);
-    // Until it is used again, and then the choice counts again too.
+    // Until it is used again.
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
-    expect(held.isUnused()).toBe(false);
-    goTo("Home");
     expect(held.isUnused()).toBe(false);
   });
 
@@ -261,6 +285,26 @@ describe("the screen after the app reloads itself", () => {
     scroll.mockRestore();
   });
 
+  it("is the same History list or chart range", () => {
+    localStorage.setItem(
+      STORAGE_KEYS.shots,
+      JSON.stringify([
+        { id: "a", date: daysAgo(500) },
+        { id: "b", date: daysAgo(7) },
+      ]),
+    );
+    const first = renderApp();
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("button", { name: "1 year" }));
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    held.keepScreen();
+    first.unmount();
+    renderApp();
+    expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "Trends" }));
+    expect(screen.getByRole("button", { name: "1 year" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("puts a keyboard user back on the tab they pressed", () => {
     const first = renderApp();
     goTo("Settings");
@@ -304,7 +348,7 @@ describe("the screen after the app reloads itself", () => {
     expect(shown()).toBe("Home");
   });
 
-  it.each(["not json", '{"view":"elsewhere","at":' + Date.now() + "}", "7"])(
+  it.each(["not json", '{"view":"history","segment":"x","at":' + Date.now() + "}", '{"view":"elsewhere","at":' + Date.now() + "}", "7"])(
     "is Home when what was kept makes no sense: %s",
     (kept) => {
       sessionStorage.setItem("hrt-shot-tracker:screen", kept);

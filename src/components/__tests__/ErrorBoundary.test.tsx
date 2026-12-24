@@ -39,7 +39,13 @@ describe("ErrorBoundary", () => {
 
   it("opens Home after a crash, not the tab that crashed", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    keepScreen({ view: "history", top: 0, focusTab: false });
+    keepScreen({
+      view: "history",
+      segment: "trends",
+      range: "6m",
+      top: 0,
+      focusTab: false,
+    });
     render(
       <ErrorBoundary>
         <Boom />
