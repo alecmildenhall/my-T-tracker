@@ -245,7 +245,7 @@ export const ManageValues: React.FC<ManageValuesProps> = ({
                     </div>
                     <button
                       type="button"
-                      className="manage-row__action"
+                      className="secondary-button manage-row__action"
                       onClick={(e) =>
                         openRename(e.currentTarget, field, value, count)
                       }
@@ -254,13 +254,13 @@ export const ManageValues: React.FC<ManageValuesProps> = ({
                     </button>
                     <button
                       type="button"
-                      className="manage-row__remove"
+                      className="secondary-button secondary-button--danger manage-row__remove"
                       aria-label={`Remove ${value}`}
                       onClick={(e) =>
                         openRemove(e.currentTarget, field, value, count)
                       }
                     >
-                      ×
+                      Remove
                     </button>
                   </li>
                 );
