@@ -4618,6 +4618,8 @@ select {
 
 .pic-bar {
   display: flex;
+  /* At large text sizes, a second line rather than off the picture's edge. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
@@ -4690,6 +4692,8 @@ select {
 
 .pic-top {
   display: flex;
+  /* Same reason as .pic-bar. */
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.4rem;
