@@ -403,6 +403,59 @@ describe("a page that was only just opened", () => {
   });
 });
 
+// Most people never close a tab in Safari (Alec, 2026-12-24). A phone's paused
+// tab only looks for a new version once it is back on screen.
+describe("an old tab, come back to after a while", () => {
+  it("moves onto a version it only finds on coming back", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    window.dispatchEvent(new Event("pointerdown"));
+    leaveFor(AWAY_MS);
+    b.find();
+    b.finish();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves it alone once touched again", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    leaveFor(AWAY_MS);
+    b.find();
+    window.dispatchEvent(new Event("pointerdown"));
+    b.finish();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("leaves it alone once someone has had time to start reading", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    leaveFor(AWAY_MS);
+    b.find();
+    vi.advanceTimersByTime(JUST_OPENED_MS);
+    b.finish();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("leaves it alone while something would be lost", () => {
+    const b = fakeBrowser();
+    const reload = start(b, () => false);
+    leaveFor(AWAY_MS);
+    b.find();
+    b.finish();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("stops listening when it stops watching", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    leaveFor(AWAY_MS);
+    b.find();
+    stop();
+    b.finish();
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
 describe("a first install that fails", () => {
   // The browser throws the registration away, so nothing is left to look for
   // updates and a paused app would never try again.

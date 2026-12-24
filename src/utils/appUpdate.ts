@@ -10,14 +10,15 @@
 //
 // Opening or reloading the page doesn't move it either: the browser serves the
 // old version until every tab with the app is closed. So a page that was only
-// just opened, and hasn't been touched, moves straight away.
+// just opened, and hasn't been touched, moves straight away. So does an old tab
+// come back to after a while, if that is when it finds the new version.
 
 /** How long the app must have been away before it may reload. Coming back from
  *  the file picker or the share sheet looks exactly like coming back to the
  *  app, and a reload there would drop the backup file just picked. */
 export const AWAY_MS = 5 * 60 * 1000;
 
-/** How long after opening an untouched page may still reload itself. Long enough
+/** How long after opening, or coming back, an untouched page may still reload itself. Long enough
  *  to download the app on a phone. If it takes longer, the new version is ready
  *  and waiting the next time the page is opened. */
 export const JUST_OPENED_MS = 10 * 1000;
@@ -51,17 +52,23 @@ export function watchForUpdates({
   // handover another tab asked for waits for this one's next return.
   let asked = false;
 
-  // Opened moments ago, and nobody has done anything yet. Ends once.
-  let justOpened = true;
+  // Opened moments ago, or come back to after a while, and nobody has done
+  // anything yet.
+  let justOpened = false;
+  let settling: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
     justOpened = false;
     clearTimeout(settling);
     TOUCHES.forEach((t) => window.removeEventListener(t, settle, true));
   };
-  const settling = setTimeout(settle, JUST_OPENED_MS);
-  TOUCHES.forEach((t) =>
-    window.addEventListener(t, settle, { capture: true, passive: true }),
-  );
+  const startOver = () => {
+    settle();
+    justOpened = true;
+    settling = setTimeout(settle, JUST_OPENED_MS);
+    TOUCHES.forEach((t) =>
+      window.addEventListener(t, settle, { capture: true, passive: true }),
+    );
+  };
   // The handover was asked for by a page just opened, so a tap before it
   // happens calls the reload off.
   let onlyIfUntouched = false;
@@ -124,6 +131,9 @@ export function watchForUpdates({
         askForHandover();
         return;
       }
+      // Nothing yet, because a paused tab doesn't look. If the look below finds
+      // one, move onto it now: people rarely close a tab, or come back twice.
+      startOver();
     }
     // A browser looks for a new version when a page loads, and a paused app
     // never loads again. Fails offline, which is fine: there is a next time.
@@ -133,6 +143,7 @@ export function watchForUpdates({
   container.addEventListener("controllerchange", onHandover);
   document.addEventListener("visibilitychange", onVisibility);
   registration.addEventListener("updatefound", followDownload);
+  startOver();
   followDownload(); // one already under way
   moveIfJustOpened(); // or already here
   return () => {

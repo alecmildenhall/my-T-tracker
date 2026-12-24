@@ -33,6 +33,7 @@ import {
   checkInstallable,
   checkIPhone,
   checkMixedPublish,
+  checkOldTab,
   checkReopened,
   checkOffline,
   checkUpdate,
@@ -159,6 +160,7 @@ try {
     const publish = (change) => (asNewVersion = change);
     problems.push(...(await checkUpdate(browser, url, publish)));
     problems.push(...(await checkReopened(browser, url, publish)));
+    problems.push(...(await checkOldTab(browser, url, publish)));
     problems.push(...(await checkHardReload(browser, url, publish)));
     problems.push(...(await checkMixedPublish(browser, url, publish)));
     problems.push(...(await checkFirstInstallRetry(browser, url, publish)));
