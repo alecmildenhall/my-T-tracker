@@ -192,6 +192,9 @@ describe("ManageValues", () => {
     expect(rename).toHaveClass("secondary-button");
     expect(remove).toHaveClass("secondary-button", "secondary-button--danger");
     expect(remove).toHaveTextContent("Remove");
+    // One group, so both move under the name together when there is no room.
+    expect(remove.parentElement).toBe(rename.parentElement);
+    expect(rename.parentElement).toHaveClass("manage-row__actions");
   });
 
   it("moves focus to the panel when Remove deletes the opener's row", () => {

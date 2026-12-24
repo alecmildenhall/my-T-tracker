@@ -375,6 +375,20 @@ describe("review fixes in the stylesheet", () => {
     for (const [, sel, decls] of own)
       expect(decls, sel.trim()).not.toMatch(/(^|[\s;])(color|border|border-color|background|font-size)\s*:/);
   });
+
+  // Found on a small phone, with large text and with a very long name.
+  it("breaks a long name anywhere in the app instead of running off the screen", () => {
+    expect(ruleWith("body", "overflow-wrap")).toMatch(/overflow-wrap:\s*(break-word|anywhere)/);
+  });
+
+  it("moves Rename and Remove under a name that has no room beside them", () => {
+    expect(ruleWith(".manage-row", "display")).toMatch(/flex-wrap:\s*wrap/);
+    expect(ruleWith(".manage-row__actions", "flex")).toMatch(/flex:\s*\d+\s+0\s/);
+  });
+
+  it("keeps How to download inside its row at large text sizes", () => {
+    expect(ruleWith(".install-row__how", "flex")).toMatch(/max-width:\s*100%/);
+  });
 });
 
 describe.each(THEMES)("a secondary button in %s mode", (theme) => {
