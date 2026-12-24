@@ -49,7 +49,9 @@ export interface AppIcon {
  *  stays inside Android's adaptive-icon crop (a centred circle, 80% wide). */
 // Under the build's base path, so the icons still load if the app is served
 // from a sub-folder.
-const iconFile = (name: string) => `${import.meta.env.BASE_URL}icons/${name}`;
+// A new picture needs a new folder: Chrome never looks again at an icon address
+// it already has, so installed apps would keep the old one.
+const iconFile = (name: string) => `${import.meta.env.BASE_URL}icons/2/${name}`;
 const manifestFile = (id: AppIconId) =>
   `${import.meta.env.BASE_URL}manifest-${id}.webmanifest`;
 
