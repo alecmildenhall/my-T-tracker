@@ -404,6 +404,73 @@ export async function checkCrashFix(browser, url, publish) {
 }
 
 /**
+ * Publish a second version, then reload two open tabs at once. The browser
+ * alone would go on serving the old one until both are closed.
+ */
+export async function checkReopened(browser, url, publish) {
+  const problems = [];
+  await guard("reopened", problems, async () => {
+    const context = await browser.newContext();
+    const tabs = [
+      await openControlled(context, url),
+      await openControlled(context, url),
+    ];
+    const loads = tabs.map(() => 0);
+    tabs.forEach((page, i) => page.on("load", () => loads[i]++));
+    publish(newVersion);
+    await Promise.all(tabs.map((page) => page.reload()));
+    await Promise.all(
+      tabs.map((page, i) =>
+        page
+          .waitForFunction(
+            () => document.documentElement.dataset.version === "new",
+            null,
+            { timeout: TIMEOUT },
+          )
+          .catch(() =>
+            problems.push(`reopened: tab ${i + 1} kept the old version`),
+          ),
+      ),
+    );
+    await tabs[0].waitForTimeout(1_000);
+    if (loads.some((n) => n !== 2))
+      problems.push(`reopened: loaded ${loads.join(" and ")} times, expected 2`);
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
+/**
+ * Publish a second version while a used tab is in the background. Coming back
+ * to it once must be enough, though that is when it first looks.
+ */
+export async function checkOldTab(browser, url, publish) {
+  const problems = [];
+  await guard("old tab", problems, async () => {
+    const context = await browser.newContext();
+    const page = await openControlled(context, url);
+    await page.mouse.click(5, 5); // used, so no longer just opened
+    let loads = 0;
+    page.on("load", () => loads++);
+    publish(newVersion);
+    await leavePage(page, 10);
+    await page
+      .waitForFunction(
+        () => document.documentElement.dataset.version === "new",
+        null,
+        { timeout: TIMEOUT },
+      )
+      .catch(() => problems.push("old tab: coming back kept the old version"));
+    await page.waitForTimeout(1_000);
+    if (loads !== 1) problems.push(`old tab: loaded ${loads} times, expected 1`);
+    await context.close();
+  });
+  publish((_file, body) => body);
+  return problems;
+}
+
+/**
  * Publish a second version while the app is open, leave, and come back.
  * `publish` sets how the server changes each file it sends.
  */
