@@ -202,9 +202,11 @@ export function measuresAnswered(
  * first shot on its own could never have answered them, nor could one followed
  * the same day or within the days `previousShotQuestions` rules out.
  *
- * Measured between the two shots rather than up to today: the hint is about
- * what the log sheet shows when you log, and shots a day or two apart are never
- * asked there, however long ago they were.
+ * Measured between the two shots, where the log sheet measures up to today. The
+ * two agree when a shot is logged on the day it was taken. For shots a day or
+ * two apart, up to today would say yes a few days later, and the hint would
+ * promise a question that logging never shows. A backfilled pair that close
+ * gets no hint, which only leaves something unsaid.
  */
 function settlingWasAsked(
   about: readonly ShotEntry[],
