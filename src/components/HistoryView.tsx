@@ -5,7 +5,7 @@
 //
 // Layout follows the mobile-filtering convention: the search field stays visible
 // (it's the cheapest way to narrow a list), while the structured facets collapse
-// behind a "Filters · N" toggle whose badge counts active facets, so a filter can
+// behind a "Filters" toggle whose badge counts active facets, so a filter can
 // never be silently on while the list looks short for no reason.
 //
 // Pagination (not infinite scroll or windowing) is deliberate: it's keyboard- and
@@ -276,7 +276,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         <div className="history__filter-bar">
           <button
             type="button"
-            className="secondary-button"
+            className={`secondary-button${activeFacets > 0 ? " filters-on" : ""}`}
             ref={filtersToggleRef}
             aria-expanded={filtersOpen}
             aria-controls="history-filters"
@@ -290,8 +290,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             {activeFacets > 0 && (
               <>
                 <span className="filter-count" aria-hidden="true">
-                  {" "}
-                  · {activeFacets}
+                  {activeFacets}
                 </span>
                 <span className="visually-hidden">, {activeFacets} active</span>
               </>
