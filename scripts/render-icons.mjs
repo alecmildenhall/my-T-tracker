@@ -1,4 +1,4 @@
-// Draws the home screen icons Android needs, as PNGs, from the drawings in
+// Draws the home screen icons iPhone and Android need, as PNGs, from the drawings in
 // public/icons/*.svg. Run `npm run icons` after changing a drawing and commit
 // the results. (Tests check their sizes and that the maskable ones have no
 // transparent corners, not that they are up to date with the drawing.)
@@ -11,11 +11,12 @@ const page = await browser.newPage();
 
 for (const id of ["shot", "notebook", "lines"]) {
   const svg = await readFile(`${ICONS}${id}.svg`, "utf8");
-  // Android cuts its own shape out of a maskable icon, so the background has
-  // to run to the edges. The drawings already sit inside the part it keeps.
+  // iPhone rounds the corners itself, and Android cuts its own shape out of a
+  // maskable icon, so for those the background has to run to the edges. The drawings already sit inside the part it keeps.
   const square = svg.replace(' rx="22"', "");
   if (square === svg) throw new Error(`${id}.svg: no rounded background found`);
   for (const [name, size, art] of [
+    ["180", 180, square],
     ["192", 192, svg],
     ["512", 512, svg],
     ["maskable-512", 512, square],

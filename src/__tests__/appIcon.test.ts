@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_ICONS } from "../utils/appearance";
+import { decodePng } from "../test/png";
 
 const root = resolve(__dirname, "../..");
 const readRoot = (file: string) => readFileSync(resolve(root, file), "utf-8");
@@ -69,5 +70,76 @@ describe("app icons", () => {
     const viewport = page.querySelector('meta[name="viewport"]')?.getAttribute("content");
     expect(viewport).toContain("viewport-fit=cover");
     expect(viewport).not.toMatch(/user-scalable|maximum-scale/);
+  });
+});
+
+/**
+ * A phone in dark mode redraws the icon itself, and a web app can't give it a
+ * dark one. On an iPhone it swapped the background for near-black and kept the
+ * drawing, and dark teal on near-black was hard to see (Alec, 2026-12-24). It
+ * could also tint the drawing with the background's color, or change nothing.
+ * So this checks both colors against near-black, on the pixels a phone gets.
+ */
+describe("app icons on a home screen", () => {
+  type Rgb = [number, number, number];
+  const luminance = (rgb: Rgb) => {
+    const [r, g, b] = rgb
+      .map((v) => v / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: Rgb, b: Rgb) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const NEAR_BLACK: Rgb = [0x1f, 0x1f, 0x1f];
+
+  const files = APP_ICONS.flatMap((i) => [
+    [i.label, "iPhone", i.png] as const,
+    [i.label, "Android", i.png.replace("180", "maskable-512")] as const,
+  ]);
+
+  function look(file: string) {
+    const { width, height, at } = decodePng(readFileSync(resolve(root, `public${file}`)));
+    const background = at(0, 0);
+    let drawing = background;
+    let [left, right, top, bottom, reach] = [width, 0, height, 0, 0];
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const pixel = at(x, y);
+        const c = contrast(pixel, background);
+        if (c > contrast(drawing, background)) drawing = pixel;
+        if (c < 1.5) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x + 1);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 1);
+        reach = Math.max(reach, Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2));
+      }
+    return {
+      background,
+      drawing,
+      // All as a share of the icon's width.
+      middleX: (left + right) / 2 / width,
+      middleY: (top + bottom) / 2 / height,
+      size: Math.max(right - left, bottom - top) / width,
+      reach: reach / width,
+    };
+  }
+
+  it.each(files)("%s on %s stands out in light and dark mode", (_, __, file) => {
+    const { background, drawing } = look(file);
+    expect(contrast(drawing, background)).toBeGreaterThanOrEqual(3);
+    expect(contrast(drawing, NEAR_BLACK)).toBeGreaterThanOrEqual(3);
+    expect(contrast(background, NEAR_BLACK)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(files)("%s on %s is centered, big enough, and never cut off", (_, __, file) => {
+    const { middleX, middleY, size, reach } = look(file);
+    expect(Math.abs(middleX - 0.5)).toBeLessThan(0.01);
+    expect(Math.abs(middleY - 0.5)).toBeLessThan(0.01);
+    expect(size).toBeGreaterThan(0.55);
+    // Android may crop to a circle 80% as wide as the icon.
+    expect(reach).toBeLessThanOrEqual(0.4);
   });
 });

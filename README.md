@@ -182,7 +182,7 @@ BASE_PATH=/my-T-tracker/ npm run build
 BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
 ```
 
-After changing a drawing in `public/icons/*.svg`, run `npm run icons` to redraw the Android home screen icons, and commit them.
+After changing a drawing in `public/icons/*.svg`, run `npm run icons` to redraw the home screen icons for iPhone and Android, and commit them.
 
 ---
 
@@ -553,6 +553,8 @@ Worth knowing what this rule is suspending, since it stops being free the day so
 - [x] Redesign the UI around a phone-first, warm, readable, non-corporate visual direction — _done as "Cozy sketchbook", picked by Alec from click-through prototypes (2026-12-20): warm paper colors, a teal accent, Nunito bundled locally (upright, no italics or handwriting, which Alec finds hard to read), cards with a pencil-line edge, and a wavy line under Home's greeting and the Settings title. Light and dark mode, chosen in Settings → Appearance (Match my device, the default, then Light or Dark); every color comes from a theme block in `styles.css`, which `themeTokens.test.ts` enforces. Three app icons: Shot (default), and the discreet Notebook and Lines and dots. The appearance and icon are stored per device under their own key, not in the profile or backups._
 
   **Picked (2026-12-20):** three icons, Shot by default, Notebook and Lines and dots for discretion, each inside Android's 80% crop circle, with 180px PNGs for iOS in `public/icons/`. The manifest icons were added with the PWA work. The note below is kept for the reasoning.
+
+  **Redrawn (decided from a prototype, 2026-12-24):** paper-colored drawings on teal, bigger, with the shot centered. A web app can give iPhone only one picture, and in dark mode iPhone swapped the old paper background for near-black, which left the dark teal drawing hard to see. So both icon colors have to show up on near-black, and `appIcon.test.ts` checks that on the PNGs, along with centering and Android's crop circle.
 
   **Pick the app icon here.** It was a placeholder (`public/icon.svg`, the History tab's chart mark, standing in for Vite's logo), and it is the visual identity's most public surface, so it belongs with this work rather than with the PWA bullet that consumes it. Two constraints come from elsewhere and are not stylistic: it must **not announce what the app tracks** (the disguise-mode threat model — a home screen is visible to whoever is nearby), and it must **survive Android's adaptive-icon crop**, which cuts to a centred circle at 80% of the width. Deciding both while drawing is one judgement; discovering the crop afterwards is two. Everything raster follows from this choice in one mechanical pass — see **PWA support** in Mid-Term.
 
