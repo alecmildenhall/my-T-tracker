@@ -25,26 +25,20 @@ import {
 const OptionalField: React.FC<{ def: OptionalFieldDef }> = ({ def }) => {
   const { profile, updateProfile } = useProfileContext();
   const on = isFieldOn(def, profile);
-  const switchId = useId();
   const nameId = useId();
   const hintId = useId();
 
   return (
-    // A label, so a tap anywhere on the row flips its switch.
-    <label
-      htmlFor={switchId}
-      className={`opt-row${on ? " opt-row--on" : ""}`}
-    >
-      <span className="opt-row__text">
+    <div className={`opt-row${on ? " opt-row--on" : ""}`}>
+      <div className="opt-row__text">
         <span className="opt-row__name" id={nameId}>
           {def.name}
         </span>
         <span className="opt-row__sub" id={hintId}>
           {def.hint}
         </span>
-      </span>
+      </div>
       <button
-        id={switchId}
         type="button"
         className="opt-switch"
         role="switch"
@@ -53,7 +47,7 @@ const OptionalField: React.FC<{ def: OptionalFieldDef }> = ({ def }) => {
         aria-describedby={hintId}
         onClick={() => updateProfile({ [def.onKey]: !on })}
       />
-    </label>
+    </div>
   );
 };
 

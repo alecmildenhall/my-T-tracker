@@ -3999,11 +3999,8 @@ select {
      and sat tight against it. */
   margin-top: 0.9rem;
 }
-/* A <label>, so the row direction undoes the stacking every label gets. */
 .opt-row {
   display: flex;
-  flex-direction: row;
-  cursor: pointer;
   align-items: center;
   gap: 0.9rem;
   padding: 0.8rem 0.9rem;
@@ -4031,8 +4028,8 @@ select {
   color: var(--text-muted);
   line-height: 1.4;
 }
-/* 52x32 visible, and the whole row is its tap area; the button itself is the
-   switch, with `role="switch"` and `aria-checked`. */
+/* 52x32, and only the switch flips, not the row around it (Alec, 2026-12-24).
+   The button itself is the switch, with `role="switch"` and `aria-checked`. */
 .opt-switch {
   flex: none;
   position: relative;

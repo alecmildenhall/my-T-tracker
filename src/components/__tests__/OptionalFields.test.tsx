@@ -317,15 +317,15 @@ describe("Settings", () => {
     expect(screen.queryByRole("radio")).toBeNull();
   });
 
-  it("flips once from a tap anywhere on its row, words included", () => {
+  it("flips from the switch only, never from a tap on the words", () => {
     renderPanel();
-    fireEvent.click(screen.getByText("Pelvic cramping"));
-    expect(toggle("Cramping")).toHaveAttribute("aria-checked", "true");
-    expect(storedProfile().crampingOn).toBe(true);
-    expect(toggle("Bleeding")).toHaveAttribute("aria-checked", "false");
-    // The switch sits inside the row, so its own tap must not count twice.
+    // Checked after each tap: two flips would cancel out and look like none.
+    for (const words of ["Cramping", "Pelvic cramping"]) {
+      fireEvent.click(screen.getByText(words));
+      expect(toggle("Cramping")).toHaveAttribute("aria-checked", "false");
+    }
     fireEvent.click(toggle("Cramping"));
-    expect(toggle("Cramping")).toHaveAttribute("aria-checked", "false");
+    expect(toggle("Cramping")).toHaveAttribute("aria-checked", "true");
   });
 
   it("turning off keeps every answer, and says nothing about it", () => {
