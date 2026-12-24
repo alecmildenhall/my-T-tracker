@@ -26,7 +26,8 @@ export interface OptionalFieldDef {
   onKey: "bleedingOn" | "crampingOn";
   /** What the field is called everywhere. Fixed: not renamable. */
   name: string;
-  /** The one-line hint under the switch. */
+  /** Which kind it means, under the switch's name. Kept short enough for one
+   *  line on an iPhone; the heading above already says "Track". */
   hint: string;
   /** The answers, in order, with their on-screen labels. */
   answers: readonly { value: string; label: string }[];
@@ -53,7 +54,7 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     shotKey: "bleeding",
     onKey: "bleedingOn",
     name: "Bleeding",
-    hint: "Track spotting or menstrual bleeding with your shots",
+    hint: "Spotting or menstrual bleeding",
     answers: BLEEDING_AMOUNTS.map((value) => ({
       value,
       label: BLEEDING_LABELS[value],
@@ -70,7 +71,7 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     // "Pelvic" (Alec, 2026-12-20) says WHERE without saying why: it is the
     // term clinicians and trans care research use for this on testosterone,
     // and it rules out a stomach ache or a leg cramp.
-    hint: "Track pelvic cramping with your shots",
+    hint: "Pelvic cramping",
     answers: CRAMPING_LEVELS.map((value) => ({
       value,
       label: CRAMPING_LABELS[value],

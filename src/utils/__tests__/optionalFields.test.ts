@@ -48,10 +48,10 @@ describe("the two fields are one shape", () => {
     expect(JSON.stringify(bleeding).toLowerCase()).not.toContain("breakthrough");
     expect(cramping.hint.toLowerCase()).not.toContain("menstrual");
     expect(bleeding.hint).toBe(
-      "Track spotting or menstrual bleeding with your shots",
+      "Spotting or menstrual bleeding",
     );
     expect(cramping.hint).toBe(
-      "Track pelvic cramping with your shots",
+      "Pelvic cramping",
     );
   });
 });

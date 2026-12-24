@@ -73,7 +73,7 @@ describe("Settings: Appearance", () => {
       .map((h) => h.textContent);
     const at = headings.indexOf("Appearance");
     expect(at).toBeGreaterThan(-1);
-    expect(headings[at - 1]).toBe("Optional bleeding and cramping tracking");
+    expect(headings[at - 1]).toBe("Track bleeding and cramping");
     expect(headings[at + 1]).toBe("Saved values");
   });
 

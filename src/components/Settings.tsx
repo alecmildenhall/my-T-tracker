@@ -160,7 +160,7 @@ export const Settings: React.FC<SettingsProps> = ({
           stays free of anything about them. */}
       <div className="settings-section">
         <h2 className="settings-section__title">
-          Optional bleeding and cramping tracking
+          Track bleeding and cramping
         </h2>
         <OptionalFieldsSettings />
       </div>

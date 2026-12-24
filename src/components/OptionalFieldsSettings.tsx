@@ -1,6 +1,6 @@
 // src/components/OptionalFieldsSettings.tsx
 //
-// Settings → "Optional bleeding and cramping tracking": one switch per opt-in
+// Settings → "Track bleeding and cramping": one switch per opt-in
 // question (bleeding, cramping), each with its fixed line saying what it is.
 //
 // The safety model this follows is the README's, and it is not negotiable:

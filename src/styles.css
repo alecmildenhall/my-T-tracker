@@ -3990,12 +3990,14 @@ select {
 }
 
 /* ---- Opt-in fields: Settings ---------------------------------------------
-   A row per field with a switch, the name choice under it while on, and the
-   erase link. */
+   A row per field: its name, which kind it means, and a switch. */
 .opt-list {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  /* More than the heading's own margin: these are boxes, not a line of text,
+     and sat tight against it. */
+  margin-top: 0.9rem;
 }
 .opt-row {
   display: flex;
@@ -4026,8 +4028,8 @@ select {
   color: var(--text-muted);
   line-height: 1.4;
 }
-/* 52x32 visible, inside a 44px-tall hit area via the row's padding; the button
-   itself is the switch, with `role="switch"` and `aria-checked`. */
+/* 52x32, and only the switch flips, not the row around it (Alec, 2026-12-24).
+   The button itself is the switch, with `role="switch"` and `aria-checked`. */
 .opt-switch {
   flex: none;
   position: relative;
@@ -4038,6 +4040,12 @@ select {
   background: var(--border-control);
   cursor: pointer;
   padding: 0;
+}
+/* Stretches the tap area to 44px tall without changing how it looks. */
+.opt-switch::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
 }
 .opt-switch::after {
   content: "";
@@ -4067,6 +4075,21 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .opt-switch::after {
     transition: none;
+  }
+}
+/* High-contrast mode paints every background one color, which hid the knob. */
+@media (forced-colors: active) {
+  .opt-switch {
+    background: ButtonFace;
+  }
+  .opt-switch::after {
+    background: ButtonText;
+  }
+  .opt-switch[aria-checked="true"] {
+    background: Highlight;
+  }
+  .opt-switch[aria-checked="true"]::after {
+    background: HighlightText;
   }
 }
 
