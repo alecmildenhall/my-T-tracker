@@ -10,49 +10,37 @@
 //
 // Opening or reloading the page doesn't move it either: the browser serves the
 // old version until every tab with the app is closed. So a page that was only
-// just opened, and hasn't been touched, moves straight away. So does an old tab
-// come back to after a while, if that is when it finds the new version.
+// just opened moves as soon as the new version is ready, even if you have
+// already scrolled or changed tabs (Alec, 2026-12-24: people don't open an app
+// and then leave it alone). So does an old tab come back to after a while, if
+// that is when it finds the new version. Once you have used something on the
+// screen, or the download took longer, it moves when you next change tabs.
 
 /** How long the app must have been away before it may reload. Coming back from
  *  the file picker or the share sheet looks exactly like coming back to the
  *  app, and a reload there would drop the backup file just picked. */
 export const AWAY_MS = 5 * 60 * 1000;
 
-/** How long after opening, or coming back, an untouched page may still reload
- *  itself. Long enough to download the app on a phone. If it takes longer, the
- *  new version is ready and waiting the next time the page is opened. */
+/** How long after opening, or coming back, the page may still reload itself
+ *  under you. Long enough to download the app on a phone. If it takes longer,
+ *  you may be reading, so it waits for the next change of tab. */
 export const JUST_OPENED_MS = 10 * 1000;
 
-/** What counts as using the page. `click` is for screen readers and voice
- *  control, which press a button with nothing else. */
-const TOUCHES = [
-  "pointerdown",
-  "touchstart",
-  "keydown",
-  "wheel",
-  "click",
-] as const;
-
-/** Whether the page was opened, or come back to, moments ago and nobody has
- *  done anything since. */
+/** Whether the page was opened, or come back to, moments ago. */
 function justOpenedWatch() {
-  let untouched = false;
+  let recent = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const end = () => {
-    untouched = false;
+    recent = false;
     clearTimeout(timer);
-    TOUCHES.forEach((t) => window.removeEventListener(t, end, true));
   };
   const begin = () => {
     end();
-    untouched = true;
+    recent = true;
     timer = setTimeout(end, JUST_OPENED_MS);
-    TOUCHES.forEach((t) =>
-      window.addEventListener(t, end, { capture: true, passive: true }),
-    );
   };
   begin();
-  return { begin, end, now: () => untouched };
+  return { begin, end, now: () => recent };
 }
 
 /** A page just opened moves at most once in this long. While a publish spreads,
@@ -80,7 +68,11 @@ interface UpdateWatch {
   /** False while a reload would throw something away. Asked at the moment it
    *  matters, never remembered. */
   isSafe: () => boolean;
-  reload: () => void;
+  /** Whether nothing on the screen being looked at has been used yet, so that
+   *  the same screen can come back after a reload with nothing missing. */
+  isUnused: () => boolean;
+  /** `keepScreen` when it happens in use, to come back to the same tab. */
+  reload: (how: { keepScreen: boolean }) => void;
   /** Watching since the page opened, which can be well before the registration
    *  is ready. Left out, the page counts as opened now. */
   justOpened?: ReturnType<typeof justOpenedWatch>;
@@ -88,15 +80,22 @@ interface UpdateWatch {
   outdated?: boolean;
 }
 
-/** Returns the function that stops watching. */
+interface Watching {
+  stop: () => void;
+  /** Tell it that another tab was opened: a moment when a reload is not in the
+   *  middle of anything. */
+  screenChanged: () => void;
+}
+
 export function watchForUpdates({
   container,
   registration,
   isSafe,
+  isUnused,
   reload,
   justOpened = justOpenedWatch(),
   outdated = false, // a newer version is in charge than this page's own
-}: UpdateWatch): () => void {
+}: UpdateWatch): Watching {
   let hiddenAt: number | null = null;
   // Whether the app was already installed. If not, the first version to take
   // over is the install, not an update. Not `controller` alone: a hard reload
@@ -107,20 +106,34 @@ export function watchForUpdates({
   // this one was only just opened too.
   let asked = false;
 
-  // The handover was asked for by a page just opened, so a tap before it
-  // happens calls the reload off.
-  let onlyIfUntouched = false;
+  // The handover was asked for while the app is in use, so using the screen
+  // before it happens calls the reload off.
+  let inUse = false;
 
   const askForHandover = () => {
     asked = true;
     registration.waiting?.postMessage({ type: "SKIP_WAITING" });
   };
 
-  const moveIfJustOpened = () => {
-    if (!justOpened.now() || !installed || !registration.waiting) return;
-    if (!isSafe() || !mayMove()) return;
-    onlyIfUntouched = true;
+  const reloadIfSafe = (keepScreen: boolean) => {
+    if (!isSafe()) return;
+    outdated = false;
+    reload({ keepScreen });
+  };
+
+  const moveInUse = () => {
+    if (!installed || !(outdated || registration.waiting)) return;
+    if (!isSafe() || !isUnused() || !mayMove()) return;
+    if (outdated) {
+      reloadIfSafe(true);
+      return;
+    }
+    inUse = true;
     askForHandover();
+  };
+
+  const moveIfJustOpened = () => {
+    if (justOpened.now()) moveInUse();
   };
 
   const followDownload = () => {
@@ -130,17 +143,6 @@ export function watchForUpdates({
     });
   };
 
-  const reloadIfSafe = () => {
-    if (!isSafe()) return;
-    outdated = false;
-    reload();
-  };
-
-  // Another tab made the move, and this one was only just opened.
-  const catchUp = () => {
-    if (justOpened.now() && isSafe() && mayMove()) reloadIfSafe();
-  };
-
   const onHandover = () => {
     if (!installed) {
       installed = true;
@@ -148,16 +150,17 @@ export function watchForUpdates({
     }
     outdated = true;
     if (!asked) {
-      catchUp();
+      // Another tab made the move.
+      moveIfJustOpened();
       return;
     }
     asked = false;
-    const touched = onlyIfUntouched && !justOpened.now();
-    onlyIfUntouched = false;
-    if (touched) return;
+    const keepScreen = inUse;
+    inUse = false;
     // Asked again: the handover takes a moment, long enough to have tapped
     // "Log a shot".
-    reloadIfSafe();
+    if (keepScreen && !isUnused()) return;
+    reloadIfSafe(keepScreen);
   };
 
   const onVisibility = () => {
@@ -170,11 +173,11 @@ export function watchForUpdates({
     hiddenAt = null;
     if (away >= AWAY_MS && isSafe()) {
       if (outdated) {
-        reloadIfSafe();
+        reloadIfSafe(false);
         return;
       }
       if (registration.waiting) {
-        onlyIfUntouched = false;
+        inUse = false;
         askForHandover();
         return;
       }
@@ -190,15 +193,15 @@ export function watchForUpdates({
   container.addEventListener("controllerchange", onHandover);
   document.addEventListener("visibilitychange", onVisibility);
   registration.addEventListener("updatefound", followDownload);
-  if (outdated) catchUp();
   followDownload(); // one already under way
   moveIfJustOpened(); // or already here
-  return () => {
+  const stop = () => {
     justOpened.end();
     registration.removeEventListener("updatefound", followDownload);
     container.removeEventListener("controllerchange", onHandover);
     document.removeEventListener("visibilitychange", onVisibility);
   };
+  return { stop, screenChanged: moveInUse };
 }
 
 interface KeepUpToDate extends Omit<
@@ -211,15 +214,15 @@ interface KeepUpToDate extends Omit<
 /** Installs the service worker and watches it for updates. If the first install
  *  fails (the connection drops, or a publish is half done) the browser throws
  *  the registration away, so this starts over the next time you come back.
- *  Returns the function that stops it all. */
+ *  `stop` stops it all. */
 export function keepUpToDate({
   register,
   ...watch
-}: KeepUpToDate): () => void {
+}: KeepUpToDate): Watching {
   let registration: ServiceWorkerRegistration | null = null;
   let registering = false;
   let stopped = false;
-  let stopWatching = () => {};
+  let watching: Watching | null = null;
   const { container } = watch;
   const openedWith = container.controller;
   const justOpened = justOpenedWatch();
@@ -229,8 +232,8 @@ export function keepUpToDate({
     try {
       registration = await register();
       if (stopped) return;
-      stopWatching();
-      stopWatching = watchForUpdates({
+      watching?.stop();
+      watching = watchForUpdates({
         ...watch,
         registration,
         justOpened,
@@ -254,12 +257,13 @@ export function keepUpToDate({
 
   document.addEventListener("visibilitychange", onVisibility);
   void start();
-  return () => {
+  const stop = () => {
     stopped = true;
     justOpened.end();
     document.removeEventListener("visibilitychange", onVisibility);
-    stopWatching();
+    watching?.stop();
   };
+  return { stop, screenChanged: () => watching?.screenChanged() };
 }
 
 /** How long the crash screen's Reload may spend looking for a fix. */

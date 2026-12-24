@@ -55,21 +55,26 @@ const leaveFor = (ms: number) => {
 };
 
 let stop = () => {};
+let changeScreen = () => {};
+// Whether anything on the screen being looked at has been used.
+let used = false;
 const start = (
   b: ReturnType<typeof fakeBrowser>,
   isSafe: () => boolean = () => true,
 ) => {
   const reload = vi.fn();
-  stop = watchForUpdates({
+  ({ stop, screenChanged: changeScreen } = watchForUpdates({
     container: b.container as unknown as ServiceWorkerContainer,
     registration: b.registration as unknown as ServiceWorkerRegistration,
     isSafe,
+    isUnused: () => !used,
     reload,
-  });
+  }));
   return reload;
 };
 
 beforeEach(() => {
+  used = false;
   sessionStorage.clear();
   vi.useFakeTimers();
   visibility = "visible";
@@ -166,7 +171,7 @@ describe("quiet updates", () => {
   it("does not reload when another tab updates, until you next come back", () => {
     const b = fakeBrowser();
     const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown")); // in use
+    used = true;
     b.takeOver();
     expect(reload).not.toHaveBeenCalled();
     leaveFor(AWAY_MS);
@@ -190,7 +195,7 @@ describe("quiet updates", () => {
     // page although the app is installed. The next takeover is an update.
     const b = fakeBrowser({ controlled: false, installed: true });
     const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown")); // in use
+    used = true;
     b.takeOver();
     expect(reload).not.toHaveBeenCalled();
     leaveFor(AWAY_MS);
@@ -345,27 +350,45 @@ describe("a page that was only just opened", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  // A screen reader or voice control presses a button with a click alone.
+  // Alec, 2026-12-24: people tap as soon as the app opens, so waiting for ten
+  // seconds without a touch meant it hardly ever moved.
   it.each(["pointerdown", "keydown", "touchstart", "wheel", "click"])(
-    "leaves it alone after a %s",
+    "still moves after a %s that would lose nothing",
     (event) => {
       const b = fakeBrowser();
       const reload = start(b);
       b.find();
       window.dispatchEvent(new Event(event));
       b.finish();
-      expect(b.registration.waiting!.postMessage).not.toHaveBeenCalled();
-      expect(reload).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
     },
   );
 
-  it("counts a tap during the handover", () => {
+  it("leaves a screen that is being used alone, then moves on the next one", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    b.find();
+    used = true;
+    b.finish();
+    expect(b.registration.waiting!.postMessage).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    used = false;
+    changeScreen();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts using the screen during the handover", () => {
     const b = fakeBrowser();
     b.download(() => {});
     const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown"));
+    used = true;
     b.takeOver();
     expect(reload).not.toHaveBeenCalled();
+    // The next screen finishes the move, once the loop guard allows it.
+    used = false;
+    vi.advanceTimersByTime(60_000);
+    changeScreen();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("leaves it alone once someone has had time to start reading", () => {
@@ -377,6 +400,41 @@ describe("a page that was only just opened", () => {
     expect(reload).not.toHaveBeenCalled();
     leaveFor(AWAY_MS);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves on the next screen when the download took longer", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    b.find();
+    vi.advanceTimersByTime(JUST_OPENED_MS);
+    b.finish();
+    changeScreen();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes screens without a reload when nothing is new, or not safe", () => {
+    const b = fakeBrowser();
+    let safe = true;
+    const reload = start(b, () => safe);
+    changeScreen();
+    vi.advanceTimersByTime(JUST_OPENED_MS);
+    b.download();
+    safe = false;
+    changeScreen();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  // The tab they are on comes back; the app itself always opens on Home.
+  it("asks to keep the screen when it moves while in use, not on a return", () => {
+    const b = fakeBrowser();
+    b.download();
+    expect(start(b)).toHaveBeenCalledWith({ keepScreen: true });
+    stop();
+    const later = fakeBrowser();
+    const reload = start(later);
+    later.download();
+    leaveFor(AWAY_MS);
+    expect(reload).toHaveBeenCalledWith({ keepScreen: false });
   });
 
   it("leaves it alone after a short trip away", () => {
@@ -404,10 +462,10 @@ describe("a page that was only just opened", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("does not move for another tab once touched", () => {
+  it("does not move for another tab while in use", () => {
     const b = fakeBrowser();
     const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown"));
+    used = true;
     b.takeOver();
     expect(reload).not.toHaveBeenCalled();
   });
@@ -461,19 +519,18 @@ describe("an old tab, come back to after a while", () => {
   it("moves onto a version it only finds on coming back", () => {
     const b = fakeBrowser();
     const reload = start(b);
-    window.dispatchEvent(new Event("pointerdown"));
     leaveFor(AWAY_MS);
     b.find();
     b.finish();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves it alone once touched again", () => {
+  it("leaves it alone while in use again", () => {
     const b = fakeBrowser();
     const reload = start(b);
     leaveFor(AWAY_MS);
     b.find();
-    window.dispatchEvent(new Event("pointerdown"));
+    used = true;
     b.finish();
     expect(reload).not.toHaveBeenCalled();
   });
@@ -513,7 +570,7 @@ describe("while the browser is still getting ready", () => {
     const b = fakeBrowser();
     let ready = () => {};
     const reload = vi.fn();
-    stop = keepUpToDate({
+    ({ stop } = keepUpToDate({
       container: b.container as unknown as ServiceWorkerContainer,
       register: () =>
         new Promise((resolve) => {
@@ -521,8 +578,9 @@ describe("while the browser is still getting ready", () => {
             resolve(b.registration as unknown as ServiceWorkerRegistration);
         }),
       isSafe: () => true,
+      isUnused: () => !used,
       reload,
-    });
+    }));
     const finish = async () => {
       ready();
       await vi.advanceTimersByTimeAsync(0);
@@ -537,10 +595,10 @@ describe("while the browser is still getting ready", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("counts a tap made before then", async () => {
+  it("counts using the screen before then", async () => {
     const { b, reload, ready } = open();
     b.download();
-    window.dispatchEvent(new Event("pointerdown"));
+    used = true;
     await ready();
     expect(reload).not.toHaveBeenCalled();
   });
@@ -569,9 +627,9 @@ describe("while the browser is still getting ready", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("moves on the next return if it was touched by then", async () => {
+  it("moves on the next return if it was in use by then", async () => {
     const { b, reload, ready } = open();
-    window.dispatchEvent(new Event("pointerdown"));
+    used = true;
     Object.assign(b.container, { controller: { newer: true } });
     b.takeOver();
     await ready();
@@ -590,12 +648,13 @@ describe("a first install that fails", () => {
   };
   const watch = (register: () => Promise<unknown>, container = new EventTarget()) => {
     const reload = vi.fn();
-    stop = keepUpToDate({
+    ({ stop } = keepUpToDate({
       container: container as unknown as ServiceWorkerContainer,
       register: register as () => Promise<ServiceWorkerRegistration>,
       isSafe: () => true,
+      isUnused: () => true,
       reload,
-    });
+    }));
     return reload;
   };
   const settle = () => vi.advanceTimersByTimeAsync(0);

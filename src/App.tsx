@@ -23,7 +23,12 @@ import { TrendsView, type ShotField } from "./components/TrendsView";
 import { HistorySegments, type HistorySegment } from "./components/HistorySegments";
 import { isOnHomeScreen, isPhoneBrowser } from "./utils/device";
 import type { TrendsRange } from "./utils/trends";
-import { emptyHistoryQuery, type HistoryQuery } from "./utils/historyQuery";
+import {
+  countActiveFacets,
+  emptyHistoryQuery,
+  type HistoryQuery,
+} from "./utils/historyQuery";
+import { forgetScreen, keepScreen, keptScreen } from "./utils/keepScreen";
 import { Modal, SHEET_EXIT_MS } from "./components/Modal";
 import { StorageBanner } from "./components/StorageBanner";
 import { useAppUpdates } from "./hooks/useAppUpdates";
@@ -72,8 +77,20 @@ const App: React.FC = () => {
   // greeting, the primary action, and the recent teaser all fit above the fold.
   const [loggingNew, setLoggingNew] = useState(false);
   // Always starts on Home — never "last tab used". Logging is the primary
-  // action, and reopening the app never lands on a data view in public.
-  const [view, setView] = useState<View>("home");
+  // action, and reopening the app never lands on a data view in public. The
+  // exception is the app reloading itself while in use (utils/keepScreen.ts).
+  const [reopened] = useState(keptScreen);
+  const [view, setView] = useState<View>(reopened?.view ?? "home");
+  useLayoutEffect(() => {
+    if (reopened) window.scrollTo({ top: reopened.top });
+    forgetScreen();
+  }, [reopened]);
+  // Whether anything on this screen has been pressed or typed in since it was
+  // opened. Scrolling doesn't count, because the scroll position is kept.
+  const screenUsed = useRef(false);
+  const useScreen = () => {
+    screenUsed.current = true;
+  };
   // Every route to a new destination goes through here, so none of them can
   // forget the scroll reset — "See all" used to, and opened History at whatever
   // offset Home was scrolled to.
@@ -89,6 +106,7 @@ const App: React.FC = () => {
     setAcknowledgedId(null);
     setWashId(null);
     setView(next);
+    if (next !== view) screenUsed.current = false;
     // Each tab is a separate destination, so it starts at its own top. Without
     // this you land mid-page in the new view — scrolled deep into History,
     // tapping Settings drops you into the middle of a panel with no heading in
@@ -294,20 +312,32 @@ const App: React.FC = () => {
   // keeps only what is in storage, so not while anything lives in memory
   // alone: a shot started and closed (drafts are session-only), an edit
   // likewise, or changes the device is refusing to save. Settings is left out
-  // whole, because a half-typed name or an unread restore report is held by
-  // the screens inside it. A "no" only delays the update: once the app is
+  // once anything there is pressed, because a half-typed name or an unread
+  // restore report is held by the screens inside it. A "no" only delays the update: once the app is
   // really closed, the next launch is on the new version anyway.
   const { failingKeys } = useStorageHealth();
-  useAppUpdates(
-    () =>
-      view !== "settings" &&
+  const offerUpdate = useAppUpdates({
+    isSafe: () =>
+      !(view === "settings" && screenUsed.current) &&
       draft === null &&
       !shots.some((s) => draftForShot(s) !== null) &&
       failingKeys.size === 0 &&
       !sheetOpen &&
       !isAnyDialogOpen() &&
       !document.activeElement?.matches("input, textarea, select"),
-  );
+    // A filter or a chart range is session-only too. Losing one after five
+    // minutes away is fine, but not while you are here.
+    isUnused: () =>
+      !screenUsed.current &&
+      acknowledgedId === null &&
+      historySegment === "trends" &&
+      trendsRange === "6m" &&
+      historyQuery.text === "" &&
+      countActiveFacets(historyQuery) === 0,
+    keepScreen: () => keepScreen({ view, top: window.scrollY }),
+  });
+  // Changing tabs is a good moment to move onto a new version.
+  useEffect(() => offerUpdate(), [view, offerUpdate]);
 
   // Dismissing plays the sheet's exit animation before unmounting: React would
   // otherwise remove the element instantly, leaving nothing on screen to animate
@@ -722,6 +752,8 @@ const App: React.FC = () => {
   const goToSettings = (section: SettingsLanding) => {
     navigate("settings");
     setSettingsLanding(section);
+    // Sent here to do one thing, and a reload would forget which.
+    screenUsed.current = true;
   };
 
   // A first visit in a phone's browser is for seeing what the app is, so the
@@ -807,7 +839,12 @@ const App: React.FC = () => {
           transform on an ancestor becomes the containing block for
           `position: fixed` descendants, so animating a wrapper that held the tab
           bar would drag the bar along with the screen for the duration. */}
-      <div className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}>
+      <div
+        className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}
+        onClickCapture={useScreen}
+        onKeyDownCapture={useScreen}
+        onChangeCapture={useScreen}
+      >
         {/* On Trends the title is for screen readers only: the Trends / History
           segments directly below already name the screen, and a visible heading
           above them was a third label for one place. It stays focusable because

@@ -442,6 +442,54 @@ export async function checkReopened(browser, url, publish) {
 }
 
 /**
+ * Publish a second version, then open the app and go straight to Settings, the
+ * way people do. It must still move, once, and stay on Settings. And when the
+ * screen is in use, the next change of tab moves it instead.
+ */
+export async function checkOpenedInUse(browser, url, publish) {
+  const problems = [];
+  for (const used of [false, true]) {
+    const name = used ? "opened, used" : "opened, tapped";
+    await guard(name, problems, async () => {
+      const context = await browser.newContext();
+      const page = await openControlled(context, url);
+      let loads = 0;
+      page.on("load", () => loads++);
+      const tab = (label) =>
+        page.getByRole("navigation").getByRole("button", { name: label });
+      const moved = () =>
+        page.waitForFunction(
+          () => document.documentElement.dataset.version === "new",
+          null,
+          { timeout: TIMEOUT },
+        );
+      publish(newVersion);
+      await page.reload({ waitUntil: "commit" });
+      await tab("Settings").click();
+      if (used) {
+        await page.getByRole("heading", { level: 1 }).click();
+        await page.waitForTimeout(3_000);
+        if (loads !== 1) problems.push(`${name}: reloaded a screen in use`);
+        await tab("Trends").click();
+      }
+      await moved();
+      await page.waitForTimeout(1_000);
+      const current = await page
+        .getByRole("navigation")
+        .locator("[aria-current]")
+        .innerText();
+      const expected = used ? "Trends" : "Settings";
+      if (current.trim() !== expected)
+        problems.push(`${name}: ended on ${current}, not ${expected}`);
+      if (loads !== 2) problems.push(`${name}: loaded ${loads} times, expected 2`);
+      await context.close();
+    });
+    publish((_file, body) => body);
+  }
+  return problems;
+}
+
+/**
  * Publish a second version while a used tab is in the background. Coming back
  * to it once must be enough, though that is when it first looks.
  */

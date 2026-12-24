@@ -15,15 +15,23 @@ import { ProfileProvider } from "../context/ProfileContext";
 import { StorageHealthProvider } from "../context/StorageHealthContext";
 import { STORAGE_KEYS } from "../storageKeys";
 
-const held = vi.hoisted(() => ({ isSafe: (): boolean => false }));
+const held = vi.hoisted(() => ({
+  isSafe: (): boolean => false,
+  isUnused: (): boolean => false,
+  keepScreen: () => {},
+  offered: vi.fn(),
+}));
 vi.mock("../hooks/useAppUpdates", () => ({
-  useAppUpdates: (isSafe: () => boolean) => {
-    held.isSafe = isSafe;
+  useAppUpdates: (app: object) => {
+    Object.assign(held, app);
+    return held.offered;
   },
 }));
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  held.offered.mockClear();
   localStorage.setItem(
     STORAGE_KEYS.shots,
     JSON.stringify([{ id: "a", date: "2026-01-07", notes: "first" }]),
@@ -91,8 +99,15 @@ describe("when the app may reload into a new version", () => {
     expect(held.isSafe()).toBe(false);
   });
 
-  it("may not on Settings, where a name or a restore may be half done", () => {
+  // Opening the app and going straight to Settings used to keep the old version
+  // for as long as you stayed there (Alec, 2026-12-24).
+  it("may on Settings until something there is used, like a half-done name", () => {
     renderApp();
+    goTo("Settings");
+    expect(held.isSafe()).toBe(true);
+    fireEvent.keyDown(screen.getByLabelText(/name/i), { key: "L" });
+    expect(held.isSafe()).toBe(false);
+    // Tapping the tab you are already on doesn't undo that.
     goTo("Settings");
     expect(held.isSafe()).toBe(false);
     goTo("Home");
@@ -127,4 +142,92 @@ describe("when the app may reload into a new version", () => {
       refuse.mockRestore();
     }
   });
+});
+
+describe("when the app may reload while you are using it", () => {
+  it("may until something on the screen is pressed or typed in", () => {
+    renderApp();
+    expect(held.isUnused()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /log a shot/i }));
+    expect(held.isUnused()).toBe(false);
+  });
+
+  it("may again on the next tab, and offers the moment to an update", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("heading", { level: 1 }));
+    expect(held.isUnused()).toBe(false);
+    held.offered.mockClear();
+    goTo("Trends");
+    expect(held.isUnused()).toBe(true);
+    expect(held.offered).toHaveBeenCalledTimes(1);
+  });
+
+  it("may not while a chart range or the History list is chosen", () => {
+    renderApp();
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    goTo("Home");
+    goTo("Trends");
+    expect(held.isUnused()).toBe(false);
+  });
+
+  it("may not when a link leads to one part of Settings", () => {
+    localStorage.clear();
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /restore it in settings/i }));
+    expect(held.isUnused()).toBe(false);
+  });
+});
+
+describe("the screen after the app reloads itself", () => {
+  const scrolledTo = () => vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const shown = () =>
+    within(screen.getByRole("navigation"))
+      .getAllByRole("button")
+      .find((b) => b.getAttribute("aria-current"))?.textContent;
+
+  it("is the same tab, scrolled to the same place", () => {
+    const first = renderApp();
+    goTo("Settings");
+    vi.stubGlobal("scrollY", 420);
+    held.keepScreen();
+    vi.unstubAllGlobals();
+    first.unmount();
+    const scroll = scrolledTo();
+    renderApp();
+    expect(shown()).toBe("Settings");
+    expect(scroll).toHaveBeenCalledWith({ top: 420 });
+    scroll.mockRestore();
+  });
+
+  it("is Home the next time the app opens", () => {
+    const first = renderApp();
+    goTo("Settings");
+    held.keepScreen();
+    first.unmount();
+    renderApp().unmount();
+    renderApp();
+    expect(shown()).toBe("Home");
+  });
+
+  it("is Home once too much time has passed", () => {
+    const first = renderApp();
+    goTo("Settings");
+    held.keepScreen();
+    first.unmount();
+    const later = Date.now() + 30_000;
+    const now = vi.spyOn(Date, "now").mockReturnValue(later);
+    renderApp();
+    now.mockRestore();
+    expect(shown()).toBe("Home");
+  });
+
+  it.each(["not json", '{"view":"elsewhere","at":' + Date.now() + "}", "7"])(
+    "is Home when what was kept makes no sense: %s",
+    (kept) => {
+      sessionStorage.setItem("hrt-shot-tracker:screen", kept);
+      renderApp();
+      expect(shown()).toBe("Home");
+    },
+  );
 });
