@@ -20,8 +20,8 @@ beforeEach(() => {
   document.head.innerHTML =
     '<meta name="theme-color" content="#000000">' +
     '<meta name="color-scheme" content="dark">' +
-    '<link rel="icon" type="image/svg+xml" href="/icons/shot.svg">' +
-    '<link rel="apple-touch-icon" href="/icons/shot-180.png">' +
+    '<link rel="icon" type="image/svg+xml" href="/icons/2/shot.svg">' +
+    '<link rel="apple-touch-icon" href="/icons/2/shot-180.png">' +
     '<meta name="apple-mobile-web-app-title" content="T Tracker">';
   delete document.documentElement.dataset.theme;
 });
@@ -262,10 +262,10 @@ describe("the pre-paint script in index.html", () => {
       expect(meta("apple-mobile-web-app-title")?.content).toBe(icon.homeName);
       expect(document.title).toBe(icon.pageTitle);
       // Reset to the shipped links for the next run.
-      document.head.querySelector('link[rel="icon"]')?.setAttribute("href", "/icons/shot.svg");
+      document.head.querySelector('link[rel="icon"]')?.setAttribute("href", "/icons/2/shot.svg");
       document.head
         .querySelector('link[rel="apple-touch-icon"]')
-        ?.setAttribute("href", "/icons/shot-180.png");
+        ?.setAttribute("href", "/icons/2/shot-180.png");
     }
   });
 

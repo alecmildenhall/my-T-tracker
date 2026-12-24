@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_ICONS } from "../utils/appearance";
@@ -142,4 +143,60 @@ describe("app icons on a home screen", () => {
     // Android may crop to a circle 80% as wide as the icon.
     expect(reach).toBeLessThanOrEqual(0.4);
   });
+});
+
+/**
+ * Every PNG that is or has been live, by address, with a fingerprint of its picture.
+ * Add a new picture's line here when it ships, and never edit one.
+ */
+const PUBLISHED: Record<string, string> = {
+  "icons/lines-180.png": "73ec2c2c1e110ac3",
+  "icons/lines-192.png": "5b7d9106dfed0b39",
+  "icons/lines-512.png": "803271a9d9c16ff3",
+  "icons/lines-maskable-512.png": "b1457da93df6255a",
+  "icons/notebook-180.png": "2ac357d4401c7c29",
+  "icons/notebook-192.png": "0c7d22f9b73ac190",
+  "icons/notebook-512.png": "b226ae77ec4f7e0b",
+  "icons/notebook-maskable-512.png": "02e06c455c3dda27",
+  "icons/shot-180.png": "f186a48e7aa350e3",
+  "icons/shot-192.png": "704b36847a8a222e",
+  "icons/shot-512.png": "e6f53da3af2793a7",
+  "icons/shot-maskable-512.png": "514b7aee97f1790c",
+  "icons/2/lines-180.png": "df5dade3ff021554",
+  "icons/2/lines-192.png": "0faca42a8535dd65",
+  "icons/2/lines-512.png": "0c6bf5271d0c0d14",
+  "icons/2/lines-maskable-512.png": "b06d901a2ed3a16f",
+  "icons/2/notebook-180.png": "ce4ec5a268197b54",
+  "icons/2/notebook-192.png": "709456d3d81c1c14",
+  "icons/2/notebook-512.png": "310a6db3b20a88f5",
+  "icons/2/notebook-maskable-512.png": "8172585bbf4b3aff",
+  "icons/2/shot-180.png": "0f7cf00a7fa386c7",
+  "icons/2/shot-192.png": "db6f90af924d00b5",
+  "icons/2/shot-512.png": "7e3b907bf30bffc6",
+  "icons/2/shot-maskable-512.png": "03995ebf2877f0fe",
+};
+
+// Chrome never looks again at an icon address it already has, so a new picture
+// at an old address never reaches a phone with the app installed.
+// https://developer.chrome.com/blog/improvements-to-web-app-updates
+describe("a new picture gets a new address", () => {
+  it.each(Object.entries(PUBLISHED))("%s is never redrawn in place", (path, print) => {
+    const file = resolve(root, "public", path);
+    if (!existsSync(file)) return;
+    const now = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
+    expect(now, `${path} changed: move the icons to a new folder instead`).toBe(print);
+  });
+
+  it.each(APP_ICONS.map((i) => [i.label, i] as const))(
+    "%s has every picture it uses on record",
+    (_, icon) => {
+      const manifest = JSON.parse(readRoot(`public/manifest-${icon.id}.webmanifest`));
+      const used = [
+        icon.png.replace(/^\//, ""),
+        ...manifest.icons.map((i: { src: string }) => i.src),
+      ];
+      expect(used).toHaveLength(4);
+      expect(used.filter((path) => !(path in PUBLISHED))).toEqual([]);
+    },
+  );
 });
