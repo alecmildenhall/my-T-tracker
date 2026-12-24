@@ -35,7 +35,7 @@ export interface UseDisplaySettings {
 const EMPTY: DisplaySettings = {};
 
 // matchMedia is absent in some test environments and very old browsers; with
-// no answer, "Match my device" falls back to light, the platform default.
+// no answer, "Automatic" falls back to light, the platform default.
 const darkQuery = (): MediaQueryList | null =>
   typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia(DARK_QUERY)
@@ -60,7 +60,7 @@ export function useDisplaySettings(): UseDisplaySettings {
   const appIcon = stored.appIcon ?? addedWith ?? "shot";
 
   // The device's light/dark setting, read live: it can change while the app
-  // is open (an automatic sunset switch), and "Match my device" follows.
+  // is open (an automatic sunset switch), and "Automatic" follows.
   const prefersDark = useSyncExternalStore(
     subscribeToDevice,
     () => darkQuery()?.matches ?? false,

@@ -4,7 +4,7 @@
 // device, stored under their own key (see STORAGE_KEYS.display), never in the
 // profile or a backup.
 //
-// "Match my device" is the default and stores nothing until someone picks:
+// "Automatic" is the default and stores nothing until someone picks:
 // Chrome's guidance is a three-way System / Light / Dark control on a settings
 // page, and Apple's HIG expects apps to follow the system. Nobody who leaves it
 // alone ever sees the app disagree with their phone.
@@ -22,8 +22,10 @@ export interface DisplaySettings {
   appIcon?: AppIconId;
 }
 
+/** Keep these names, and the icons' below, to one short word: three share a row
+ *  on a phone, and one that wraps leaves a gap under the other two. */
 export const APPEARANCES: ReadonlyArray<{ id: Appearance; label: string }> = [
-  { id: "system", label: "Match my device" },
+  { id: "system", label: "Automatic" },
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
 ];
@@ -45,7 +47,7 @@ export interface AppIcon {
 }
 
 /** Shot first, and the default: most people want to find a shot tracker fast.
- *  Notebook and Lines and dots don't say what the app is for. Each drawing
+ *  Notebook and Chart don't say what the app is for. Each drawing
  *  stays inside Android's adaptive-icon crop (a centred circle, 80% wide). */
 // Under the build's base path, so the icons still load if the app is served
 // from a sub-folder.
@@ -76,7 +78,7 @@ export const APP_ICONS: ReadonlyArray<AppIcon> = [
   },
   {
     id: "lines",
-    label: "Lines and dots",
+    label: "Chart",
     svg: iconFile("lines.svg"),
     png: iconFile("lines-180.png"),
     manifest: manifestFile("lines"),

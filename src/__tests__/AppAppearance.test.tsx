@@ -1,5 +1,5 @@
 // Settings → Appearance, and the look it applies to the whole app.
-// From the redesign prototype Alec approved (2026-12-20): Match my device,
+// From the redesign prototype Alec approved (2026-12-20): Automatic,
 // Light or Dark, then a choice of three app icons, placed after the bleeding
 // and cramping section and before Saved values.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -77,18 +77,18 @@ describe("Settings: Appearance", () => {
     expect(headings[at + 1]).toBe("Saved values");
   });
 
-  it("offers Match my device, Light and Dark, starting on Match my device", () => {
+  it("offers Automatic, Light and Dark, starting on Automatic", () => {
     renderApp();
     goTo("Settings");
     const options = within(appearance()).getAllByRole("radio");
     expect(options.map((o) => o.getAttribute("aria-label") ?? o.closest("label")?.textContent)).toEqual([
-      "Match my device",
+      "Automatic",
       "Light",
       "Dark",
     ]);
-    expect(within(appearance()).getByRole("radio", { name: "Match my device" })).toBeChecked();
+    expect(within(appearance()).getByRole("radio", { name: "Automatic" })).toBeChecked();
     expect(
-      screen.getByText("Match my device follows your phone’s light or dark setting."),
+      screen.getByText("Automatic follows your phone’s light or dark setting."),
     ).toBeInTheDocument();
   });
 
@@ -117,7 +117,7 @@ describe("Settings: Appearance", () => {
     expect(theme()).toBe("dark");
 
     fireEvent.click(
-      within(appearance()).getByRole("radio", { name: "Match my device" }),
+      within(appearance()).getByRole("radio", { name: "Automatic" }),
     );
     expect(theme()).toBe("light");
   });
@@ -143,13 +143,13 @@ describe("Settings: Appearance", () => {
 });
 
 describe("Settings: App icon", () => {
-  it("offers Shot, Notebook and Lines and dots, starting on Shot", () => {
+  it("offers Shot, Notebook and Chart, starting on Shot", () => {
     renderApp();
     goTo("Settings");
     const names = within(icons())
       .getAllByRole("radio")
       .map((r) => r.closest("label")?.textContent);
-    expect(names).toEqual(["Shot", "Notebook", "Lines and dots"]);
+    expect(names).toEqual(["Shot", "Notebook", "Chart"]);
     expect(within(icons()).getByRole("radio", { name: "Shot" })).toBeChecked();
     expect(screen.queryByText(/show what the app is for/)).toBeNull();
   });
@@ -421,7 +421,7 @@ describe("Settings: App icon", () => {
       shot.svg,
     );
     goTo("Settings");
-    fireEvent.click(within(icons()).getByRole("radio", { name: "Lines and dots" }));
+    fireEvent.click(within(icons()).getByRole("radio", { name: "Chart" }));
     const lines = APP_ICONS.find((i) => i.id === "lines")!;
     expect(document.head.querySelector('link[rel="icon"]')?.getAttribute("href")).toBe(
       lines.svg,

@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("resolveTheme", () => {
-  it("follows the device when set to Match my device", () => {
+  it("follows the device when set to Automatic", () => {
     expect(resolveTheme("system", true)).toBe("dark");
     expect(resolveTheme("system", false)).toBe("light");
   });
@@ -94,7 +94,7 @@ describe("APP_ICONS", () => {
     expect(APP_ICONS.map((i) => [i.id, i.label])).toEqual([
       ["shot", "Shot"],
       ["notebook", "Notebook"],
-      ["lines", "Lines and dots"],
+      ["lines", "Chart"],
     ]);
   });
 

@@ -1,6 +1,6 @@
 // src/components/AppearanceSettings.tsx
 //
-// Settings → Appearance: Match my device, Light or Dark, then the app icon.
+// Settings → Appearance: Automatic, Light or Dark, then the app icon.
 // From the redesign prototype Alec approved (2026-12-20).
 //
 // Native radios in fieldsets, so arrow keys move between choices and a screen
@@ -222,7 +222,7 @@ export const AppearanceSettings: React.FC<AppearanceSettingsProps> = ({
   return (
     <>
       <p className="settings-section__desc" id={hint}>
-        Match my device follows your phone’s light or dark setting.
+        Automatic follows your phone’s light or dark setting.
       </p>
       <div
         role="radiogroup"
