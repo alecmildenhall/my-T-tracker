@@ -34,7 +34,7 @@ const section = () =>
     .getByRole("heading", { name: "Track bleeding and cramping" })
     .closest(".settings-section") as HTMLElement;
 
-describe("Settings: optional bleeding and cramping tracking", () => {
+describe("Settings: track bleeding and cramping", () => {
   it("is a heading and two switches, with no paragraph under the heading", () => {
     renderSettings();
     const s = section();

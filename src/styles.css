@@ -4041,6 +4041,12 @@ select {
   cursor: pointer;
   padding: 0;
 }
+/* Stretches the tap area to 44px tall without changing how it looks. */
+.opt-switch::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0;
+}
 .opt-switch::after {
   content: "";
   position: absolute;
@@ -4069,6 +4075,21 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .opt-switch::after {
     transition: none;
+  }
+}
+/* High-contrast mode paints every background one color, which hid the knob. */
+@media (forced-colors: active) {
+  .opt-switch {
+    background: ButtonFace;
+  }
+  .opt-switch::after {
+    background: ButtonText;
+  }
+  .opt-switch[aria-checked="true"] {
+    background: Highlight;
+  }
+  .opt-switch[aria-checked="true"]::after {
+    background: HighlightText;
   }
 }
 

@@ -366,6 +366,29 @@ describe("review fixes in the stylesheet", () => {
       expect(px(ruleWith(button, "min-width"), "min-width")).toBeGreaterThanOrEqual(44);
   });
 
+  // Only the switch flips, not its row, so the switch has to be easy to hit.
+  it("gives the Settings switches a 44pt tap area", () => {
+    const height = px(ruleWith(".opt-switch", "height"), "height");
+    const reach = ruleWith(".opt-switch::before", "inset").match(/inset:\s*-(\d+)px 0/);
+    // The inset counts from inside the 1px border.
+    expect(height - 2 + 2 * Number(reach?.[1])).toBeGreaterThanOrEqual(44);
+  });
+
+  // High-contrast mode replaces every background with one color, which made
+  // the knob vanish: on and off looked the same. The colors have to be the
+  // system's own, or they are replaced too.
+  it("still shows the switch's knob, and on from off, in high-contrast mode", () => {
+    const block = css.match(/@media \(forced-colors: active\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const bg = (sel: string) => {
+      const rule = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].trim() === sel);
+      return rule?.[2].match(/background:\s*(\w+);/)?.[1];
+    };
+    expect(bg(".opt-switch")).toBe("ButtonFace");
+    expect(bg(".opt-switch::after")).toBe("ButtonText");
+    expect(bg('.opt-switch[aria-checked="true"]')).toBe("Highlight");
+    expect(bg('.opt-switch[aria-checked="true"]::after')).toBe("HighlightText");
+  });
+
   it("leaves Rename and Remove the shared buttons' colors and text size", () => {
     // Rename once had its own outline, at 1.3:1, and its own smaller text.
     const own = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) =>
