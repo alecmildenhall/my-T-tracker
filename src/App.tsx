@@ -54,6 +54,11 @@ import { CONFIRM_MS } from "./utils/timing";
 import { lastShotSentence } from "./utils/trendsSites";
 import { todayLocalISO } from "./utils/datetime";
 
+/** How long after a change of tab the screen it left is given to finish saving.
+ *  React writes within a few tasks of the change; this is far more than that,
+ *  and still soon enough to feel like part of changing tabs. */
+const SETTLE_MS = 300;
+
 const VIEW_TITLES: Record<View, string> = {
   home: "T-Shot Tracker",
   history: "Trends",
@@ -87,6 +92,26 @@ const App: React.FC = () => {
   // Back after a long absence and nothing pressed since: what was pressed
   // before leaving no longer keeps the old version on screen.
   const backAfterAWhile = useRef(false);
+  // A tab was changed a moment ago, and the screen it left may still be saving.
+  const settling = useRef(false);
+  // A finger or mouse button is down. A scroll ends it with `pointercancel`.
+  const pressing = useRef(false);
+  useEffect(() => {
+    const down = () => {
+      pressing.current = true;
+    };
+    const up = () => {
+      pressing.current = false;
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
   const markUsed = () => {
     screenUsed.current = true;
     backAfterAWhile.current = false;
@@ -106,7 +131,10 @@ const App: React.FC = () => {
     setAcknowledgedId(null);
     setWashId(null);
     setView(next);
-    if (next !== view) screenUsed.current = false;
+    if (next !== view) {
+      screenUsed.current = false;
+      settling.current = true; // until SETTLE_MS after it shows
+    }
     backAfterAWhile.current = false;
     // Each tab is a separate destination, so it starts at its own top. Without
     // this you land mid-page in the new view — scrolled deep into History,
@@ -346,11 +374,14 @@ const App: React.FC = () => {
     // here. They outlast a change of tab, so they must not be in `isSafe`,
     // which would keep an app that is never closed on the old version.
     isUnused: () =>
-      backAfterAWhile.current ||
-      (!screenUsed.current &&
-        acknowledgedId === null &&
-        !earlier.on &&
-        !historyFiltered),
+      !settling.current &&
+      !pressing.current &&
+      (window.getSelection()?.isCollapsed ?? true) &&
+      (backAfterAWhile.current ||
+        (!screenUsed.current &&
+          acknowledgedId === null &&
+          !earlier.on &&
+          !historyFiltered)),
     cameBack: () => {
       backAfterAWhile.current = true;
     },
@@ -367,10 +398,16 @@ const App: React.FC = () => {
       }),
   });
   // Changing tabs is a good moment to move onto a new version. A moment later,
-  // because Settings saves a half-finished field as it closes, and `isSafe` has
-  // to know whether the device refused it.
+  // because some screens save as they close (a half-finished field in Settings,
+  // Done on the setup card), and `isSafe` has to know if the device refused.
+  const offeredOn = useRef(view);
   useEffect(() => {
-    const soon = setTimeout(offerUpdate, 0);
+    if (offeredOn.current === view) return; // just opened, not a change of tab
+    offeredOn.current = view;
+    const soon = setTimeout(() => {
+      settling.current = false;
+      offerUpdate();
+    }, SETTLE_MS);
     return () => clearTimeout(soon);
   }, [view, offerUpdate]);
 

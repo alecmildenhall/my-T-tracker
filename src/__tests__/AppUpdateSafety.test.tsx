@@ -122,7 +122,7 @@ describe("when the app may reload into a new version", () => {
 
   // Which earlier shots were ticked is kept in memory, to move them when the
   // schedule is corrected on another screen.
-  it("may not in use while earlier shots are ticked to follow the schedule", () => {
+  it("may not in use while earlier shots are ticked to follow the schedule", async () => {
     localStorage.setItem(
       STORAGE_KEYS.profile,
       JSON.stringify({ scheduleMode: "grid", intervalDays: 7, shotDays: ["wednesday"] }),
@@ -135,7 +135,7 @@ describe("when the app may reload into a new version", () => {
     // But the box stays ticked, so it must not stop updates for good.
     expect(held.isSafe()).toBe(true);
     held.cameBack();
-    expect(held.isUnused()).toBe(true);
+    await waitFor(() => expect(held.isUnused()).toBe(true));
   });
 
   it("may not while typing in a field", () => {
@@ -176,18 +176,58 @@ describe("when the app may reload while you are using it", () => {
     expect(held.isUnused()).toBe(false);
   });
 
+  it("may not while a finger is down, or text is selected", () => {
+    renderApp();
+    const title = screen.getByRole("heading", { level: 1 });
+    fireEvent.pointerDown(title);
+    expect(held.isUnused()).toBe(false);
+    fireEvent.pointerUp(title);
+    expect(held.isUnused()).toBe(true);
+    // How a browser says that the finger is scrolling instead.
+    fireEvent.pointerDown(title);
+    fireEvent.pointerCancel(title);
+    expect(held.isUnused()).toBe(true);
+    window.getSelection()!.selectAllChildren(title);
+    expect(held.isUnused()).toBe(false);
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it("is offered the moment only once Done on the setup card is saved", async () => {
+    localStorage.clear();
+    renderApp();
+    fireEvent.click(screen.getByRole("radio", { name: /rather not track/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    held.offered.mockClear();
+    let saved: string | null = null;
+    held.offered.mockImplementation(() => {
+      saved = localStorage.getItem(STORAGE_KEYS.profile);
+    });
+    goTo("Trends");
+    await waitFor(() => expect(held.offered).toHaveBeenCalled());
+    held.offered.mockReset();
+    expect(saved).toContain('"firstRunDone":true');
+  });
+
+  it("is not offered a change of tab just because the app opened", async () => {
+    renderApp();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(held.offered).not.toHaveBeenCalled();
+  });
+
   it("may again on the next tab, and offers the moment to an update", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("heading", { level: 1 }));
     expect(held.isUnused()).toBe(false);
     held.offered.mockClear();
     goTo("Trends");
-    expect(held.isUnused()).toBe(true);
+    // Not in the same moment: the screen just left may still be saving.
+    expect(held.isUnused()).toBe(false);
     await waitFor(() => expect(held.offered).toHaveBeenCalledTimes(1));
+    expect(held.isUnused()).toBe(true);
   });
 
   // A search is never written anywhere, so a reload could not bring it back.
-  it("may not while the History list is searched", () => {
+  it("may not while the History list is searched", async () => {
     renderApp();
     goTo("Trends");
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
@@ -196,7 +236,7 @@ describe("when the app may reload while you are using it", () => {
     expect(held.isUnused()).toBe(false);
     // Losing it after a long absence is fine.
     held.cameBack();
-    expect(held.isUnused()).toBe(true);
+    await waitFor(() => expect(held.isUnused()).toBe(true));
   });
 
   it("is not offered the moment until what Settings saves on leaving is saved", async () => {
@@ -226,13 +266,13 @@ describe("when the app may reload while you are using it", () => {
 
   // A week-old tab must not keep the old version because of what was pressed
   // before leaving it.
-  it("may after a long absence, whatever was pressed before", () => {
+  it("may after a long absence, whatever was pressed before", async () => {
     renderApp();
     goTo("Trends");
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(held.isUnused()).toBe(false);
     held.cameBack();
-    expect(held.isUnused()).toBe(true);
+    await waitFor(() => expect(held.isUnused()).toBe(true));
     // Until it is used again.
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(held.isUnused()).toBe(false);
@@ -247,7 +287,7 @@ describe("when the app may reload while you are using it", () => {
   });
 
   // Dragging picks a shot without ever clicking.
-  it("may not once a chart is being dragged, though scrolling is fine", () => {
+  it("may not once a chart is being dragged, though scrolling is fine", async () => {
     localStorage.setItem(
       STORAGE_KEYS.shots,
       JSON.stringify([
@@ -257,9 +297,14 @@ describe("when the app may reload while you are using it", () => {
     );
     renderApp();
     goTo("Trends");
-    fireEvent.pointerDown(document.querySelector(".app-main")!);
+    await waitFor(() => expect(held.isUnused()).toBe(true));
+    const press = (el: Element) => {
+      fireEvent.pointerDown(el);
+      fireEvent.pointerUp(el);
+    };
+    press(document.querySelector(".app-main")!);
     expect(held.isUnused()).toBe(true);
-    fireEvent.pointerDown(screen.getAllByRole("slider")[0]);
+    press(screen.getAllByRole("slider")[0]);
     expect(held.isUnused()).toBe(false);
   });
 
