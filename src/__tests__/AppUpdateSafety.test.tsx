@@ -122,7 +122,7 @@ describe("when the app may reload into a new version", () => {
 
   // Which earlier shots were ticked is kept in memory, to move them when the
   // schedule is corrected on another screen.
-  it("may not while earlier shots are ticked to follow the schedule", () => {
+  it("may not in use while earlier shots are ticked to follow the schedule", () => {
     localStorage.setItem(
       STORAGE_KEYS.profile,
       JSON.stringify({ scheduleMode: "grid", intervalDays: 7, shotDays: ["wednesday"] }),
@@ -131,7 +131,11 @@ describe("when the app may reload into a new version", () => {
     goTo("Settings");
     fireEvent.click(screen.getByRole("checkbox", { name: /earlier shot/i }));
     goTo("Home");
-    expect(held.isSafe()).toBe(false);
+    expect(held.isUnused()).toBe(false);
+    // But the box stays ticked, so it must not stop updates for good.
+    expect(held.isSafe()).toBe(true);
+    held.cameBack();
+    expect(held.isUnused()).toBe(true);
   });
 
   it("may not while typing in a field", () => {
@@ -190,6 +194,9 @@ describe("when the app may reload while you are using it", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "first" } });
     goTo("Home");
     expect(held.isUnused()).toBe(false);
+    // Losing it after a long absence is fine.
+    held.cameBack();
+    expect(held.isUnused()).toBe(true);
   });
 
   it("is not offered the moment until what Settings saves on leaving is saved", async () => {

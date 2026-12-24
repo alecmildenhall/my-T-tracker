@@ -330,23 +330,27 @@ const App: React.FC = () => {
   // update: once the app is really closed, the next launch is on the new
   // version anyway.
   const { failingKeys } = useStorageHealth();
+  const historyFiltered =
+    historyQuery.text !== "" || countActiveFacets(historyQuery) > 0;
   const offerUpdate = useAppUpdates({
     isSafe: () =>
       !(view === "settings" && screenUsed.current) &&
       draft === null &&
       !shots.some((s) => draftForShot(s) !== null) &&
-      !earlier.on &&
       failingKeys.size === 0 &&
       !sheetOpen &&
       !isAnyDialogOpen() &&
       !document.activeElement?.matches("input, textarea, select"),
-    // A search or a filter is session-only too. Losing one after five minutes
-    // away is fine, but not while you are here.
+    // A search, a filter, and which earlier shots were ticked are session-only
+    // too. Losing them after five minutes away is fine, but not while you are
+    // here. They outlast a change of tab, so they must not be in `isSafe`,
+    // which would keep an app that is never closed on the old version.
     isUnused: () =>
-      (backAfterAWhile.current || !screenUsed.current) &&
-      acknowledgedId === null &&
-      historyQuery.text === "" &&
-      countActiveFacets(historyQuery) === 0,
+      backAfterAWhile.current ||
+      (!screenUsed.current &&
+        acknowledgedId === null &&
+        !earlier.on &&
+        !historyFiltered),
     cameBack: () => {
       backAfterAWhile.current = true;
     },
@@ -355,7 +359,8 @@ const App: React.FC = () => {
         view,
         segment: historySegment,
         range: trendsRange,
-        top: window.scrollY,
+        // Without the filter it is a different list, so start at its top.
+        top: historyFiltered ? 0 : window.scrollY,
         // Only for someone using a keyboard: after a tap it would draw a ring
         // nobody asked for.
         focusTab: !!document.activeElement?.matches(":focus-visible"),
