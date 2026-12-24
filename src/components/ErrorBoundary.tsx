@@ -4,6 +4,7 @@
 // with health data, a crash must not *look* like data loss — the entries are
 // still in localStorage; only the current render failed.
 import React from "react";
+import { forgetScreen } from "../utils/keepScreen";
 import { reloadIntoNewest } from "../utils/appUpdate";
 
 interface Props {
@@ -22,6 +23,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    // Reopening the tab that crashed would only crash again.
+    forgetScreen();
     // Local-only console log for debugging. No telemetry or network (privacy).
     console.error("[ErrorBoundary] Unhandled render error:", error, info);
   }

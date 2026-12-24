@@ -19,6 +19,7 @@ const held = vi.hoisted(() => ({
   isSafe: (): boolean => false,
   isUnused: (): boolean => false,
   keepScreen: () => {},
+  cameBack: () => {},
   offered: vi.fn(),
 }));
 vi.mock("../hooks/useAppUpdates", () => ({
@@ -48,6 +49,11 @@ const renderApp = () =>
       </ShotsProvider>
     </StorageHealthProvider>,
   );
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toLocaleDateString("en-CA");
+};
 const goTo = (tab: string) =>
   fireEvent.click(
     within(screen.getByRole("navigation")).getByRole("button", { name: tab }),
@@ -114,6 +120,20 @@ describe("when the app may reload into a new version", () => {
     expect(held.isSafe()).toBe(true);
   });
 
+  // Which earlier shots were ticked is kept in memory, to move them when the
+  // schedule is corrected on another screen.
+  it("may not while earlier shots are ticked to follow the schedule", () => {
+    localStorage.setItem(
+      STORAGE_KEYS.profile,
+      JSON.stringify({ scheduleMode: "grid", intervalDays: 7, shotDays: ["wednesday"] }),
+    );
+    renderApp();
+    goTo("Settings");
+    fireEvent.click(screen.getByRole("checkbox", { name: /earlier shot/i }));
+    goTo("Home");
+    expect(held.isSafe()).toBe(false);
+  });
+
   it("may not while typing in a field", () => {
     renderApp();
     const field = document.body.appendChild(document.createElement("input"));
@@ -171,6 +191,47 @@ describe("when the app may reload while you are using it", () => {
     expect(held.isUnused()).toBe(false);
   });
 
+  // A week-old tab must not keep the old version because of what was pressed
+  // before leaving it.
+  it("may after a long absence, whatever was pressed or chosen before", () => {
+    renderApp();
+    goTo("Trends");
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(held.isUnused()).toBe(false);
+    held.cameBack();
+    expect(held.isUnused()).toBe(true);
+    // Until it is used again, and then the choice counts again too.
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(held.isUnused()).toBe(false);
+    goTo("Home");
+    expect(held.isUnused()).toBe(false);
+  });
+
+  it("still keeps a half-done name on Settings after a long absence", () => {
+    renderApp();
+    goTo("Settings");
+    fireEvent.keyDown(screen.getByLabelText(/name/i), { key: "L" });
+    held.cameBack();
+    expect(held.isSafe()).toBe(false);
+  });
+
+  // Dragging picks a shot without ever clicking.
+  it("may not once a chart is being dragged, though scrolling is fine", () => {
+    localStorage.setItem(
+      STORAGE_KEYS.shots,
+      JSON.stringify([
+        { id: "a", date: daysAgo(14), doseMg: 40 },
+        { id: "b", date: daysAgo(7), doseMg: 50 },
+      ]),
+    );
+    renderApp();
+    goTo("Trends");
+    fireEvent.pointerDown(document.querySelector(".app-main")!);
+    expect(held.isUnused()).toBe(true);
+    fireEvent.pointerDown(screen.getAllByRole("slider")[0]);
+    expect(held.isUnused()).toBe(false);
+  });
+
   it("may not when a link leads to one part of Settings", () => {
     localStorage.clear();
     renderApp();
@@ -198,6 +259,27 @@ describe("the screen after the app reloads itself", () => {
     expect(shown()).toBe("Settings");
     expect(scroll).toHaveBeenCalledWith({ top: 420 });
     scroll.mockRestore();
+  });
+
+  it("puts a keyboard user back on the tab they pressed", () => {
+    const first = renderApp();
+    goTo("Settings");
+    const tab = () => screen.getByRole("button", { name: "Settings" });
+    tab().focus();
+    vi.spyOn(tab(), "matches").mockReturnValue(true); // jsdom: no focus ring
+    held.keepScreen();
+    first.unmount();
+    renderApp();
+    expect(tab()).toHaveFocus();
+  });
+
+  it("moves no focus for someone tapping, who would see a stray ring", () => {
+    const first = renderApp();
+    goTo("Settings");
+    held.keepScreen();
+    first.unmount();
+    renderApp();
+    expect(document.body).toHaveFocus();
   });
 
   it("is Home the next time the app opens", () => {

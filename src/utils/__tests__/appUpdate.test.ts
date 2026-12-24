@@ -56,6 +56,9 @@ const leaveFor = (ms: number) => {
 
 let stop = () => {};
 let changeScreen = () => {};
+const cameBack = vi.fn(() => {
+  used = false;
+});
 // Whether anything on the screen being looked at has been used.
 let used = false;
 const start = (
@@ -68,6 +71,7 @@ const start = (
     registration: b.registration as unknown as ServiceWorkerRegistration,
     isSafe,
     isUnused: () => !used,
+    cameBack,
     reload,
   }));
   return reload;
@@ -519,6 +523,18 @@ describe("an old tab, come back to after a while", () => {
   it("moves onto a version it only finds on coming back", () => {
     const b = fakeBrowser();
     const reload = start(b);
+    leaveFor(AWAY_MS);
+    b.find();
+    b.finish();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves even if it was used before leaving", () => {
+    const b = fakeBrowser();
+    const reload = start(b);
+    used = true;
+    leaveFor(1000); // a short trip changes nothing
+    expect(used).toBe(true);
     leaveFor(AWAY_MS);
     b.find();
     b.finish();

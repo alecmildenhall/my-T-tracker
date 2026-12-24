@@ -14,6 +14,8 @@ const VIEWS: readonly View[] = ["home", "history", "settings"];
 interface Screen {
   view: View;
   top: number;
+  /** Whether focus was somewhere a keyboard user would miss it. */
+  focusTab: boolean;
 }
 
 export function keepScreen(screen: Screen): void {
@@ -29,7 +31,11 @@ export function keptScreen(): Screen | null {
     const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
     const age = Date.now() - kept?.at;
     if (!(age >= 0 && age < KEEP_MS) || !VIEWS.includes(kept.view)) return null;
-    return { view: kept.view, top: typeof kept.top === "number" ? kept.top : 0 };
+    return {
+      view: kept.view,
+      top: typeof kept.top === "number" ? kept.top : 0,
+      focusTab: kept.focusTab === true,
+    };
   } catch {
     return null;
   }

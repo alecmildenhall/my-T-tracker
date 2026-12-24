@@ -81,15 +81,15 @@ const App: React.FC = () => {
   // exception is the app reloading itself while in use (utils/keepScreen.ts).
   const [reopened] = useState(keptScreen);
   const [view, setView] = useState<View>(reopened?.view ?? "home");
-  useLayoutEffect(() => {
-    if (reopened) window.scrollTo({ top: reopened.top });
-    forgetScreen();
-  }, [reopened]);
   // Whether anything on this screen has been pressed or typed in since it was
   // opened. Scrolling doesn't count, because the scroll position is kept.
   const screenUsed = useRef(false);
-  const useScreen = () => {
+  // Back after a long absence and nothing pressed since: what was pressed or
+  // chosen before leaving no longer keeps the old version on screen.
+  const backAfterAWhile = useRef(false);
+  const markUsed = () => {
     screenUsed.current = true;
+    backAfterAWhile.current = false;
   };
   // Every route to a new destination goes through here, so none of them can
   // forget the scroll reset — "See all" used to, and opened History at whatever
@@ -107,6 +107,7 @@ const App: React.FC = () => {
     setWashId(null);
     setView(next);
     if (next !== view) screenUsed.current = false;
+    backAfterAWhile.current = false;
     // Each tab is a separate destination, so it starts at its own top. Without
     // this you land mid-page in the new view — scrolled deep into History,
     // tapping Settings drops you into the middle of a panel with no heading in
@@ -234,6 +235,16 @@ const App: React.FC = () => {
     }),
     [],
   );
+  useLayoutEffect(() => {
+    if (reopened) window.scrollTo({ top: reopened.top });
+    if (reopened?.focusTab) {
+      handOffFocus(
+        document.querySelector<HTMLElement>("#main-nav [aria-current]"),
+        screenTopRef,
+      );
+    }
+    forgetScreen();
+  }, [reopened, screenTopRef]);
   /** The sheet's heading — where focus lands when it opens. Not the date field:
    *  focusing that by script throws up the date wheel on iOS and Android. */
   const sheetHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -313,14 +324,16 @@ const App: React.FC = () => {
   // alone: a shot started and closed (drafts are session-only), an edit
   // likewise, or changes the device is refusing to save. Settings is left out
   // once anything there is pressed, because a half-typed name or an unread
-  // restore report is held by the screens inside it. A "no" only delays the update: once the app is
-  // really closed, the next launch is on the new version anyway.
+  // restore report is held by the screens inside it. A "no" only delays the
+  // update: once the app is really closed, the next launch is on the new
+  // version anyway.
   const { failingKeys } = useStorageHealth();
   const offerUpdate = useAppUpdates({
     isSafe: () =>
       !(view === "settings" && screenUsed.current) &&
       draft === null &&
       !shots.some((s) => draftForShot(s) !== null) &&
+      !earlier.on &&
       failingKeys.size === 0 &&
       !sheetOpen &&
       !isAnyDialogOpen() &&
@@ -328,13 +341,24 @@ const App: React.FC = () => {
     // A filter or a chart range is session-only too. Losing one after five
     // minutes away is fine, but not while you are here.
     isUnused: () =>
-      !screenUsed.current &&
-      acknowledgedId === null &&
-      historySegment === "trends" &&
-      trendsRange === "6m" &&
-      historyQuery.text === "" &&
-      countActiveFacets(historyQuery) === 0,
-    keepScreen: () => keepScreen({ view, top: window.scrollY }),
+      backAfterAWhile.current ||
+      (!screenUsed.current &&
+        acknowledgedId === null &&
+        historySegment === "trends" &&
+        trendsRange === "6m" &&
+        historyQuery.text === "" &&
+        countActiveFacets(historyQuery) === 0),
+    cameBack: () => {
+      backAfterAWhile.current = true;
+    },
+    keepScreen: () =>
+      keepScreen({
+        view,
+        top: window.scrollY,
+        // Only for someone using a keyboard: after a tap it would draw a ring
+        // nobody asked for.
+        focusTab: !!document.activeElement?.matches(":focus-visible"),
+      }),
   });
   // Changing tabs is a good moment to move onto a new version.
   useEffect(() => offerUpdate(), [view, offerUpdate]);
@@ -841,9 +865,14 @@ const App: React.FC = () => {
           bar would drag the bar along with the screen for the duration. */}
       <div
         className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}
-        onClickCapture={useScreen}
-        onKeyDownCapture={useScreen}
-        onChangeCapture={useScreen}
+        onClickCapture={markUsed}
+        onKeyDownCapture={markUsed}
+        onChangeCapture={markUsed}
+        // Dragging along a chart picks a shot without a click. Anywhere else a
+        // finger going down may just be the start of a scroll.
+        onPointerDownCapture={(e) => {
+          if ((e.target as Element).closest('[role="slider"]')) markUsed();
+        }}
       >
         {/* On Trends the title is for screen readers only: the Trends / History
           segments directly below already name the screen, and a visible heading

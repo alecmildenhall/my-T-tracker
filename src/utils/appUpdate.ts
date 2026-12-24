@@ -71,6 +71,8 @@ interface UpdateWatch {
   /** Whether nothing on the screen being looked at has been used yet, so that
    *  the same screen can come back after a reload with nothing missing. */
   isUnused: () => boolean;
+  /** Back after a long absence: what was used before then no longer counts. */
+  cameBack?: () => void;
   /** `keepScreen` when it happens in use, to come back to the same tab. */
   reload: (how: { keepScreen: boolean }) => void;
   /** Watching since the page opened, which can be well before the registration
@@ -92,6 +94,7 @@ export function watchForUpdates({
   registration,
   isSafe,
   isUnused,
+  cameBack = () => {},
   reload,
   justOpened = justOpenedWatch(),
   outdated = false, // a newer version is in charge than this page's own
@@ -183,6 +186,7 @@ export function watchForUpdates({
       }
       // Nothing yet, because a paused tab doesn't look. If the look below finds
       // one, move onto it now: people rarely close a tab, or come back twice.
+      cameBack();
       justOpened.begin();
     }
     // A browser looks for a new version when a page loads, and a paused app

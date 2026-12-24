@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ErrorBoundary } from "../ErrorBoundary";
+import { keepScreen, keptScreen } from "../../utils/keepScreen";
 import { reloadIntoNewest } from "../../utils/appUpdate";
 
 vi.mock("../../utils/appUpdate", () => ({
@@ -34,6 +35,17 @@ describe("ErrorBoundary", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/something went wrong/i);
     expect(screen.getByText(/your data is still saved/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
+  it("opens Home after a crash, not the tab that crashed", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    keepScreen({ view: "history", top: 0, focusTab: false });
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>
+    );
+    expect(keptScreen()).toBeNull();
   });
 
   it("reloads into the newest version, once, and says it is working", () => {

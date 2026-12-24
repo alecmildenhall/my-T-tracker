@@ -11,6 +11,8 @@ interface AppUpdates {
   isSafe: () => boolean;
   /** Whether nothing on the current screen has been used yet. */
   isUnused: () => boolean;
+  /** Called on coming back after a long absence. */
+  cameBack: () => void;
   /** Called just before a reload that should come back to the same screen. */
   keepScreen: () => void;
 }
@@ -36,6 +38,7 @@ export function useAppUpdates(app: AppUpdates): () => void {
         }),
       isSafe: () => latest.current.isSafe(),
       isUnused: () => latest.current.isUnused(),
+      cameBack: () => latest.current.cameBack(),
       reload: ({ keepScreen }) => {
         if (keepScreen) latest.current.keepScreen();
         window.location.reload();
