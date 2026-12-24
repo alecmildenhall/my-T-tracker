@@ -21,7 +21,7 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
 2. **Choose how the icon looks.** In **Settings**, scroll to **Appearance**. Two of the icons are more discreet, and their names are too.
 
-3. **Tap the Share button** at the bottom of Safari. It's a square with an arrow pointing up. If you don't see it, tap the three lines or three dots next to the web address, then **Share**. On an iPad, it's at the top.
+3. **Tap the Share button** at the bottom of Safari. If you don't see it, tap the three lines or three dots next to the web address, then **Share**. On an iPad, it's at the top.
 
    <img src="screenshots/install/iphone-share.png" alt="Safari's bottom bar with the Share button circled" width="300">
 

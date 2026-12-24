@@ -270,8 +270,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <span className="install-nowrap">
                     <Glyph name="share" />.
                   </span>{" "}
-                  It’s a square with an arrow pointing up. If you don’t see
-                  it, tap the three lines <Glyph name="lines" /> or three dots{" "}
+                  If you don’t see it, tap the three lines <Glyph name="lines" /> or three dots{" "}
                   <Glyph name="moreAcross" /> next to the web address, then{" "}
                   <b>Share</b>. On an iPad, it’s at the top. In another browser,
                   look for it near the web address or in the menu.
@@ -360,7 +359,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
               <ol className="install-steps">
                 <li>
                   At the right end of the web address, click the install
-                  button <Glyph name="install" />. It’s a screen with an arrow.
+                  button <Glyph name="install" />.
                   If you don’t see it in Chrome, open the three dots menu, then{" "}
                   <b>Cast, save, and share</b>, then <b>Install page as app</b>.
                 </li>
