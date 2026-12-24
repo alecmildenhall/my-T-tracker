@@ -384,11 +384,18 @@ describe("the steps", () => {
     );
   });
 
-  it("on Android and a computer, use the names Google and Apple use", () => {
+  it("on Android and a computer, use the names Google, Mozilla and Apple use", () => {
     on("android");
     renderApp();
     openSteps();
     expect(steps().some((s) => s.startsWith("Tap Install and create shortcut."))).toBe(true);
+    // Firefox keeps its own button inside More, under another name.
+    expect(steps().some((s) => s.includes(
+      "If you’re in the Firefox browser, tap More, then Add app to Home screen.",
+    ))).toBe(true);
+    expect(steps().some((s) => s.startsWith(
+      "Tap Install, or Add if you’re in Firefox. If it asks again, tap it once more.",
+    ))).toBe(true);
     fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
     expect(steps().some((s) => s.includes("Install page as app"))).toBe(true);
     expect(steps().some((s) => s.includes("Add to Dock. Then click Add."))).toBe(true);
