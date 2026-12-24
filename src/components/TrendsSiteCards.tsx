@@ -11,12 +11,13 @@ import type { ShotEntry } from "../types/shot";
 import {
   measureSentence,
   measuresAnswered,
+  measuresOffered,
   siteHeadline,
   siteOf,
   siteStats,
+  siteEmptySentence,
   siteHint,
   sitePlaces,
-  SITE_MEASURES,
   type SiteColumn,
   type SiteMeasure,
   type SitePlace,
@@ -95,7 +96,11 @@ const NO_PLACES = [1, 2].map((n) => ({
 
 /** The boxes with nothing in them (see TrendsEmpty): their own shot sites if
  *  they have logged any, with an outline where each answer would go. */
-export const EmptySiteChart: React.FC<{ shots?: readonly ShotEntry[] }> = ({ shots }) => {
+export const EmptySiteChart: React.FC<{
+  shots?: readonly ShotEntry[];
+  /** The measures the sentence above it names. */
+  measures: readonly SiteMeasure[];
+}> = ({ shots, measures }) => {
   const [ref, width] = useWidth<HTMLDivElement>();
   const lines = shots ? linesOf(sitePlaces(shots), width) : null;
   const widest = lines ? Math.max(...lines.map(columnsIn)) : 0;
@@ -115,7 +120,7 @@ export const EmptySiteChart: React.FC<{ shots?: readonly ShotEntry[] }> = ({ sho
       aria-hidden="true"
       data-testid="empty-chart"
     >
-      <Key measures={SITE_MEASURES} />
+      <Key measures={measures} />
       {drawn.map((line) => (
         <div key={line.places[0].name} className="sitebars sitebars--places sitebars--empty">
           <div className="sitebars__axis">
@@ -131,7 +136,7 @@ export const EmptySiteChart: React.FC<{ shots?: readonly ShotEntry[] }> = ({ sho
                   {place.sides.map((side) => (
                     <div key={side} className="sitebars__group">
                       <span className="sitebars__bars">
-                        {SITE_MEASURES.map((m) => (
+                        {measures.map((m) => (
                           <span
                             key={m.id}
                             className="sitebars__slot"
@@ -164,6 +169,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   useDismiss(cardRef, picked !== null, () => setPicked(null));
   const tapped = () => cardRef.current?.querySelector(".sitebars__group.is-selected") ?? null;
   const sited = shots.filter((s) => siteOf(s) !== null);
+  const offered = measuresOffered(sited.length ? sited : shots, shots);
 
   if (sited.length === 0) {
     const ms = measuresAnswered(shots);
@@ -171,11 +177,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
       return (
         <section className="trends__card">
           <p className="trends__empty">
-            A chart comparing pain, lumps and soreness at each shot site appears
-            here once you add the shot site and answer those questions when you
-            log a shot.
+            {siteEmptySentence(true, offered)}
           </p>
-          <EmptySiteChart />
+          <EmptySiteChart measures={offered} />
         </section>
       );
     }
@@ -189,10 +193,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             </p>
           );
         })}
-        <p className="trends__basis">
-          {siteHint(true, SITE_MEASURES.filter((m) => !ms.includes(m)))}
-        </p>
-        <EmptySiteChart />
+        <p className="trends__basis">{siteHint(true, offered, ms)}</p>
+        <EmptySiteChart measures={offered} />
       </section>
     );
   }
@@ -202,11 +204,9 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
     return (
       <section className="trends__card">
         <p className="trends__empty">
-          A chart comparing pain, lumps and soreness at each shot site appears
-          here once you answer the injection pain, soreness or lump questions
-          when you log a shot.
+          {siteEmptySentence(false, offered)}
         </p>
-        <EmptySiteChart shots={sited} />
+        <EmptySiteChart shots={sited} measures={offered} />
       </section>
     );
   }
@@ -229,7 +229,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
 
   const lines = linesOf(places, laneW);
   const widest = Math.max(...lines.map(columnsIn));
-  const hint = siteHint(false, SITE_MEASURES.filter((m) => !ms.includes(m)));
+  const hint = siteHint(false, offered, ms);
 
   return (
     <section className="trends__card trends__card--sites" ref={cardRef}>
