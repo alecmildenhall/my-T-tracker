@@ -146,7 +146,7 @@ describe("app icons on a home screen", () => {
 });
 
 /**
- * Every PNG that is or has been live, by address, with a fingerprint of its picture.
+ * Every icon file that is or has been live, by address, with a fingerprint of its picture.
  * Add a new picture's line here when it ships, and never edit one.
  */
 const PUBLISHED: Record<string, string> = {
@@ -174,13 +174,19 @@ const PUBLISHED: Record<string, string> = {
   "icons/2/shot-192.png": "db6f90af924d00b5",
   "icons/2/shot-512.png": "7e3b907bf30bffc6",
   "icons/2/shot-maskable-512.png": "03995ebf2877f0fe",
+  "icons/lines.svg": "b851908882ce4316",
+  "icons/notebook.svg": "a8b3e8ec3e1fd03b",
+  "icons/shot.svg": "98edf2722f13c605",
+  "icons/2/lines.svg": "610d5dd7132b83b6",
+  "icons/2/notebook.svg": "1196ea9c88de2d24",
+  "icons/2/shot.svg": "8f45ac92437921dc",
 };
 
 // Chrome never looks again at an icon address it already has, so a new picture
 // at an old address never reaches a phone with the app installed.
 // https://developer.chrome.com/blog/improvements-to-web-app-updates
 // The old ones stay, because a page opened before an update still points at
-// them, and adding the app from it would find no icon.
+// them, for the pictures it shows and for adding the app from it.
 describe("a new picture gets a new address", () => {
   it.each(Object.entries(PUBLISHED))("%s is still there, and never redrawn in place", (path, print) => {
     const file = resolve(root, "public", path);
@@ -194,9 +200,10 @@ describe("a new picture gets a new address", () => {
       const manifest = JSON.parse(readRoot(`public/manifest-${icon.id}.webmanifest`));
       const used = [
         icon.png.replace(/^\//, ""),
+        icon.svg.replace(/^\//, ""),
         ...manifest.icons.map((i: { src: string }) => i.src),
       ];
-      expect(used).toHaveLength(4);
+      expect(used).toHaveLength(5);
       expect(used.filter((path) => !(path in PUBLISHED))).toEqual([]);
     },
   );

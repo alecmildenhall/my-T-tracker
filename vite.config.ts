@@ -44,7 +44,7 @@ export default defineConfig({
         globPatterns: ['**/*.{html,js,css,svg,png,woff2,webmanifest}'],
         // The icons from before icons/2 are only there for pages opened before
         // an update, so there is no need to save them for offline.
-        globIgnores: ['icons/*.png'],
+        globIgnores: ['icons/*.{png,svg}'],
         cleanupOutdatedCaches: true,
         // Pages can send the new sw.js with the old page for a few minutes
         // after a publish. Saved together they open a blank screen, because

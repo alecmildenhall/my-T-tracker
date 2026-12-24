@@ -182,7 +182,7 @@ BASE_PATH=/my-T-tracker/ npm run build
 BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
 ```
 
-After changing a drawing in `public/icons/2/*.svg`, run `npm run icons` to redraw the home screen icons for iPhone and Android, and commit them. If those icons are already published, copy them to a new folder (`icons/3`) first and point the app at it: Chrome [never looks again](https://developer.chrome.com/blog/improvements-to-web-app-updates) at an icon address it already has, so installed apps would keep the old picture. Leave the old PNGs where they are, for pages opened before the update.
+After changing a drawing in `public/icons/2/*.svg`, run `npm run icons` to redraw the home screen icons for iPhone and Android, and commit them. If those icons are already published, copy them to a new folder (`icons/3`) first and point the app at it: Chrome [never looks again](https://developer.chrome.com/blog/improvements-to-web-app-updates) at an icon address it already has, so installed apps would keep the old picture. Leave the old files where they are, for pages opened before the update.
 
 ---
 
