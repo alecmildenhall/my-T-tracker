@@ -381,6 +381,13 @@ describe("review fixes in the stylesheet", () => {
     expect(ruleWith("body", "overflow-wrap")).toMatch(/overflow-wrap:\s*(break-word|anywhere)/);
   });
 
+  it("keeps a long name inside the filters and the log form's chips", () => {
+    expect(ruleWith(".form-row > *", "max-width")).toMatch(/max-width:\s*100%/);
+    const chip = ruleWith(".suggestion-chips .chip", "max-width");
+    expect(chip).toMatch(/max-width:\s*100%/);
+    expect(chip).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
   it("moves Rename and Remove under a name that has no room beside them", () => {
     expect(ruleWith(".manage-row", "display")).toMatch(/flex-wrap:\s*wrap/);
     expect(ruleWith(".manage-row__actions", "flex")).toMatch(/flex:\s*\d+\s+0\s/);

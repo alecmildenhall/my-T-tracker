@@ -352,6 +352,12 @@ body::before {
   flex-wrap: wrap;
 }
 
+/* A field can hold a long saved name: a filter's menu is as wide as its longest
+   choice, and it once pushed the whole page sideways on a phone. */
+.form-row > * {
+  max-width: 100%;
+}
+
 /* Mobile-first: one field per row on phones so labels and chips stay readable.
    Wider screens keep the multi-column grouping. */
 @media (max-width: 560px) {
@@ -535,6 +541,8 @@ textarea {
 
 .suggestion-chips .chip {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   font-family: inherit;
   font-size: 0.8rem;
