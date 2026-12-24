@@ -21,17 +21,19 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
 2. **Choose how the icon looks.** In **Settings**, scroll to **Appearance**. Two of the icons are more discreet, and their names are too.
 
-3. **Tap the Share button** at the bottom of Safari. It's a square with an arrow pointing up. If you don't see it, tap the three dots and then **Share**. On an iPad, it's at the top.
+3. **Tap the Share button** at the bottom of Safari. It's a square with an arrow pointing up. If you don't see it, tap the three lines or three dots next to the web address, then **Share**. On an iPad, it's at the top.
 
    <img src="screenshots/install/iphone-share.png" alt="Safari's bottom bar with the Share button circled" width="300">
 
-4. **Scroll down the list and tap Add to Home Screen.**
+4. **Tap View More, then Add to Home Screen.** If there's no **View More**, scroll down the list. If **Add to Home Screen** isn't in the list, tap **Edit Actions** at the bottom to add it.
+
+   <img src="screenshots/install/iphone-view-more.png" alt="The Share buttons with View More circled" width="300">
 
    <img src="screenshots/install/iphone-add-to-home-screen.png" alt="The Share list with Add to Home Screen circled" width="300">
 
-5. **Check that Open as Web App is turned on, then tap Add.** You can also change the name here if you'd like it to be more private.
+5. **Check that Open as Web App is turned on, then tap Add.** If it's off, the icon only opens the website, and Safari can still delete your shots. Older iPhones don't have this switch, and that's fine. You can also change the name here if you'd like it to be more private.
 
-   <img src="screenshots/install/iphone-add.png" alt="The Add to Home Screen page with the Add button circled" width="300">
+   <img src="screenshots/install/iphone-add.png" alt="The Add to Home Screen page with the Open as Web App switch and the Add button circled" width="300">
 
 6. **Go to the home screen and tap the new icon.** Use the app from there from now on, not in Safari.
 
@@ -47,11 +49,11 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
    <img src="screenshots/install/android-menu.png" alt="Chrome's top bar with the three dots circled" width="300">
 
-3. **Tap Install app.** Some phones call it **Add to home screen**.
+3. **Tap Install and create shortcut.** Some phones call it **Install app** or **Add to home screen**.
 
-   <img src="screenshots/install/android-install-app.png" alt="Chrome's menu with Install app circled" width="300">
+   <img src="screenshots/install/android-install-app.png" alt="Chrome's menu with Install and create shortcut circled" width="300">
 
-4. **Tap Install.**
+4. **Tap Install.** If it asks again, tap **Install** once more.
 
    <img src="screenshots/install/android-install.png" alt="The Install app message with the Install button circled" width="300">
 
@@ -65,7 +67,7 @@ This app is designed for phones, so we recommend using it on one. It also works 
 
 ### Chrome or Edge
 
-1. At the right end of the web address, click the install button. It's a screen with an arrow.
+1. At the right end of the web address, click the install button. It's a screen with an arrow. If you don't see it in Chrome, open the three dots menu, then **Cast, save, and share**, then **Install page as app**.
 2. Click **Install**. Any shots you've already logged will be there too.
 
 ### Safari on a Mac
@@ -73,7 +75,7 @@ This app is designed for phones, so we recommend using it on one. It also works 
 If you stay in Safari, export a backup every week. Safari can erase what you saved if you don't use the website for about a week.
 
 1. If you've logged shots in Safari, export a backup from **Settings**, then **Your data**.
-2. In the menu at the top of the screen, click **File**, then **Add to Dock**.
+2. In the menu at the top of the screen, click **File**, then **Add to Dock**. Then click **Add**.
 3. Open the app from the Dock. It starts out blank, so if you saved a backup, go to **Settings**, then **Your data**, and import it.
 
 ## Keeping your shots safe

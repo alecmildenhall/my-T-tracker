@@ -4645,13 +4645,42 @@ select {
 }
 
 /* The ringed row keeps its whole ring, last or not. */
-.pic-menu > .install-hit {
+.pic-menu > span.install-hit {
   border: 2px solid var(--accent);
 }
 
 .pic-row {
   display: flex;
   justify-content: space-between;
+  font-weight: 600;
+}
+
+/* The round buttons in an iPhone's Share sheet, each over its name. */
+.pic-actions-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.15rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.pic-actions-row > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  padding: 0.35rem 0;
+}
+
+.pic-actions-row .install-glyph {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.pic-actions-row > .install-hit {
   font-weight: 600;
 }
 

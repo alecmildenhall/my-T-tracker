@@ -370,6 +370,30 @@ describe("the steps", () => {
     expect(screen.getByRole("button", { name: "How to download" })).toHaveFocus();
   });
 
+  it("name every button an iPhone hides, and say why Open as Web App matters", () => {
+    on("safari");
+    renderApp();
+    openSteps();
+    const step = (words: string) => steps().find((s) => s.includes(words));
+    expect(step("Share button")).toMatch(/three lines .*or three dots .*next to the web address, then Share/);
+    expect(step("View More")).toMatch(
+      /^Tap View More , then Add to Home Screen \. If there’s no View More, scroll down/,
+    );
+    expect(step("Open as Web App")).toMatch(
+      /^Check that Open as Web App is turned on.* If it’s off, the icon only opens the website, and Safari can still delete your shots\. Then tap Add\./,
+    );
+  });
+
+  it("on Android and a computer, use the names Google and Apple use", () => {
+    on("android");
+    renderApp();
+    openSteps();
+    expect(steps().some((s) => s.startsWith("Tap Install and create shortcut."))).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Computer" }));
+    expect(steps().some((s) => s.includes("Install page as app"))).toBe(true);
+    expect(steps().some((s) => s.includes("Add to Dock. Then click Add."))).toBe(true);
+  });
+
   it("on an iPhone with shots, starts with a backup and ends with importing it", () => {
     on("safari");
     seedShots(3);

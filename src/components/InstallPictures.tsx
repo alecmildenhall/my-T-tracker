@@ -14,6 +14,11 @@ const GLYPHS = {
   share: "M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2",
   moreAcross: "M5 12h.01M12 12h.01M19 12h.01",
   moreDown: "M12 5v.01M12 12v.01M12 19v.01",
+  lines: "M4 7h16M4 12h16M4 17h16",
+  chevronDown: "M5 9l7 7 7-7",
+  bookmark: "M7 4h10v16l-5-4-5 4z",
+  star: "M12 4l2.5 5.2 5.5.8-4 4 1 5.7-5-2.7-5 2.7 1-5.7-4-4 5.5-.8z",
+  close: "M6 6l12 12M18 6L6 18",
   add: "M4 4h16v16H4zM12 8v8M8 12h8",
   install: "M3 5h18v11H3zM8 20h8M12 8v5M9.5 10.5 12 13l2.5-2.5",
   back: "M15 5l-7 7 7 7",
@@ -59,30 +64,49 @@ export const SafariBar: React.FC = () => (
     </div>
   </Pic>
 );
+/** The round buttons an iPhone shows first. The list below them stays hidden
+ *  until View More is tapped. */
+export const ShareButtons: React.FC = () => (
+  <Pic>
+    <div className="pic-actions-row">
+      <span>
+        <Glyph name="copy" />
+        Copy
+      </span>
+      <span>
+        <Glyph name="bookmark" />
+        Add to Bookmarks
+      </span>
+      <span>
+        <Glyph name="book" />
+        Add to Reading List
+      </span>
+      <Hit>
+        <Glyph name="chevronDown" />
+        View More
+      </Hit>
+    </div>
+  </Pic>
+);
 export const ShareMenu: React.FC = () => (
   <Pic>
     <div className="pic-menu">
       <span>
-        Copy <Glyph name="copy" />
+        Add to Favorites <Glyph name="star" />
       </span>
       <span>
-        Add to Reading List{" "}
-        <Glyph name="book" />
+        Find on Page <Glyph name="find" />
       </span>
       <Hit className="pic-row">
         Add to Home Screen <Glyph name="add" />
       </Hit>
-      <span>
-        Find on Page{" "}
-        <Glyph name="find" />
-      </span>
     </div>
   </Pic>
 );
 export const AddScreen: React.FC<IconProps> = ({ icon }) => (
   <Pic>
     <div className="pic-top">
-      <span className="pic-link">Cancel</span>
+      <Glyph name="close" />
       <b>Add to Home Screen</b>
       <Hit>
         <span className="pic-link">Add</span>
@@ -93,9 +117,9 @@ export const AddScreen: React.FC<IconProps> = ({ icon }) => (
         <img src={icon.svg} alt="" />
         {icon.homeName}
       </span>
-      <span>
+      <Hit className="pic-row">
         Open as Web App <span className="pic-switch" />
-      </span>
+      </Hit>
     </div>
   </Pic>
 );
@@ -128,7 +152,7 @@ export const ChromeMenu: React.FC = () => (
       <span>New tab</span>
       <span>History</span>
       <Hit className="pic-row">
-        Install app <Glyph name="install" />
+        Install and create shortcut <Glyph name="install" />
       </Hit>
       <span>Settings</span>
     </div>
