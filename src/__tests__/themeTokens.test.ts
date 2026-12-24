@@ -89,7 +89,8 @@ function deltaE(a: string, b: string): number {
 // The declarations of the rule whose selector list names exactly `sel` and
 // sets `prop` (the base rule, not a state).
 function ruleWith(sel: string, prop: string): string {
-  const hit = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
+  // `[^{}]` in the body, so a rule inside an @media block is found too.
+  const hit = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
     (m) =>
       m[1].split(",").some((x) => x.trim() === sel) &&
       new RegExp(`(^|[;\\s])${prop}\\s*:`).test(m[2]),
