@@ -1858,6 +1858,17 @@ select {
   box-shadow: var(--shadow-soft);
 }
 
+/* With very large text a small dialog can be taller than the screen, so it
+   scrolls to its buttons. The auto margin centers it: centering by alignment
+   would put its top out of reach. */
+.dialog-overlay--dialog {
+  overflow-y: auto;
+}
+
+.dialog-overlay--dialog > .dialog {
+  margin: auto;
+}
+
 .dialog h3 {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
