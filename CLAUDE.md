@@ -36,6 +36,8 @@ ever bumped** — until the user says the project is no longer pre-GA.
 - `verbatimModuleSyntax` is on — use `import type` for type-only imports.
 
 # Testing
+- **Test first.** For a new behavior or a bug fix, write the test before the code, run it, and see it fail for the right reason. Then write the code that makes it pass.
+- **Never change a test just to make it pass.** If a test fails, fix the code. Change the test only when the behavior it checks was meant to change, and say so in the PR.
 - Tests live in `__tests__/` next to the code they cover (`*.test.ts(x)`).
 - `beforeEach(() => localStorage.clear())` in every test file that touches storage.
 - **Focus restoration is asynchronous relative to the DOM.** `Modal` restores focus from a *passive* effect cleanup, which runs after React has removed the dialog — so there is a real window where the element that held focus is gone and nothing has claimed it. Waiting for the dialog to disappear does **not** mean focus has landed. After anything that unmounts a dialog, use `await expectFocusSettled(...)` (`src/test/focus.ts`), never the synchronous `expectFocusSomewhereUseful`. Getting this wrong makes the suite red about one run in fifteen, on a different test each time, which reads as an unrelated flake.
