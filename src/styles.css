@@ -1916,6 +1916,7 @@ select {
 
 .dialog-actions button {
   flex: 1;
+  margin-top: 0; /* or a filled button sits lower than the one beside it */
 }
 
 /* A modal moves focus to a button on open (e.g. the confirm dialog auto-focuses

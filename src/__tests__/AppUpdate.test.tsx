@@ -169,6 +169,10 @@ describe("updating with something unsaved", () => {
     expect(
       screen.getByRole("dialog", { name: "You have an unsaved shot" }),
     ).toBeInTheDocument();
+    // Marked like Delete: it loses something nobody asked to lose.
+    expect(screen.getByRole("button", { name: "Update anyway" })).toHaveClass(
+      "dialog-danger",
+    );
     answer("Update anyway");
     expect(held.update).toHaveBeenCalledTimes(1);
   });

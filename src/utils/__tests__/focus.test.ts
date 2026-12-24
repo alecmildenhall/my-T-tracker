@@ -368,6 +368,14 @@ describe("a state rule has to come after the rule it overrides", () => {
     }
   });
 
+  it("lines up a dialog's filled button with the one beside it", () => {
+    document.body.innerHTML =
+      '<div class="dialog-actions"><button class="primary-button">Finish the shot</button></div>';
+    // The filled button has a margin above it everywhere else.
+    expect(winningValue(document.querySelector("button")!, "margin-top")).toBe("0");
+    document.body.innerHTML = "";
+  });
+
   it("keeps the Done button green under every pointer state", () => {
     /*
      * A pseudo-class ADDS SPECIFICITY, so `:hover` outranks the confirmed

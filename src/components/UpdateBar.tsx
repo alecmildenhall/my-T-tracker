@@ -93,7 +93,7 @@ export const UpdateBar: React.FC<{
           <div className="dialog-actions">
             <button
               type="button"
-              className="secondary-button"
+              className="dialog-danger"
               onClick={() => {
                 onAsk(false);
                 onUpdate();
