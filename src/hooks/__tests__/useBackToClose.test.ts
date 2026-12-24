@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useBackToClose, clearStaleOverlayEntry } from "../useBackToClose";
+import {
+  useBackToClose,
+  clearStaleOverlayEntry,
+  historySettled,
+} from "../useBackToClose";
 
 /** Let the hook's deferred "remove our entry" task run. */
 const flushPendingPop = () => act(async () => {
@@ -189,5 +193,33 @@ describe("clearStaleOverlayEntry", () => {
     window.history.replaceState({ something: "else" }, "");
     clearStaleOverlayEntry();
     expect(window.history.state).toEqual({ something: "else" });
+  });
+});
+
+describe("historySettled", () => {
+  // A reload asked for before the step back lands is dropped by the browser.
+  it("waits for a closed overlay's entry to be gone", async () => {
+    const { unmount } = renderHook(() => useBackToClose(() => {}));
+    expect(window.history.state).toMatchObject({ overlay: true });
+    // As slow to land as a real browser can be.
+    vi.spyOn(window.history, "go").mockImplementation(() => {
+      setTimeout(() => {
+        window.history.replaceState(null, "");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }, 60);
+    });
+    unmount();
+    await historySettled();
+    expect(window.history.state).toBeNull();
+  });
+
+  it("does not wait for ever on a step back that is never reported", async () => {
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+    const { unmount } = renderHook(() => useBackToClose(() => {}));
+    unmount();
+    await historySettled();
+    expect(go).toHaveBeenCalled();
+    go.mockRestore();
+    window.dispatchEvent(new PopStateEvent("popstate"));
   });
 });

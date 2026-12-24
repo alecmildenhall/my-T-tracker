@@ -1,55 +1,72 @@
 // src/hooks/useAppUpdates.ts
 //
 // Registers the service worker (which saves the app's own files so it opens
-// offline) and keeps the open app up to date. Mounted once, by App, because
-// only App knows whether a reload would lose anything.
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { keepUpToDate } from "../utils/appUpdate";
+// offline), says when a new version is ready, and moves onto it when asked.
+// Mounted once, by App.
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { keepUpToDate, updateNow } from "../utils/appUpdate";
+import { historySettled } from "./useBackToClose";
 
-interface AppUpdates {
-  /** False while a reload would throw something away. */
-  isSafe: () => boolean;
-  /** Whether nothing on the current screen has been used yet. */
-  isUnused: () => boolean;
-  /** Called on coming back after a long absence. */
-  cameBack: () => void;
-  /** Called just before a reload that should come back to the same screen. */
-  keepScreen: () => void;
+/** Longer than a page takes to go. Still here after it, the browser dropped the
+ *  reload, and the button has to work again. */
+const RELOAD_LOST_MS = 5_000;
+
+interface Options {
+  /** Asked at the moment of reloading. The handover takes a moment, long
+   *  enough to have opened something since pressing the button. */
+  mayReload: () => boolean;
+  beforeReload: () => void;
 }
 
-/** Returns what to call once another tab is showing. */
-export function useAppUpdates(app: AppUpdates): () => void {
-  const latest = useRef(app);
+export type UseAppUpdates = (options: Options) => {
+  ready: boolean;
+  updating: boolean;
+  update: () => void;
+};
+
+export const useAppUpdates: UseAppUpdates = (options) => {
+  const latest = useRef(options);
   useLayoutEffect(() => {
-    latest.current = app;
+    latest.current = options;
   });
-  const updates = useRef<ReturnType<typeof keepUpToDate> | null>(null);
+  const [ready, setReady] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     // Only a real build has a service worker; in development it would serve
     // saved files over the ones being edited. Absent over plain HTTP too.
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
     const { serviceWorker } = navigator;
-    const watching = keepUpToDate({
+    return keepUpToDate({
       container: serviceWorker,
       register: () =>
         serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
           scope: import.meta.env.BASE_URL,
         }),
-      isSafe: () => latest.current.isSafe(),
-      isUnused: () => latest.current.isUnused(),
-      cameBack: () => latest.current.cameBack(),
-      reload: ({ keepScreen }) => {
-        if (keepScreen) latest.current.keepScreen();
-        window.location.reload();
-      },
+      onReady: () => setReady(true),
     });
-    updates.current = watching;
-    return () => {
-      updates.current = null;
-      watching.stop();
-    };
   }, []);
 
-  return useCallback(() => updates.current?.screenChanged(), []);
-}
+  const update = useCallback(() => {
+    setUpdating(true);
+    void updateNow(navigator.serviceWorker, async () => {
+      // The question about unsaved work may have only just closed.
+      await historySettled();
+      if (!latest.current.mayReload()) {
+        setUpdating(false);
+        return;
+      }
+      latest.current.beforeReload();
+      window.location.reload();
+      setTimeout(() => setUpdating(false), RELOAD_LOST_MS);
+    });
+  }, []);
+
+  return { ready, updating, update };
+};

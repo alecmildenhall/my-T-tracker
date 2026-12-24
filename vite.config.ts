@@ -37,8 +37,8 @@ export default defineConfig({
       // manifests are plain files in public/, one per app icon.
       injectRegister: false,
       manifest: false,
-      // 'prompt' means a new version waits until the app says it is a good
-      // moment (src/utils/appUpdate.ts), never taking over by itself.
+      // 'prompt' means a new version waits until someone presses Update
+      // now (src/utils/appUpdate.ts), never taking over by itself.
       registerType: 'prompt',
       workbox: {
         globPatterns: ['**/*.{html,js,css,svg,png,woff2,webmanifest}'],

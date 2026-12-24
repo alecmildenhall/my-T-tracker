@@ -275,3 +275,24 @@ export function useBackToClose(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
+
+/** How long to wait for the browser to report a step back. One it never
+ *  reports leaves `traversing` high (see there). */
+const SETTLE_LIMIT_MS = 1_000;
+
+/**
+ * Resolves once no closed overlay's entry is still on its way off the stack.
+ *
+ * For anything about to leave the page: the browser drops a reload when a step
+ * back lands on top of it. Measured in Chromium, where "Update anyway" closed
+ * its dialog, asked for the reload, and never got one.
+ */
+export async function historySettled(): Promise<void> {
+  const until = Date.now() + SETTLE_LIMIT_MS;
+  const wait = () => new Promise<void>((next) => setTimeout(next, 10));
+  // Once first, for a dialog closing in this same moment: it asks for its step
+  // back only when React has removed it.
+  await wait();
+  while ((reconciliation !== null || traversing > 0) && Date.now() < until)
+    await wait();
+}

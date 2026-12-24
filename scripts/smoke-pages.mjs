@@ -33,11 +33,10 @@ import {
   checkInstallable,
   checkIPhone,
   checkMixedPublish,
-  checkOldTab,
-  checkOpenedInUse,
-  checkReopened,
   checkOffline,
+  checkTwoTabs,
   checkUpdate,
+  checkUpdateAnyway,
 } from "./smoke-pwa.mjs";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
@@ -160,9 +159,8 @@ try {
     // Local only: it needs a server that can publish a second version.
     const publish = (change) => (asNewVersion = change);
     problems.push(...(await checkUpdate(browser, url, publish)));
-    problems.push(...(await checkReopened(browser, url, publish)));
-    problems.push(...(await checkOpenedInUse(browser, url, publish)));
-    problems.push(...(await checkOldTab(browser, url, publish)));
+    problems.push(...(await checkUpdateAnyway(browser, url, publish)));
+    problems.push(...(await checkTwoTabs(browser, url, publish)));
     problems.push(...(await checkHardReload(browser, url, publish)));
     problems.push(...(await checkMixedPublish(browser, url, publish)));
     problems.push(...(await checkFirstInstallRetry(browser, url, publish)));

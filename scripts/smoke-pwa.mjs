@@ -230,6 +230,18 @@ const leavePage = (page, minutes) =>
     Date.now = now;
   }, minutes * 60_000);
 
+const updateButton = (page) => page.getByRole("button", { name: "Update now" });
+
+/** Waits for the app to offer the new version. */
+const offered = (page) => updateButton(page).waitFor({ timeout: TIMEOUT });
+
+const movedOn = (page) =>
+  page.waitForFunction(
+    () => document.documentElement.dataset.version === "new",
+    null,
+    { timeout: TIMEOUT },
+  );
+
 const newIndex = (html) =>
   String(html).replace("<html ", '<html data-version="new" ');
 
@@ -274,14 +286,11 @@ export async function checkHardReload(browser, url, publish) {
       null,
       { timeout: TIMEOUT },
     );
-    await leavePage(page, 10);
-    await page
-      .waitForFunction(
-        () => document.documentElement.dataset.version === "new",
-        null,
-        { timeout: TIMEOUT },
-      )
-      .catch(() => problems.push("hard reload: never moved onto the new version"));
+    await offered(page);
+    await updateButton(page).click();
+    await movedOn(page).catch(() =>
+      problems.push("hard reload: never moved onto the new version"),
+    );
     await context.close();
   });
   publish((_file, body) => body);
@@ -312,15 +321,11 @@ export async function checkMixedPublish(browser, url, publish) {
     // Once the host catches up, the next look gets it.
     publish(newVersion);
     await leavePage(page, 1);
-    await page.waitForTimeout(1_000);
-    await leavePage(page, 10);
-    await page
-      .waitForFunction(
-        () => document.documentElement.dataset.version === "new",
-        null,
-        { timeout: TIMEOUT },
-      )
-      .catch(() => problems.push("mixed publish: never recovered"));
+    await offered(page);
+    await updateButton(page).click();
+    await movedOn(page).catch(() =>
+      problems.push("mixed publish: never recovered"),
+    );
     await context.close();
   });
   publish((_file, body) => body);
@@ -404,114 +409,56 @@ export async function checkCrashFix(browser, url, publish) {
 }
 
 /**
- * Publish a second version, then reload two open tabs at once. The browser
- * alone would go on serving the old one until both are closed.
+ * Publish a second version, then reload two open tabs. The browser goes on
+ * serving the old one, so both must offer it, and still after one has taken it.
  */
-export async function checkReopened(browser, url, publish) {
+export async function checkTwoTabs(browser, url, publish) {
   const problems = [];
-  await guard("reopened", problems, async () => {
+  await guard("two tabs", problems, async () => {
     const context = await browser.newContext();
     const tabs = [
       await openControlled(context, url),
       await openControlled(context, url),
     ];
-    const loads = tabs.map(() => 0);
-    tabs.forEach((page, i) => page.on("load", () => loads[i]++));
     publish(newVersion);
     await Promise.all(tabs.map((page) => page.reload()));
-    await Promise.all(
-      tabs.map((page, i) =>
-        page
-          .waitForFunction(
-            () => document.documentElement.dataset.version === "new",
-            null,
-            { timeout: TIMEOUT },
-          )
-          .catch(() =>
-            problems.push(`reopened: tab ${i + 1} kept the old version`),
-          ),
-      ),
-    );
-    await tabs[0].waitForTimeout(1_000);
-    if (loads.some((n) => n !== 2))
-      problems.push(`reopened: loaded ${loads.join(" and ")} times, expected 2`);
+    await Promise.all(tabs.map(offered));
+    const loads = tabs.map(() => 0);
+    tabs.forEach((page, i) => page.on("load", () => loads[i]++));
+    for (const [i, page] of tabs.entries()) {
+      await updateButton(page).click();
+      await movedOn(page).catch(() =>
+        problems.push(`two tabs: tab ${i + 1} kept the old version`),
+      );
+      await page.waitForTimeout(1_000);
+      if (loads[i] !== 1 || (i === 0 && loads[1] !== 0))
+        problems.push(`two tabs: loaded ${loads.join(" and ")} times`);
+    }
     await context.close();
   });
   publish((_file, body) => body);
   return problems;
 }
 
-/**
- * Publish a second version, then open the app and go straight to Settings, the
- * way people do. It must still move, once, and stay on Settings. And when the
- * screen is in use, the next change of tab moves it instead.
- */
-export async function checkOpenedInUse(browser, url, publish) {
+/** "Update anyway" reloads as its question closes, and closing a dialog steps
+ *  back in the browser's history, which can cancel a reload already asked for. */
+export async function checkUpdateAnyway(browser, url, publish) {
   const problems = [];
-  for (const used of [false, true]) {
-    const name = used ? "opened, used" : "opened, tapped";
-    await guard(name, problems, async () => {
-      const context = await browser.newContext();
-      const page = await openControlled(context, url);
-      let loads = 0;
-      page.on("load", () => loads++);
-      const tab = (label) =>
-        page.getByRole("navigation").getByRole("button", { name: label });
-      const moved = () =>
-        page.waitForFunction(
-          () => document.documentElement.dataset.version === "new",
-          null,
-          { timeout: TIMEOUT },
-        );
-      publish(newVersion);
-      await page.reload({ waitUntil: "commit" });
-      await tab("Settings").click();
-      if (used) {
-        await page.getByRole("heading", { level: 1 }).click();
-        await page.waitForTimeout(3_000);
-        if (loads !== 1) problems.push(`${name}: reloaded a screen in use`);
-        await tab("Trends").click();
-      }
-      await moved();
-      await page.waitForTimeout(1_000);
-      const current = await page
-        .getByRole("navigation")
-        .locator("[aria-current]")
-        .innerText();
-      const expected = used ? "Trends" : "Settings";
-      if (current.trim() !== expected)
-        problems.push(`${name}: ended on ${current}, not ${expected}`);
-      if (loads !== 2) problems.push(`${name}: loaded ${loads} times, expected 2`);
-      await context.close();
-    });
-    publish((_file, body) => body);
-  }
-  return problems;
-}
-
-/**
- * Publish a second version while a used tab is in the background. Coming back
- * to it once must be enough, though that is when it first looks.
- */
-export async function checkOldTab(browser, url, publish) {
-  const problems = [];
-  await guard("old tab", problems, async () => {
+  await guard("update anyway", problems, async () => {
     const context = await browser.newContext();
     const page = await openControlled(context, url);
-    await page.locator(".greeting").first().click(); // used
-    let loads = 0;
-    page.on("load", () => loads++);
     publish(newVersion);
-    await leavePage(page, 10);
-    await page
-      .waitForFunction(
-        () => document.documentElement.dataset.version === "new",
-        null,
-        { timeout: TIMEOUT },
-      )
-      .catch(() => problems.push("old tab: coming back kept the old version"));
-    await page.waitForTimeout(1_000);
-    if (loads !== 1) problems.push(`old tab: loaded ${loads} times, expected 1`);
+    await leavePage(page, 1);
+    await offered(page);
+    await logButton(page).click();
+    await page.getByLabel("Notes").fill("half written");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await updateButton(page).click();
+    await page.getByRole("button", { name: "Update anyway" }).click();
+    await movedOn(page).catch(() =>
+      problems.push("update anyway: never moved onto the new version"),
+    );
     await context.close();
   });
   publish((_file, body) => body);
@@ -529,58 +476,44 @@ export async function checkUpdate(browser, url, publish) {
     const page = await openControlled(context, url);
     let loads = 0;
     page.on("load", () => loads++);
-    const version = () =>
-      page.evaluate(() => document.documentElement.dataset.version ?? "old");
-
-    const leaveFor = (minutes) => leavePage(page, minutes);
     const settle = () => page.waitForTimeout(1_000);
-
-    publish(newVersion);
-
-    // Coming back looks for the new version and downloads it, no more.
-    await leaveFor(1);
-    // Polled inside the page: waitForFunction takes the promise itself as a yes,
-    // which made every "did not reload yet" below pass with nothing waiting.
-    const waiting = await page.evaluate(async (timeout) => {
-      const until = Date.now() + timeout;
-      while (Date.now() < until) {
-        const r = await navigator.serviceWorker.getRegistration();
-        if (r?.waiting) return true;
-        await new Promise((next) => setTimeout(next, 50));
-      }
-      return false;
-    }, TIMEOUT);
-    if (!waiting) throw new Error("the new version was never downloaded");
-    await leaveFor(1);
     await settle();
-    if (loads) problems.push("update: reloaded after a one-minute absence");
+    if (await updateButton(page).count())
+      problems.push("update: offered an update on a first visit");
 
-    // A shot started and closed lives in memory only, so it must wait.
+    // Coming back once must be enough, though that is when it first looks.
+    publish(newVersion);
+    await leavePage(page, 10);
+    await offered(page);
+    // However long it has been away, it is never moved without asking.
+    await leavePage(page, 60);
+    await settle();
+    if (loads) problems.push("update: reloaded by itself");
+
+    // A shot started and closed lives in memory only, so it asks first.
     await logButton(page).click();
     await page.getByLabel("Notes").fill("half written");
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await page.getByRole("dialog").waitFor({ state: "detached" });
-    await leaveFor(10);
-    await settle();
-    if (loads) problems.push("update: reloaded and lost a half-written shot");
-    await logButton(page).click();
+    await updateButton(page).click();
+    await page.getByRole("button", { name: "Finish the shot" }).click();
     if ((await page.getByLabel("Notes").inputValue()) !== "half written")
       problems.push("update: the half-written shot was not kept");
     await page.getByRole("dialog").getByRole("button", { name: /^save/i }).click();
     await page.getByRole("dialog").waitFor({ state: "detached" });
+    if (loads) problems.push("update: reloaded over a half-written shot");
 
-    // Now nothing would be lost.
-    await leaveFor(10);
-    await page
-      .waitForFunction(
-        () => document.documentElement.dataset.version === "new",
-        null,
-        { timeout: TIMEOUT },
-      )
-      .catch(() => problems.push("update: never moved onto the new version"));
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await updateButton(page).click();
+    await movedOn(page).catch(() =>
+      problems.push("update: never moved onto the new version"),
+    );
     await settle();
     if (loads !== 1) problems.push(`update: loaded ${loads} times, expected 1`);
-    if ((await version()) !== "new") problems.push("update: went back to the old version");
+    if (!(await page.getByRole("radio", { name: "Notebook" }).count()))
+      problems.push("update: did not come back to the same tab");
+    if (await updateButton(page).count())
+      problems.push("update: still offered after updating");
     const saved = await page.evaluate((k) => localStorage.getItem(k), SHOTS_KEY);
     if (!saved?.includes("half written"))
       problems.push("update: a saved shot did not survive the update");
