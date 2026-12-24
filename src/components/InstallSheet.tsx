@@ -329,7 +329,9 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <ChromeBar />
                 </li>
                 <li>
-                  Tap <b>Install and create shortcut</b>.
+                  Tap <b>Install and create shortcut</b>. If you’re in the
+                  Firefox browser, tap <b>More</b>, then{" "}
+                  <b>Add app to Home screen</b>.
                   <ChromeMenu />
                 </li>
                 <li>
