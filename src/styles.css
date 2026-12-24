@@ -4304,6 +4304,16 @@ select {
   inset: -1px;
 }
 
+/* Hover and press turn the edge teal, like every other neutral button. */
+@media (hover: hover) {
+  .secondary-button.filters-on:hover::before {
+    border-color: var(--accent);
+  }
+}
+.secondary-button.filters-on:active::before {
+  border-color: var(--accent);
+}
+
 /* Recent shots on Home: the rows are the cards, with no box around them. */
 .recent-shots {
   border: 0;

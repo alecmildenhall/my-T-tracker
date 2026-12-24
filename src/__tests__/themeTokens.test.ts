@@ -464,6 +464,16 @@ describe.each(THEMES)("a selected tab and a filter that is on, in %s mode", (the
     expect(Number(decls.match(/font-weight:\s*(\d+)/)?.[1])).toBeGreaterThanOrEqual(600);
   });
 
+  // The drawn fill covers the button's own hover and press colors, so without
+  // these a tap showed nothing at all with reduced motion on.
+  it.each([":hover", ":active"])("still answers %s, on the edge that is on screen", (state) => {
+    const rest = ruleWith(".secondary-button.filters-on::before", "border");
+    const pressed = ruleWith(`.secondary-button.filters-on${state}::before`, "border-color");
+    const edge = token(pressed, "border-color");
+    expect(edge).not.toBe(token(rest, "border"));
+    expect(contrast(edge, t["--bg"])).toBeGreaterThanOrEqual(3);
+  });
+
   it("shows the number of filters in a circle you can see", () => {
     const decls = ruleWith(".filter-count::before", "border");
     const fill = token(decls, "background");
