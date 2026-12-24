@@ -5,6 +5,8 @@
 import type { ShotEntry } from "../types/shot";
 import { isPainLevel, isSorenessDuration } from "../types/shot";
 import { formatDateForDisplay } from "./datetime";
+import { daysBetweenCivil } from "./milestones";
+import { previousShotQuestions } from "./soreness";
 import { sortShots } from "./shotQuery";
 import { countOfShots } from "./trends";
 
@@ -194,8 +196,68 @@ export function measuresAnswered(
   return SITE_MEASURES.filter((m) => shots.some(m.answered));
 }
 
-const hintList = (a: string[]) =>
+/**
+ * Whether the log sheet has had the chance to ask how one of `about` settled.
+ * It asks about a shot's soreness and lump on the NEXT shot's sheet, so the
+ * first shot on its own could never have answered them, nor could one followed
+ * the same day or within the days `previousShotQuestions` rules out.
+ *
+ * Measured between the two shots, where the log sheet measures up to today. The
+ * two agree when a shot is logged on the day it was taken. For shots a day or
+ * two apart, up to today would say yes a few days later, and the hint would
+ * promise a question that logging never shows. A backfilled pair that close
+ * gets no hint, which only leaves something unsaid.
+ */
+function settlingWasAsked(
+  about: readonly ShotEntry[],
+  shots: readonly ShotEntry[],
+): boolean {
+  const ids = new Set(about.map((s) => s.id));
+  const ordered = sortShots([...shots], "oldest");
+  return ordered.some((prev, i) => {
+    const next = ordered[i + 1];
+    return (
+      next !== undefined &&
+      ids.has(prev.id) &&
+      previousShotQuestions(daysBetweenCivil(prev.date, next.date)).lump
+    );
+  });
+}
+
+/** The measures the card may name or ask for: any with an answer, and any the
+ *  log sheet has had the chance to ask about. A hint for a question nobody has
+ *  been shown reads as something you missed (Alec, 2026-12-24). `about` is the
+ *  shots the card compares, `shots` every shot in the time range. */
+export function measuresOffered(
+  about: readonly ShotEntry[],
+  shots: readonly ShotEntry[],
+): SiteMeasure[] {
+  const settling = settlingWasAsked(about, shots);
+  return SITE_MEASURES.filter((m) => m.id === "pain" || settling || about.some(m.answered));
+}
+
+const listJoin = (a: string[]) =>
   a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+
+const questions = (ms: readonly SiteMeasure[]) =>
+  `${listJoin(ms.map((m) => m.question))} ${ms.length > 1 ? "questions" : "question"}`;
+
+const comparison = (ms: readonly SiteMeasure[]) =>
+  `chart comparing ${listJoin(ms.map((m) => m.noun))} at each shot site`;
+
+/** With no answers at all: the chart that will appear, and what to fill in to
+ *  get it. With nothing answered, `offered` is either pain alone or all three. */
+export function siteEmptySentence(needsSite: boolean, offered: readonly SiteMeasure[]): string {
+  const all = offered.length > 1;
+  const ask = all
+    ? needsSite
+      ? "answer those questions"
+      : "answer the injection pain, soreness or lump questions"
+    : `answer the ${questions(offered)}`;
+  return `A ${comparison(offered)} appears here once you ${
+    needsSite ? "add the shot site and " : ""
+  }${ask} when you log a shot.`;
+}
 
 /**
  * The hint under the site card, worded like every other hint: what to do when
@@ -205,16 +267,19 @@ const hintList = (a: string[]) =>
  * "Answer the injection pain question when you log a shot to see pain at each
  * shot site too."
  */
-export function siteHint(needsSite: boolean, missing: readonly SiteMeasure[]): string | null {
-  const ask = missing.length
-    ? `answer the ${hintList(missing.map((m) => m.question))} ${missing.length > 1 ? "questions" : "question"}`
-    : null;
+export function siteHint(
+  needsSite: boolean,
+  offered: readonly SiteMeasure[],
+  answered: readonly SiteMeasure[],
+): string | null {
+  const missing = offered.filter((m) => !answered.includes(m));
+  const ask = missing.length ? `answer the ${questions(missing)}` : null;
   if (needsSite) {
     const todo = ask ? `Add the shot site and ${ask}` : "Add the shot site";
-    return `${todo} when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.`;
+    return `${todo} when you log a shot to see a ${comparison(offered)}.`;
   }
   if (!ask) return null;
-  return `${ask.charAt(0).toUpperCase()}${ask.slice(1)} when you log a shot to see ${hintList(
+  return `${ask.charAt(0).toUpperCase()}${ask.slice(1)} when you log a shot to see ${listJoin(
     missing.map((m) => m.noun),
   )} at each shot site too.`;
 }
@@ -226,9 +291,6 @@ export function measureSentence(m: SiteMeasure, yes: number, total: number): str
   const plural = yes === 0 || total !== 1;
   return `${count.charAt(0).toUpperCase()}${count.slice(1)} ${m.verb(plural)}.`;
 }
-
-const listJoin = (a: string[]) =>
-  a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
 
 /**
  * "Pain and soreness were most common in your right glute, and lumps in your

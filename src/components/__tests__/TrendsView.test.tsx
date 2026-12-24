@@ -1008,7 +1008,15 @@ describe("TrendsView — shot sites", () => {
   });
 
   it("names the questions to answer when shots have a site but none of them were answered", () => {
-    render(<Harness shots={[{ id: "a", date: "2026-12-01", injectionSite: "thigh" }]} profile={notTracking} />);
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-12-01", injectionSite: "thigh" },
+          { id: "b", date: "2026-12-08", injectionSite: "thigh" },
+        ]}
+        profile={notTracking}
+      />,
+    );
     expect(
       screen.getByText(
         "A chart comparing pain, lumps and soreness at each shot site appears here once you answer the injection pain, soreness or lump questions when you log a shot.",
@@ -1017,12 +1025,100 @@ describe("TrendsView — shot sites", () => {
   });
 
   it("says what the site chart will draw when nothing it uses has been answered", () => {
-    render(<Harness shots={[{ id: "a", date: "2026-12-01" }]} profile={notTracking} />);
+    render(
+      <Harness
+        shots={[
+          { id: "a", date: "2026-12-01" },
+          { id: "b", date: "2026-12-08" },
+        ]}
+        profile={notTracking}
+      />,
+    );
     expect(
       screen.getByText(
         "A chart comparing pain, lumps and soreness at each shot site appears here once you add the shot site and answer those questions when you log a shot.",
       ),
     ).toBeInTheDocument();
+  });
+
+  // The log sheet asks about soreness and a lump on the NEXT shot, so nothing
+  // may ask for them before that question could have been on screen.
+  describe("before lumps and soreness could be logged (Alec, 2026-12-24)", () => {
+    const thigh = (id: string, date: string, more: Partial<ShotEntry> = {}): ShotEntry => ({
+      id,
+      date,
+      injectionSite: "thigh",
+      ...more,
+    });
+
+    it("has no hint under the chart on the first shot", () => {
+      render(<Harness shots={[thigh("a", "2026-12-01", { pain: "mild" })]} />);
+      expect(screen.getByText("No shots had moderate or severe pain.")).toBeInTheDocument();
+      expect(screen.queryByText(/lump|soreness/i)).toBeNull();
+    });
+
+    it("asks once a second shot could have answered them", () => {
+      render(
+        <Harness
+          shots={[thigh("a", "2026-12-01", { pain: "mild" }), thigh("b", "2026-12-08")]}
+        />,
+      );
+      expect(
+        screen.getByText(
+          "Answer the lump and soreness questions when you log a shot to see lumps and soreness at each shot site too.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      ["the same day", "2026-12-01"],
+      ["too soon after to ask", "2026-12-03"],
+    ])("doesn't ask when the second shot was %s", (_, date) => {
+      render(<Harness shots={[thigh("a", "2026-12-01", { pain: "mild" }), thigh("b", date)]} />);
+      expect(screen.queryByText(/lump|soreness/i)).toBeNull();
+    });
+
+    it("doesn't ask when the only shot they could describe has no site", () => {
+      render(
+        <Harness
+          shots={[
+            { id: "a", date: "2026-12-01", afterLump: true, afterSoreness: "none" },
+            thigh("b", "2026-12-08", { pain: "mild" }),
+          ]}
+        />,
+      );
+      expect(screen.queryByText(/lump|soreness/i)).toBeNull();
+    });
+
+    it("still asks for pain, which the first shot can answer", () => {
+      render(<Harness shots={[thigh("a", "2026-12-01")]} />);
+      expect(
+        screen.getByText(
+          "A chart comparing pain at each shot site appears here once you answer the injection pain question when you log a shot.",
+        ),
+      ).toBeInTheDocument();
+      // The outline and its key show the same one measure as the sentence.
+      expect(screen.getByText("Moderate/severe pain")).toBeInTheDocument();
+      expect(screen.queryByText(/^Lump$|^Sore for days$/)).toBeNull();
+    });
+
+    it("asks a first shot with nothing on it for the site and pain", () => {
+      render(<Harness shots={[{ id: "a", date: "2026-12-01" }]} />);
+      expect(
+        screen.getByText(
+          "A chart comparing pain at each shot site appears here once you add the shot site and answer the injection pain question when you log a shot.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("asks a first shot with only pain for the site", () => {
+      render(<Harness shots={[{ id: "a", date: "2026-12-01", pain: "mild" }]} />);
+      expect(
+        screen.getByText(
+          "Add the shot site when you log a shot to see a chart comparing pain at each shot site.",
+        ),
+      ).toBeInTheDocument();
+    });
   });
 });
 
