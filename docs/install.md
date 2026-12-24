@@ -53,7 +53,7 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
    <img src="screenshots/install/android-install-app.png" alt="Chrome's menu with Install and create shortcut circled" width="300">
 
-4. **Tap Install.** If it asks again, tap **Install** once more.
+4. **Tap Install, or Add if you're in Firefox.** If it asks again, tap it once more.
 
    <img src="screenshots/install/android-install.png" alt="The Install app message with the Install button circled" width="300">
 

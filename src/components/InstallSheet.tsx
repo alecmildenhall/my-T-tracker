@@ -335,8 +335,8 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   <ChromeMenu />
                 </li>
                 <li>
-                  Tap <b>Install</b>. If it asks again, tap <b>Install</b> once
-                  more.
+                  Tap <b>Install</b>, or <b>Add</b> if you’re in Firefox. If it
+                  asks again, tap it once more.
                   <InstallDialog icon={icon} />
                 </li>
                 <li>
