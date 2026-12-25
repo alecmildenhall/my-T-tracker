@@ -450,6 +450,53 @@ describe("TrendsView — callouts", () => {
     expect(tap(charts[1])).toBe("290px");
   });
 
+  // Past the first line, the two charts of a shot site sit close together, and a
+  // callout between them hid the very bars it is there to compare with.
+  it.each([
+    // [the lines' distance down the screen, how far down the callout goes]
+    ["above both charts of the tapped shot site", 0, "490px"],
+    ["just above the tapped chart when that would be off the screen", -460, "690px"],
+  ])("rests a wrapped line's callout %s", (_, scrolled, top) => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const at = (y: number, h: number) =>
+          ({ top: y, bottom: y + h, height: h, left: 0, right: 300, width: 300 }) as DOMRect;
+        if (this.matches(".trends__ranges")) return at(0, 60);
+        const chart = this.closest(".sitebars");
+        return at(
+          scrolled +
+            (chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0),
+          50,
+        );
+      },
+    );
+    const places = ["deltoid", "glute", "stomach", "thigh"].flatMap((injectionSite, i) =>
+      ["left", "right"].map((injectionSitePosition, j) => ({
+        id: `${i}${j}`,
+        // Over more than 3 months, so the range buttons are there to clear.
+        date: `2026-0${6 + i}-0${1 + j}`,
+        injectionSite,
+        injectionSitePosition,
+        pain: "severe" as const,
+        afterLump: true,
+      })),
+    );
+    render(<Harness shots={places} />);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    const charts = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
+    expect(charts).toHaveLength(4);
+    fireEvent.click(within(charts[3]).getByRole("button", { name: /^Right thigh:/ }));
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe(top);
+  });
+
   // It lands on the lower chart's headline and key, which showed as half lines
   // of text around it.
   it("hides whatever of the lower chart's heading the callout lands on, and only then", () => {

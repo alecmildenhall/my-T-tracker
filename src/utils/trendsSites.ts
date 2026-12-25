@@ -343,6 +343,18 @@ export function measureSentence(m: SiteMeasure, yes: number, total: number): str
   return `${capitalize(count)} ${m.verb(plural)}.`;
 }
 
+/** "1 of 2 shots in your right glute left a lump.", when no other shot site has
+ *  an answer to compare it with. */
+function loneSentence(m: SiteMeasure, site: SiteColumn, { yes, total }: SiteStat): string {
+  const plural = yes === 0 || total !== 1;
+  const count = yes === 0 ? "No" : `${yes} of ${total}`;
+  const shots = plural ? "shots" : "shot";
+  const which = site.noPosition
+    ? `${site.label} ${shots} with no position`
+    : `${shots} in your ${site.label}`;
+  return `${count} ${which} ${m.verb(plural)}.`;
+}
+
 /**
  * "Pain and soreness were most common in your right glute, and lumps in your
  * left glute." Leads with what is measured, since the chart has no title
@@ -350,6 +362,8 @@ export function measureSentence(m: SiteMeasure, yes: number, total: number): str
  * highest share, and only when that share is above zero. With a single site
  * there is nothing to compare, so it says the counts instead. Shots with no
  * position, beside ones that have one, are "stomach shots with no position".
+ * Only shot sites with an answer are compared: when a single one has any, it
+ * can't be the "most", so its counts are said instead.
  * `among` is the chart it sits above, which is all it speaks for.
  */
 export function siteHeadline(
@@ -368,11 +382,18 @@ export function siteHeadline(
       .join(" ");
   }
   const winners = new Map<string, SiteMeasure[]>(); // site key -> measures
+  const compared: SiteMeasure[] = [];
+  const alone: string[] = [];
   for (const m of ms) {
-    const rates = used.map((u) => {
-      const st = siteStats(sited, u.key, m);
-      return { u, rate: st.total ? st.yes / st.total : 0 };
-    });
+    const rates = used
+      .map((u) => ({ u, st: siteStats(sited, u.key, m) }))
+      .filter(({ st }) => st.total > 0)
+      .map(({ u, st }) => ({ u, st, rate: st.yes / st.total }));
+    if (rates.length === 1) {
+      alone.push(loneSentence(m, rates[0].u, rates[0].st));
+      continue;
+    }
+    compared.push(m);
     const best = Math.max(...rates.map((r) => r.rate));
     if (best <= 0) continue;
     const top = rates.filter((r) => r.rate === best);
@@ -380,8 +401,12 @@ export function siteHeadline(
     const key = top[0].u.key;
     winners.set(key, [...(winners.get(key) ?? []), m]);
   }
+  if (compared.length === 0) return alone.join(" ");
   if (winners.size === 0) {
-    return `No shot site stood out for ${listJoin(ms.map(headlineNoun), "or")}.`;
+    return [
+      `No shot site stood out for ${listJoin(compared.map(headlineNoun), "or")}.`,
+      ...alone,
+    ].join(" ");
   }
   // Measure first: "Pain was most common in your left thigh, and lumps and
   // soreness in your right glute." Groups follow the fixed measure order.
@@ -394,7 +419,7 @@ export function siteHeadline(
     return `${capitalize(subject)} ${verb} most common in ${where}`;
   });
   const last = clauses.pop()!;
-  return clauses.length ? `${clauses.join(", ")}, and ${last}.` : `${last}.`;
+  return [clauses.length ? `${clauses.join(", ")}, and ${last}.` : `${last}.`, ...alone].join(" ");
 }
 
 /* -------------------------------------------------------------------- dose */

@@ -294,12 +294,41 @@ describe("pain, lumps and soreness by site", () => {
     expect(siteHeadline([...drops, { ...once, pain: undefined }], [pain, bled])).toBe(
       "Bleeding more than a drop was most common in your right glute.",
     );
-    expect(siteHeadline([...drops, once], [pain, bled])).toBe(
+    const painless: ShotEntry[] = drops.map((s) => ({ ...s, pain: "none" as const }));
+    expect(siteHeadline([...painless, once], [pain, bled])).toBe(
       "Pain and bleeding more than a drop were most common in your right glute.",
     );
     expect(
-      siteHeadline(drops.concat(at("2026-11-07", "right", "glute", { siteBleed: "none", pain: "none" })), [pain, bled]),
+      siteHeadline(painless.concat(at("2026-11-07", "right", "glute", { siteBleed: "none", pain: "none" })), [pain, bled]),
     ).toBe("No shot site stood out for pain or bleeding more than a drop.");
+  });
+
+  // Shots from before a question existed never answered it, so the first answer
+  // would otherwise make its shot site the "most common" of one.
+  it("compares only shot sites with an answer, and gives a lone one its counts", () => {
+    const [pain, bled] = SITE_MEASURES;
+    const old = [
+      at("2026-11-04", "left", "glute", { pain: "severe" }),
+      at("2026-11-11", "right", "glute", { pain: "none" }),
+    ];
+    const now = at("2026-11-18", "right", "glute", { pain: "none", siteBleed: "more" });
+    expect(siteHeadline([...old, now], [pain, bled])).toBe(
+      "Pain was most common in your left glute. 1 of 1 shot in your right glute bled more than a drop.",
+    );
+    expect(siteHeadline([...old, { ...now, pain: undefined, siteBleed: "none" }], [bled])).toBe(
+      "No shots in your right glute bled more than a drop.",
+    );
+    // A tie or nothing to report among the rest still says so.
+    expect(siteHeadline([{ ...old[0], pain: "none" }, old[1], now], [pain, bled])).toBe(
+      "No shot site stood out for pain. 1 of 1 shot in your right glute bled more than a drop.",
+    );
+    const bare = shot("2026-11-19", { injectionSite: "glute", siteBleed: "more" });
+    expect(siteHeadline([...old, bare], [bled])).toBe(
+      "1 of 1 glute shot with no position bled more than a drop.",
+    );
+    expect(siteHeadline([...old, { ...bare, siteBleed: "none" }], [bled])).toBe(
+      "No glute shots with no position bled more than a drop.",
+    );
   });
 
   it("falls back to plain counts when there is only one site to compare", () => {

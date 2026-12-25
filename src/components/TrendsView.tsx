@@ -730,7 +730,7 @@ const FieldsCard: React.FC<{
   const selected = index >= 0 ? shots[index] : null;
   const callout = (s: ShotEntry) => fieldsCallout(s, strips, today);
   const names = strips
-    .map((f, i) => (i === 0 ? f.name : f.name.toLowerCase()))
+    .map((f, i) => (i === 0 ? f.chartName : f.chartName.toLowerCase()))
     .join(" and ");
 
   return (
@@ -741,7 +741,7 @@ const FieldsCard: React.FC<{
       <PinLane
         W={W}
         testId="fields-callout"
-        hint={`Tap or drag along the chart to see ${names.toLowerCase()} for a particular shot.`}
+        hint="Tap or drag along the chart to see a particular shot."
         reserve={{ texts: shots.map(callout), see: true }}
         pick={
           selected && {

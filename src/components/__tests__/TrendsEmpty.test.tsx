@@ -44,7 +44,7 @@ describe("Trends charts with nothing to draw", () => {
   it.each([
     [/^A chart of which shots were early or late/, ["Planned", "later", "earlier", "Nov"]],
     [/^A chart of when your mood or energy/, ["Right after", "Here and there", "Right before", "Most days"]],
-    [/^A chart of your bleeding/, ["Bleeding before each shot", "Spotting", "Heavy", "Nov"]],
+    [/^A chart of your spotting or menstrual bleeding/, ["Spotting or menstrual bleeding", "Spotting", "Heavy", "Nov"]],
     [/^Charts comparing pain/, ["Moderate/severe pain", "Bled more than a drop", "Shot site 1", "All shots"]],
     [/^A chart of your dose/, ["Higher", "Lower", "Nov"]],
   ])("labels the empty chart under %s", (sentence, labels) => {

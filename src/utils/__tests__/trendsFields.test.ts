@@ -181,8 +181,9 @@ describe("offDaysSegments", () => {
 
 describe("stripLabel", () => {
   it("labels each strip on the no-rhythm card; under the timing dots a sentence names it instead", () => {
-    expect(stripLabel(BLEEDING)).toBe("Bleeding before each shot");
-    expect(stripLabel(CRAMPING)).toBe("Cramping before each shot");
+    // The headline above says "before"; with it the label is too long for a phone.
+    expect(stripLabel(BLEEDING)).toBe("Spotting or menstrual bleeding");
+    expect(stripLabel(CRAMPING)).toBe("Cramping");
   });
 });
 
@@ -196,7 +197,7 @@ describe("fieldSummary", () => {
       shot("2026-12-02"),
     ];
     expect(fieldSummary(shots, BLEEDING)).toBe(
-      "Bleeding logged before 3 of 4 shots, mostly spotting.",
+      "Spotting or menstrual bleeding logged before 3 of 4 shots, mostly spotting.",
     );
     const cramps = [
       shot("2026-11-04", { cramping: "severe" }),
@@ -218,9 +219,9 @@ describe("fieldSummary", () => {
 
   it("says plainly when it was never logged, and counts only answered shots", () => {
     const shots = [shot("2026-11-04", { bleeding: "none" }), shot("2026-11-11")];
-    expect(fieldSummary(shots, BLEEDING)).toBe("No bleeding logged before 1 shot.");
+    expect(fieldSummary(shots, BLEEDING)).toBe("No spotting or menstrual bleeding logged before 1 shot.");
     const two = [shot("2026-11-04", { bleeding: "none" }), shot("2026-11-11", { bleeding: "none" })];
-    expect(fieldSummary(two, BLEEDING)).toBe("No bleeding logged before any of 2 shots.");
+    expect(fieldSummary(two, BLEEDING)).toBe("No spotting or menstrual bleeding logged before any of 2 shots.");
   });
 
   it("is null when nobody answered it", () => {
@@ -229,6 +230,6 @@ describe("fieldSummary", () => {
 
   it("never says 'You logged'", () => {
     const shots = [shot("2026-11-04", { bleeding: "light" })];
-    expect(fieldSummary(shots, BLEEDING)).toBe("Bleeding logged before 1 of 1 shot, mostly light.");
+    expect(fieldSummary(shots, BLEEDING)).toBe("Spotting or menstrual bleeding logged before 1 of 1 shot, mostly light.");
   });
 });
