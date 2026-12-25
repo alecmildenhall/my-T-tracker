@@ -179,7 +179,7 @@ describe("App — editing from a chart", () => {
     // The real form, not a cut-down copy of it.
     expect(within(sheet).getByLabelText(/Notes/)).toBeInTheDocument();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel editing" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
     await sheetGone();
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
     await expectFocusSettled("after the editor opened from Trends closes");

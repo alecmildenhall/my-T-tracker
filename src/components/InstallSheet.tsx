@@ -16,6 +16,7 @@ import {
 import { backupFilename, tryDownloadTextFile } from "../utils/download";
 import { toJson } from "../utils/exportData";
 import { handOffFocus } from "../utils/focus";
+import { CloseButton } from "./CloseButton";
 import { Modal, SHEET_EXIT_MS } from "./Modal";
 import {
   AddScreen,
@@ -178,14 +179,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
     >
       <div className="shot-details">
         <div className="shot-form__bar shot-form__bar--top">
-          <button
-            type="button"
-            className="shot-form__close"
-            onClick={close}
-            aria-label="Close"
-          >
-            ✕
-          </button>
+          <CloseButton onClick={close} />
           <h2
             id={`${ids}-title`}
             className="shot-form__title"
