@@ -253,6 +253,76 @@ export async function checkRotation(browser, url) {
       await offScreen(`at ${size.width} wide`, ".tab");
     }
 
+    // A filter is worked out again for every pixel of an element that changes
+    // size. On whole cards that held the turned page back (seen 2026-12-24),
+    // so only small things may have one.
+    for (const tab of ["Trends", "Settings", "Home"]) {
+      await page.locator(".tab", { hasText: tab }).click();
+      const large = await page.evaluate(() =>
+        [...document.querySelectorAll("body *")].flatMap((el) => {
+          const { height } = el.getBoundingClientRect();
+          return ["", "::before", "::after"]
+            .filter((part) => {
+              const style = getComputedStyle(el, part || null);
+              return (
+                height > 80 && style.filter !== "none" && style.content !== "none"
+              );
+            })
+            .map((part) => `${el.className}${part}`);
+        }),
+      );
+      for (const name of new Set(large))
+        problems.push(`rotation: "${name}" on ${tab} is large and has a filter`);
+    }
+
+    // The charts are drawn at a measured width. Measured a step late, they are
+    // painted once at the sideways width, and the page jumps.
+    await page.evaluate((shots) => localStorage.setItem(...shots), [
+      SHOTS_KEY,
+      JSON.stringify(
+        // Recent, so they are always inside the range Trends opens on.
+        [21, 14, 7].map((daysAgo, i) => ({
+          id: `turn-${i}`,
+          date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10),
+          doseMg: 50 + i,
+        })),
+      ),
+    ]);
+    await page.reload({ waitUntil: "load" });
+    await page.locator(".tab", { hasText: "Trends" }).click();
+    await page.locator(".trends__card svg").first().waitFor();
+    await page.evaluate(() => {
+      window.late = 0;
+      window.painted = 0;
+      const afterPaint = new MessageChannel();
+      afterPaint.port1.onmessage = () => {
+        for (const svg of document.querySelectorAll(".trends__card svg")) {
+          window.painted++;
+          const over =
+            svg.getBoundingClientRect().right -
+            svg.closest(".trends__card").getBoundingClientRect().right;
+          if (over > 1) window.late = Math.max(window.late, over);
+        }
+      };
+      const frame = () => {
+        afterPaint.port2.postMessage(0);
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    for (const size of [sideways, upright, sideways, upright, sideways, upright]) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(150);
+    }
+    const { late, painted } = await page.evaluate(() => ({
+      late: window.late,
+      painted: window.painted,
+    }));
+    if (!painted) problems.push("rotation: no charts were checked while turning");
+    if (late)
+      problems.push(`rotation: a chart was painted ${Math.round(late)}px too wide`);
+    await page.locator(".tab", { hasText: "Home" }).click();
+
     await page.addStyleTag({
       content: `#root, body { width: ${sideways.width}px; transform: translateX(0); }`,
     });

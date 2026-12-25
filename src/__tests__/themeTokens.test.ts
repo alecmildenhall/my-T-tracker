@@ -248,6 +248,32 @@ describe("theme tokens", () => {
       }
     });
 
+    it.each([
+      ".first-shot-card",
+      ".settings-section",
+      ".trends__card",
+      ".shot-list-item",
+      ".dialog",
+    ])("draws the pencil edge of %s in the outline color, round its own corners", (card) => {
+      // The edge is a picture, so it can follow neither the color token nor the
+      // card's radius by itself: drawn for other corners, the card's paper
+      // sticks out past the line. Redraw with `npm run edges`.
+      const token = (selector: string, prop: string) =>
+        [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+          .filter((m) => m[1].split(",").some((sel) => sel.trim() === selector))
+          .map((m) => m[2].match(new RegExp(`(?:^|[;\\s])${prop}:\\s*var\\((--[\\w-]+)\\)`))?.[1])
+          .filter(Boolean)
+          .at(-1);
+      const radius = css.match(
+        new RegExp(`${token(card, "border-radius")}:\\s*(\\d+)px`),
+      )?.[1];
+      expect(radius, `${card} radius`).toBeDefined();
+      const edge = tokens(theme)[token(`${card}::before`, "border-image")!];
+      expect(edge).toBe(`url("./edges/${theme}-${radius}.svg")`);
+      const svg = readFileSync(`${process.cwd()}/src/edges/${theme}-${radius}.svg`, "utf8");
+      expect(svg.match(/stroke="(#\w+)"/)?.[1]).toBe(hex(theme, "--border-control"));
+    });
+
     it("1: keeps pain words readable on the chips and pills they sit on (4.5:1)", () => {
       // Mild and Moderate measured 4.25:1 and 4.42:1 on an unselected chip in
       // light mode. A chip is the subtle wash over the sheet or a card; a pill

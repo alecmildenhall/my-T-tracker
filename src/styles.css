@@ -103,6 +103,9 @@
   --offer-button: #fffdf8;
   /* The fill of a selected tab, and of Filters while a filter is on. */
   --selected: #fffdf9;
+  /* The cards' pencil edge, drawn in --border-control: npm run edges. */
+  --card-edge: url("./edges/light-18.svg");
+  --row-edge: url("./edges/light-10.svg");
 }
 
 :root[data-theme="dark"] {
@@ -170,6 +173,8 @@
   /* The cards' background, slightly lighter. Not exactly theirs: the pencil
      filter draws --bg-card with a purple tint. */
   --selected: #2e2a26;
+  --card-edge: url("./edges/dark-18.svg");
+  --row-edge: url("./edges/dark-10.svg");
 }
 
 *,
@@ -4275,8 +4280,7 @@ select {
 }
 
 /* Cards: flat paper with a pencil-drawn edge. The edge is its own layer, so
-   the slight wobble (an SVG displacement filter, defined in index.html)
-   never touches the text inside. */
+   it can wander past the card and never touches the text inside. */
 .first-shot-card,
 .settings-section,
 .trends__card,
@@ -4287,12 +4291,32 @@ select {
   border-color: transparent;
 }
 
+/* A picture cut into corners and sides, never the #rough filter: that is worked
+   out again for every pixel of a card that changes size, which held the page
+   back when a phone was turned. The numbers match scripts/draw-card-edge.mjs:
+   33px corners in a picture drawn 4 times as large, 3px of it outside the
+   card. */
 .first-shot-card::before,
 .settings-section::before,
 .trends__card::before,
 .shot-list-item::before,
-.segments::before,
 .dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1.7px solid transparent;
+  border-image: var(--card-edge) 132 / 33px / 3px round;
+}
+
+/* Shot rows have tighter corners, so their own drawing. */
+.shot-list-item::before {
+  border-image: var(--row-edge) 132 / 33px / 3px round;
+}
+
+/* Small enough for the filter (defined in index.html), which draws this and
+   the selected tab inside it with the same wobble, so their edges meet. */
+.segments::before {
   content: "";
   position: absolute;
   inset: 0;

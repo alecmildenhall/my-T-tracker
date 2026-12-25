@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
+    "edges": "node scripts/draw-card-edge.mjs",
     "smoke": "node scripts/smoke-pages.mjs",
     "icons": "node scripts/render-icons.mjs"
   },

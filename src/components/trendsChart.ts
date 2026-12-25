@@ -3,6 +3,7 @@
 // scrub behaviour that makes each one a slider.
 import type React from "react";
 import { useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 export const FALLBACK_W = 320; // jsdom has no layout
 export const DAY = 86_400_000;
@@ -53,7 +54,10 @@ export function useWidth<T extends Element>(): [(el: T | null) => void, number] 
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
-    observer.current = new ResizeObserver(measure);
+    // Drawn before this frame is painted. Left to React's own timing, a turned
+    // phone shows one frame of charts at the old width, which also makes the
+    // page itself too wide, and then it all jumps.
+    observer.current = new ResizeObserver(() => flushSync(measure));
     observer.current.observe(el);
   }, []);
   return [ref, width];
