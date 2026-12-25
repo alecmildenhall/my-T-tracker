@@ -8,13 +8,14 @@
 import React, { useRef, useState } from "react";
 import { PinLane } from "./TrendsPin";
 import { useWidth } from "./trendsChart";
-import { useDismiss, restAboveBoxes, BAR_HINT, useLane } from "./trendsCallout";
+import { useDismiss, restAboveBoxes, overlaps, BAR_HINT, useLane } from "./trendsCallout";
 import type { ShotEntry } from "../types/shot";
 import {
   measureSentence,
   measuresAnswered,
   measuresOffered,
   siteHeadline,
+  siteChartId,
   siteCharts,
   siteOf,
   siteStats,
@@ -80,11 +81,16 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* ----------------------------------------------------- with nothing to draw */
 
-const Key: React.FC<{ measures: readonly SiteMeasure[]; hidden?: boolean }> = ({
-  measures,
-  hidden = false,
-}) => (
-  <ul className="trends__key" style={hidden ? { visibility: "hidden" } : undefined}>
+/** Covered text goes from sight but not from a screen reader, and its room
+ *  stays, so nothing moves. */
+const unseen = (hidden: boolean) => (hidden ? { opacity: 0 } : undefined);
+
+const Key: React.FC<{
+  measures: readonly SiteMeasure[];
+  hidden?: boolean;
+  listRef?: React.Ref<HTMLUListElement>;
+}> = ({ measures, hidden = false, listRef }) => (
+  <ul ref={listRef} className="trends__key" style={unseen(hidden)}>
     {measures.map((m) => (
       <li key={m.id}>
         <span className="trends__swatch" style={{ background: m.colour }} />
@@ -173,6 +179,12 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   // Which of the two charts it was tapped in: both mark the shot site, but the
   // callout rests by this one, since the other can be off the screen.
   const [pickedIn, setPickedIn] = useState<string | null>(null);
+  // What of the lower chart's heading the callout landed on, hidden while it is
+  // there like the hint, so no half lines of text stick out around it.
+  const headlineRef = useRef<HTMLParagraphElement | null>(null);
+  const keyRef = useRef<HTMLUListElement | null>(null);
+  const [headlineCovered, setHeadlineCovered] = useState(false);
+  const [keyCovered, setKeyCovered] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
   const [laneW, attachLane, laneRef] = useLane();
   useDismiss(cardRef, picked !== null, () => setPicked(null));
@@ -282,6 +294,10 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             at: pickedIn ?? undefined,
             anchor: () => tapped()?.querySelector(".sitebars__bars") ?? null,
             text: text(sel, ms),
+            onPlaced: (box) => {
+              setHeadlineCovered(overlaps(box, headlineRef.current));
+              setKeyCovered(overlaps(box, keyRef.current));
+            },
             rest: (_left, _w, h) =>
               restAboveBoxes(
                 laneRef.current,
@@ -298,21 +314,17 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
             <React.Fragment key={chart[0].id}>
               {at === 0 && row > 0 && (
                 <>
-                  <p className="trends__headline siterows__headline">
+                  <p
+                    ref={headlineRef}
+                    className="trends__headline siterows__headline"
+                    style={unseen(sel !== null && headlineCovered)}
+                  >
                     {siteHeadline(sited, chart)}
                   </p>
-                  {/* The callout for this row lands on the key, and says in
-                      words what it would. Its room stays, so nothing moves. */}
-                  <Key
-                    measures={chart}
-                    hidden={
-                      pickedIn === chart[0].id &&
-                      line.some((p) => p.sites.some((site) => site.key === picked))
-                    }
-                  />
+                  <Key measures={chart} listRef={keyRef} hidden={sel !== null && keyCovered} />
                 </>
               )}
-              <div className="sitebars sitebars--places" data-chart={chart[0].id}>
+              <div className="sitebars sitebars--places" data-chart={siteChartId(chart)}>
                 <div className="sitebars__axis" aria-hidden="true">
                   <span>All shots</span>
                   <span>Half</span>
@@ -344,7 +356,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
                               aria-label={text(site, chart)}
                               onClick={() => {
                                 setPicked(site.key);
-                                setPickedIn(chart[0].id);
+                                setPickedIn(siteChartId(chart));
                               }}
                             >
                               <span className="sitebars__bars" aria-hidden="true">

@@ -9,7 +9,7 @@
 // callout really lands on it.
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ReadoutText } from "./TrendsStrips";
-import { barTop, type PinGroup, type Rest } from "./trendsCallout";
+import { barTop, overlaps, type PinGroup, type Rest } from "./trendsCallout";
 
 /** Below this lane width "See this shot" is spoken but not shown: "›" only. */
 const NARROW = 480;
@@ -28,6 +28,8 @@ export interface Pick {
   onOpen?: (el: HTMLButtonElement) => void;
   /** Bar charts: where the callout rests above the tapped bar. */
   rest?: Rest;
+  /** Told where the callout landed each time it is placed. */
+  onPlaced?: (box: DOMRect | null) => void;
   /** Several shots on one spot: shown in place of `text` and `onOpen`. */
   group?: PinGroup;
 }
@@ -128,15 +130,8 @@ export const PinLane: React.FC<{
   // Bar charts keep the hint unless the placed callout overlaps it: measured
   // after placement, never predicted from bar heights.
   const onPlaced = (box: DOMRect | null) => {
-    const h = hintRef.current?.getBoundingClientRect();
-    setCovered(
-      !!box &&
-        !!h &&
-        box.left < h.right &&
-        box.right > h.left &&
-        box.top < h.bottom &&
-        box.bottom > h.top,
-    );
+    setCovered(overlaps(box, hintRef.current));
+    pick?.onPlaced?.(box);
   };
 
   // The measuring copies sit outside the live region, so they are never part

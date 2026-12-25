@@ -450,27 +450,93 @@ describe("TrendsView — callouts", () => {
     expect(tap(charts[1])).toBe("290px");
   });
 
-  // It lands on the lower chart's key, which showed as half a line of text.
-  it("hides the lower chart's key while the callout is on it, and only then", () => {
+  // It lands on the lower chart's headline and key, which showed as half lines
+  // of text around it.
+  it("hides whatever of the lower chart's heading the callout lands on, and only then", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    // Heading, key and callout in the places a phone gives them. A one-line
+    // callout reaches the key alone; a longer one the headline too.
+    let calloutTop = 240;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const at = (top: number, bottom: number) =>
+          ({ top, bottom, height: bottom - top, left: 0, right: 200, width: 200 }) as DOMRect;
+        if (this.matches(".siterows__headline")) return at(200, 238);
+        if (this.matches(".siterows__headline + .trends__key")) return at(250, 270);
+        if (this.matches(".pin__box"))
+          return this.closest<HTMLElement>(".pin")?.style.top === "290px"
+            ? at(calloutTop, 290)
+            : at(40, 90);
+        const chart = this.closest(".sitebars");
+        return chart
+          ? at(100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart), 350)
+          : at(0, 50);
+      },
+    );
     render(
       <Harness
         shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
       />,
     );
     const [upper, lower] = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
-    const key = within(lower.closest<HTMLElement>(".trends__card")!).getByText("Lump");
+    const card = lower.closest<HTMLElement>(".trends__card")!;
+    const key = within(card).getByText("Lump");
+    const headline = card.querySelector(".siterows__headline")!;
     const tap = (chart: HTMLElement) =>
       fireEvent.click(within(chart).getByRole("button", { name: /^Right glute:/ }));
     expect(key).toBeVisible();
     tap(lower);
     expect(key).not.toBeVisible();
+    expect(headline).toBeVisible();
     tap(upper);
     expect(key).toBeVisible();
+    calloutTop = 220;
     tap(lower);
+    expect(key).not.toBeVisible();
+    expect(headline).not.toBeVisible();
     const site = within(lower).getByRole("button", { name: /^Right glute:/ });
     site.focus();
     fireEvent.keyDown(site, { key: "Escape" });
     expect(key).toBeVisible();
+    expect(headline).toBeVisible();
+  });
+
+  // A keyboard changes the range without the tap that would close the callout.
+  it("keeps the callout by its chart when a new range leaves that chart one question", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const chart = this.closest(".sitebars");
+        const top = chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0;
+        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    const old = sited.map((s, i) => ({
+      ...s,
+      id: `old${i}`,
+      date: `2026-0${7 + (i % 2)}-1${i}`,
+      pain: "severe" as const,
+      afterLump: true,
+    }));
+    const recent = sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: undefined }));
+    render(<Harness shots={[...old, ...recent]} />);
+    const lower = () => document.querySelectorAll<HTMLElement>(".sitebars--places")[1];
+    const button = () => within(lower()).getByRole("button", { name: /^Right glute:/ });
+    fireEvent.click(button());
+    expect(button()).toHaveAccessibleName(/lump/);
+    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    expect(button()).not.toHaveAccessibleName(/lump/);
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe("290px");
   });
 
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
