@@ -737,6 +737,8 @@ describe("Modal", () => {
     const listeners: Record<string, () => void> = {};
     const fakeViewport = {
       height: 800,
+      offsetTop: 0,
+      scale: 1,
       addEventListener: (type: string, fn: () => void) => {
         listeners[type] = fn;
       },
@@ -761,6 +763,54 @@ describe("Modal", () => {
     // Cleared on close, so it never constrains a later dialog.
     unmount();
     expect(read()).toBe("");
+  });
+
+  describe("when the visible part of the page moves", () => {
+    const listeners: Record<string, () => void> = {};
+    const fakeViewport = {
+      height: 800,
+      offsetTop: 0,
+      scale: 1,
+      addEventListener: (type: string, fn: () => void) => {
+        listeners[type] = fn;
+      },
+      removeEventListener: (type: string) => {
+        delete listeners[type];
+      },
+    };
+    const root = document.documentElement.style;
+    const show = () => {
+      Object.assign(fakeViewport, { height: 800, offsetTop: 0, scale: 1 });
+      vi.stubGlobal("visualViewport", fakeViewport);
+      return render(
+        <Modal labelledBy="v" onClose={vi.fn()} variant="sheet">
+          <h2 id="v">Sheet</h2>
+        </Modal>
+      );
+    };
+
+    it("follows it down when an iPhone slides the page up for its keyboard", () => {
+      const { unmount } = show();
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+
+      fakeViewport.offsetTop = 67;
+      act(() => listeners.scroll?.());
+      expect(root.getPropertyValue("--sheet-top")).toBe("67px");
+
+      unmount();
+      expect(root.getPropertyValue("--sheet-top")).toBe("");
+      expect(listeners).toEqual({});
+    });
+
+    it("leaves the sheet alone while you pinch to zoom and look around", () => {
+      // Zoomed in, the visible part is a window onto the sheet. Following it
+      // would shrink the sheet and drag it along under the finger.
+      show();
+      Object.assign(fakeViewport, { height: 400, offsetTop: 120, scale: 2 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("800px");
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+    });
   });
 
   it("starts the sheet off-screen so it has somewhere to animate from", () => {

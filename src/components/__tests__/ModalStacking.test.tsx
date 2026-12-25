@@ -292,6 +292,8 @@ describe("a dialog opened from inside another one", () => {
     const listeners: Record<string, () => void> = {};
     const fakeViewport = {
       height: 800,
+      offsetTop: 0,
+      scale: 1,
       addEventListener: (type: string, fn: () => void) => {
         listeners[type] = fn;
       },

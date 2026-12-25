@@ -182,6 +182,8 @@ BASE_PATH=/my-T-tracker/ npm run build
 BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
 ```
 
+`npm run smoke` also types in every text box of the log form and the Rename pop-up with an iPhone's keyboard faked (`scripts/smoke-typing.mjs`), and fails if the form leaves the part of the screen above it. **iPhone slides the whole page up for its keyboard, pinned things included**, so a new full-screen or pop-up form should use `Modal`, which follows it.
+
 After changing `--border-control` in `src/styles.css`, run `npm run edges` to redraw the cards' pencil edge (`src/edges/`) and commit it. The edge is a picture because the filter that used to draw it made turning a phone stutter: an SVG filter on a whole card is worked out again whenever the card changes size. It is a PNG because Safari draws an SVG again for every repeat of a side, which made Trends slow to turn and slow to open. Chrome is fast either way, so check changes to it in WebKit too.
 
 After changing a drawing in `public/icons/2/*.svg`, run `npm run icons` to redraw the home screen icons for iPhone and Android, and commit them. If those icons are already published, copy them to a new folder (`icons/3`) first and point the app at it: Chrome [never looks again](https://developer.chrome.com/blog/improvements-to-web-app-updates) at an icon address it already has, so installed apps would keep the old picture. Leave the old files where they are, for pages opened before the update.

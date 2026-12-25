@@ -214,19 +214,20 @@ function releaseScrollLock(): void {
 }
 
 /**
- * Track the *visual* viewport while any dialog is open, exposed as `--sheet-h`.
+ * Track the part of the page that can be seen while any dialog is open:
+ * `--sheet-h` is its height, `--sheet-top` is how far down it starts, and
+ * `--sheet-below` is how much of the page is hidden under it.
  *
- * iOS Safari does not shrink the layout viewport when the on-screen keyboard
- * opens, so a `height: 100%` sheet keeps its full height and the keyboard
- * covers the bottom — which is the pinned Save button, the one thing the
- * three-region layout exists to keep reachable. `visualViewport.height` is the
- * space actually visible, so sizing to it lifts the bar above the keyboard.
- * Android resizes the layout viewport itself, where this is a no-op.
+ * iOS does two things when its keyboard opens. It covers the bottom of the page
+ * without shrinking the layout viewport, so a full-height sheet would have its
+ * Save button under the keyboard. And it slides the page up to show the box you
+ * tapped, `position: fixed` elements included, so a sheet that is only the right
+ * height sits too high: its title off the top, a gap above the keyboard (seen on
+ * an iPhone, 2026-12-25). Android resizes the layout viewport itself, where this
+ * is a no-op.
  *
- * Height only, deliberately: the overlay is `position: fixed; inset: 0` and
- * body scroll is locked, so `offsetTop` stays ~0 and reading it would add
- * jitter for no gain. NOTE: verified in Chrome and by unit test, but not yet on
- * real iOS hardware — see the mobile checklist in README.
+ * `npm run smoke` types in every field with that keyboard faked
+ * (scripts/smoke-typing.mjs).
  *
  * One listener for the whole stack rather than one per dialog. As a per-Modal
  * effect, the inner dialog's cleanup removed the property while the outer sheet
@@ -241,14 +242,58 @@ function startViewportTracking(): void {
   // Left null so a later call retries rather than latching "tracked" — the
   // property is absent in jsdom and in older engines.
   if (!vv) return;
-  const apply = () =>
-    document.documentElement.style.setProperty("--sheet-h", `${vv.height}px`);
-  apply();
-  vv.addEventListener("resize", apply);
-  viewportCleanup = () => {
-    vv.removeEventListener("resize", apply);
-    document.documentElement.style.removeProperty("--sheet-h");
+  const { style } = document.documentElement;
+  const place = () => {
+    // Pinched in, the visible part is a window onto the sheet, not the space it
+    // has. The sheet stays put so you can look around it.
+    const zoomed = vv.scale > 1.01;
+    const height = zoomed ? vv.height * vv.scale : vv.height;
+    const top = zoomed ? 0 : vv.offsetTop;
+    const below = document.documentElement.clientHeight - top - height;
+    style.setProperty("--sheet-h", `${height}px`);
+    style.setProperty("--sheet-top", `${top}px`);
+    style.setProperty("--sheet-below", `${Math.max(0, below)}px`);
   };
+  const resize = () => {
+    place();
+    keepFieldInView(vv);
+  };
+  place();
+  vv.addEventListener("resize", resize);
+  vv.addEventListener("scroll", place);
+  viewportCleanup = () => {
+    vv.removeEventListener("resize", resize);
+    vv.removeEventListener("scroll", place);
+    style.removeProperty("--sheet-h");
+    style.removeProperty("--sheet-top");
+    style.removeProperty("--sheet-below");
+  };
+}
+
+/**
+ * Scroll the form so the box being typed in isn't left behind its Save bar when
+ * the keyboard shrinks it. By hand, because `scrollIntoView` would also slide
+ * the page, which is what the sheet is busy following.
+ */
+function keepFieldInView(vv: VisualViewport): void {
+  const field = document.activeElement;
+  if (!field || !mounted.some((dialog) => dialog.contains(field))) return;
+  let area = field.parentElement;
+  while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+    area = area.parentElement;
+  }
+  if (!area) return;
+  const edges = area.getBoundingClientRect();
+  // A small dialog scrolls in its overlay, which runs on under the keyboard.
+  const top = Math.max(edges.top, vv.offsetTop);
+  const bottom = Math.min(edges.bottom, vv.offsetTop + vv.height);
+  const box = field.getBoundingClientRect();
+  const spare = Math.min(8, Math.max(0, (bottom - top - box.height) / 2));
+  const above = box.top - spare - top;
+  const below = box.bottom + spare - bottom;
+  // The top wins when the box is taller than the room there is.
+  if (above < 0) area.scrollTop += above;
+  else if (below > 0) area.scrollTop += Math.min(below, above);
 }
 
 function stopViewportTracking(): void {
