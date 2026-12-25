@@ -3,6 +3,7 @@
 // How to add the app to the home screen, step by step, with a tab for each
 // device. Opened from the row on Home and in Settings, and from the icon steps.
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useHeldPress } from "../hooks/useHeldPress";
 import type { ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { appIconFor, type AppIconId } from "../utils/appearance";
@@ -91,6 +92,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
   const [detected] = useState(() => deviceKind());
   const [inSafari] = useState(() => isMobileSafari());
   const [device, setDevice] = useState<Device>(detected);
+  const { heldProps, release } = useHeldPress<Device>();
   const [closing, setClosing] = useState(false);
   const [exported, setExported] = useState<"no" | "yes" | "failed">("no");
   const ids = useId();
@@ -215,7 +217,11 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                 aria-controls={`${ids}-panel`}
                 tabIndex={d.id === device ? 0 : -1}
                 className="segments__tab"
-                onClick={() => setDevice(d.id)}
+                {...heldProps(d.id)}
+                onClick={() => {
+                  release();
+                  setDevice(d.id);
+                }}
                 onKeyDown={onTabKey}
               >
                 {d.label}

@@ -531,11 +531,18 @@ describe("tabs answer a tap at once (2026-12-24)", () => {
 
   it.each([
     [".tab", '.tab[aria-current="page"]', ".tab:active"],
+    [".tab", '.tab[aria-current="page"]', ".tab[data-held]"],
     [".segments__tab", '.segments__tab[aria-selected="true"]', ".segments__tab:active"],
+    [".segments__tab", '.segments__tab[aria-selected="true"]', ".segments__tab[data-held]"],
     [
       ".segments__tab",
       '.segments__tab[aria-selected="true"]::before',
       ".segments__tab:active::before",
+    ],
+    [
+      ".segments__tab",
+      '.segments__tab[aria-selected="true"]::before',
+      ".segments__tab[data-held]::before",
     ],
   ])("%s: %s looks the same as %s, with no fade or gray flash", (tab, selected, pressed) => {
     expect(declarations(selected)).not.toBe("");
