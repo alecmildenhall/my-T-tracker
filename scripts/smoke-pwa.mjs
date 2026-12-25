@@ -243,9 +243,10 @@ export async function checkRotation(browser, url) {
     await page.evaluate((shots) => localStorage.setItem(...shots), [
       SHOTS_KEY,
       JSON.stringify(
-        ["2026-12-02", "2026-12-09", "2026-12-16"].map((date, i) => ({
+        // Recent, so they are always inside the range Trends opens on.
+        [21, 14, 7].map((daysAgo, i) => ({
           id: `turn-${i}`,
-          date,
+          date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10),
           doseMg: 50 + i,
         })),
       ),
