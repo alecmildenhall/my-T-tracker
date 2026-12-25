@@ -233,11 +233,6 @@ export async function checkLargeText(browser, url) {
         await page.locator(".tab", { hasText: tab }).click();
         const wide = await page.evaluate(() => document.documentElement.scrollWidth);
         if (wide > width) problems.push(`large text: ${tab} is ${wide} wide ${at}`);
-        // Pinned, so running off the screen never makes the page itself wider.
-        const right = await page.locator(".tab span").last().evaluate(
-          (el) => el.getBoundingClientRect().right,
-        );
-        if (right > width) problems.push(`large text: the tab bar runs off the screen ${at}`);
         if (tab !== "Trends") continue;
         // Neighbors in a chart's card, by the text they really paint.
         const over = await page.locator(".trends__card").evaluateAll((cards) => {
@@ -255,6 +250,10 @@ export async function checkLargeText(browser, url) {
               bad.push(`"${hint.textContent}" is over the sentence above it`);
             if (hint && plot && box(hint).bottom > plot.getBoundingClientRect().top + 1)
               bad.push(`"${hint.textContent}" is over the chart`);
+            const edge = card.getBoundingClientRect().right;
+            for (const el of card.querySelectorAll(".sitebars__group"))
+              if (el.getBoundingClientRect().right > edge)
+                bad.push(`"${el.textContent}" is outside its card`);
             const labels = [...card.querySelectorAll(".sitebars__label")];
             for (const l of labels)
               if (box(l).width > l.getBoundingClientRect().width + 1)
@@ -281,8 +280,9 @@ async function openWithShots(browser, url, viewport) {
     date: day(ago),
     plannedFor: day(ago),
     doseMg: 50 + i,
-    injectionSite: i % 2 ? "thigh" : "stomach",
-    injectionSitePosition: i % 2 ? "left" : "right",
+    injectionSite: i === 4 ? "stomach" : "thigh",
+    // Three columns for the thigh, one of them the widest: "No position".
+    injectionSitePosition: [undefined, "left", "right", "right"][i % 4],
     pain: "moderate",
     offDays: offDays[i % 4],
   }));

@@ -2207,16 +2207,15 @@ select {
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  /* The gap and sides stay put as text grows, so its names keep the room. */
-  gap: 4px;
+  gap: 0.25rem;
   /* Never wider than the screen. After an iPhone is turned sideways and back,
      Safari can still size a fixed element for the sideways screen, which put
      Trends and Settings off the edge until the next tap. `100vw` follows the
      turn. No centering here: it would center in that leftover width. */
   max-width: 100vw;
   /* In line with the page's own content, and above the home bar. */
-  padding: 0.4rem max(20px, var(--safe-right)) max(0.4rem, var(--safe-bottom))
-    max(20px, var(--safe-left));
+  padding: 0.4rem max(1.25rem, var(--safe-right)) max(0.4rem, var(--safe-bottom))
+    max(1.25rem, var(--safe-left));
   border-top: 1px solid var(--border-subtle);
   /* Opaque, not translucent: content scrolls underneath and must not show
      through and reduce the labels' contrast. */
@@ -2238,7 +2237,7 @@ select {
   justify-content: center;
   gap: 3px;
   min-height: 52px; /* comfortable thumb target */
-  padding: 0.3rem 2px;
+  padding: 0.3rem 0.2rem;
   border: none;
   background: transparent;
   border-radius: var(--radius-md);
@@ -4070,6 +4069,7 @@ select {
 }
 
 .sitebars--places {
+  container-type: inline-size;
   --plot: 88px;
   grid-template-rows: auto auto;
   row-gap: 0;
@@ -4120,12 +4120,27 @@ select {
 .sitebars__sides {
   display: grid;
   grid-auto-flow: column;
-  /* Never narrower than a whole word, which ran into the next at large text. */
-  grid-auto-columns: minmax(min-content, 1fr);
+  grid-auto-columns: minmax(0, 1fr);
 }
 
 .sitebars--places .sitebars__group {
   border-radius: 0;
+}
+
+/* Large text: equal columns, but never narrower than a whole word, and the ones
+   that don't fit go on a second line. In rem, so no phone gets it at the usual
+   size. */
+@container (max-width: 14rem) {
+  .sitebars__sides {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 0.7rem;
+  }
+
+  .sitebars--places .sitebars__group {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
 }
 
 .sitebars--places .sitebars__bars {

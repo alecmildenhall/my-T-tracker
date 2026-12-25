@@ -53,7 +53,7 @@ import {
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { timingGroup } from "../utils/trendsGroup";
-import { groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
+import { groupReadout, groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 import { EmptyFieldsChart, EmptyOffDaysChart, EmptyTimingChart } from "./TrendsEmpty";
@@ -407,6 +407,11 @@ const TimingCard: React.FC<{
     },
   );
 
+  const readout = (p: TimingPoint) => {
+    const group = groups[points.indexOf(p)];
+    return group ? groupReadout(group, p.shot.id) : callout(p);
+  };
+
   // Answered dots draw over unanswered ones: a day's second shot is never
   // asked about mood, and its grey dot would hide the first one's color.
   const answered = (p: TimingPoint) => feltOff(p.shot) !== null;
@@ -487,8 +492,8 @@ const TimingCard: React.FC<{
           aria-valuetext={
             selected
               ? strips.length
-                ? `${callout(selected)} ${fieldsSentence(selected.shot, strips)}`
-                : callout(selected)
+                ? `${readout(selected)} ${fieldsSentence(selected.shot, strips)}`
+                : readout(selected)
               : "No shot selected"
           }
         >

@@ -37,6 +37,12 @@ export interface PinGroup {
   rows: { id: string; label: string; onOpen: (el: HTMLButtonElement) => void }[];
 }
 
+/** The same for a slider's spoken value: what they share, then the picked one. */
+export function groupReadout(group: PinGroup, id: string): string {
+  const label = group.rows.find((r) => r.id === id)?.label ?? "";
+  return `${group.title} ${label}${label.endsWith(".") ? "" : "."}`;
+}
+
 /**
  * For each shot, the callout it shares with the others drawn on exactly its
  * spot, or undefined when it has the spot to itself. Without it, only one of

@@ -572,6 +572,16 @@ describe("TrendsView — two shots on one spot", () => {
     }
   });
 
+  it.each(charts)("%s: a screen reader hears that there are two, and which is picked", (_, chart, says) => {
+    render(<Harness shots={pair()} />);
+    for (const [key, time] of [["End", "21:00"], ["ArrowLeft", "09:00"]]) {
+      fireEvent.keyDown(chart(), { key });
+      expect(chart().getAttribute("aria-valuetext")).toContain(
+        `${day}: 2 shots, ${says} ${formatTimeForDisplay(time)}`,
+      );
+    }
+  });
+
   it.each(charts)("%s: focus comes back to the row that opened the shot", async (id, chart) => {
     render(<Harness shots={pair()} />);
     fireEvent.keyDown(chart(), { key: "End" });
