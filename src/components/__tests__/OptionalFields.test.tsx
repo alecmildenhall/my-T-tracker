@@ -251,8 +251,23 @@ describe("History", () => {
     expect(screen.queryByText(/light|cramping/i)).toBeNull();
     rerender(<ShotListItem shot={shot} profile={BOTH} />);
     expect(
-      screen.getByText("Bleeding: light. Cramping: none."),
+      screen.getByText("Light menstrual bleeding and no cramping."),
     ).toBeInTheDocument();
+  });
+
+  // Everything else on the row is a sentence, so "Bleeding: none. Cramping:
+  // mild." read out of place (Alec, 2026-12-25). It says which bleeding, since
+  // the sentence before it can be about the shot site's.
+  it.each<[Partial<ShotEntry>, string]>([
+    [{ bleeding: "none", cramping: "mild" }, "No spotting or menstrual bleeding, and mild cramping."],
+    [{ bleeding: "none", cramping: "none" }, "No spotting, menstrual bleeding or cramping."],
+    [{ bleeding: "spotting", cramping: "severe" }, "Spotting and severe cramping."],
+    [{ bleeding: "heavy" }, "Heavy menstrual bleeding."],
+    [{ cramping: "none" }, "No cramping."],
+    [{ siteBleed: "drop", bleeding: "none" }, "Bled a drop at the shot site. No spotting or menstrual bleeding."],
+  ])("rows say the answers as a sentence: %j", (answers, line) => {
+    render(<ShotListItem shot={{ id: "a", date: "2026-06-01", ...answers }} profile={BOTH} />);
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   const shots: ShotEntry[] = [
