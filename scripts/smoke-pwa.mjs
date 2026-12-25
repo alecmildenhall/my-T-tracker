@@ -291,7 +291,9 @@ export async function checkRotation(browser, url) {
     }
 
     // The charts are drawn at a measured width. Measured a step late, they are
-    // painted once at the sideways width, and the page jumps.
+    // painted once at the width from before the turn, and the page jumps. Never
+    // measured again, they stay that width. Both leave a chart that does not
+    // fill the box it is drawn in. Nor may it run past its card.
     await page.evaluate((shots) => localStorage.setItem(...shots), [
       SHOTS_KEY,
       JSON.stringify(
@@ -306,36 +308,57 @@ export async function checkRotation(browser, url) {
     await page.reload({ waitUntil: "load" });
     await page.locator(".tab", { hasText: "Trends" }).click();
     await page.locator(".trends__card svg").first().waitFor();
+    // Each frame, a new IntersectionObserver reports the sizes the browser is
+    // about to paint: it runs after layout and after the charts have measured
+    // themselves. Asking for sizes from a script later is not the same: a turn
+    // can arrive in between, and the script then sees a width that was never
+    // painted. That failed about 1 run in 50 (2026-12-25).
     await page.evaluate(() => {
-      window.late = 0;
-      window.painted = 0;
-      const afterPaint = new MessageChannel();
-      afterPaint.port1.onmessage = () => {
-        for (const svg of document.querySelectorAll(".trends__card svg")) {
-          window.painted++;
-          const over =
-            svg.getBoundingClientRect().right -
-            svg.closest(".trends__card").getBoundingClientRect().right;
-          if (over > 1) window.late = Math.max(window.late, over);
-        }
-      };
+      window.off = 0;
+      window.past = 0;
+      window.paintedAt = null;
       const frame = () => {
-        afterPaint.port2.postMessage(0);
+        const charts = [...document.querySelectorAll(".trends__card svg")].map(
+          (svg) => [svg, svg.parentElement, svg.closest(".trends__card")],
+        );
+        const observer = new IntersectionObserver((entries) => {
+          observer.disconnect();
+          // A busy machine can deliver a later frame's sizes along with these.
+          // Mixing the two would compare a chart with its box before the turn.
+          const frameTime = entries[0].time;
+          const box = new Map(
+            entries
+              .filter((e) => e.time === frameTime)
+              .map((e) => [e.target, e.boundingClientRect]),
+          );
+          for (const [svg, parent, card] of charts) {
+            const off = Math.abs(box.get(svg).width - box.get(parent).width);
+            if (off > 1) window.off = Math.max(window.off, off);
+            const past = box.get(svg).right - box.get(card).right;
+            if (past > 1) window.past = Math.max(window.past, past);
+          }
+          window.paintedAt = entries[0].rootBounds.width;
+        });
+        for (const el of new Set(charts.flat())) observer.observe(el);
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
     for (const size of [sideways, upright, sideways, upright, sideways, upright]) {
       await page.setViewportSize(size);
-      await page.waitForTimeout(150);
+      // Not a fixed wait: a slow machine might not have painted the turn yet.
+      await page.waitForFunction((w) => window.paintedAt === w, size.width, {
+        timeout: TIMEOUT,
+      });
     }
-    const { late, painted } = await page.evaluate(() => ({
-      late: window.late,
-      painted: window.painted,
+    const { off, past } = await page.evaluate(() => ({
+      off: window.off,
+      past: window.past,
     }));
-    if (!painted) problems.push("rotation: no charts were checked while turning");
-    if (late)
-      problems.push(`rotation: a chart was painted ${Math.round(late)}px too wide`);
+    if (off)
+      problems.push(`rotation: a chart was painted ${Math.round(off)}px off its width`);
+    if (past)
+      problems.push(`rotation: a chart ran ${Math.round(past)}px past its card`);
     await page.locator(".tab", { hasText: "Home" }).click();
 
     await page.addStyleTag({
