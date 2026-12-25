@@ -7,6 +7,7 @@
 // smaller one that would drift from it — landing on the field that was tapped.
 import React, { useEffect, useRef, useState } from "react";
 import { isSiteBleed, type ShotEntry } from "../types/shot";
+import { CloseButton } from "./CloseButton";
 import { Modal, SHEET_EXIT_MS } from "./Modal";
 import { formatDateForDisplay, formatTimeForDisplay } from "../utils/datetime";
 import { daysFromPlanned, previousShotBefore } from "../utils/schedule";
@@ -204,14 +205,7 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
     >
       <div className="shot-details">
         <div className="shot-form__bar shot-form__bar--top">
-          <button
-            type="button"
-            className="shot-form__close"
-            onClick={close}
-            aria-label="Close"
-          >
-            ✕
-          </button>
+          <CloseButton onClick={close} />
           <h2
             id={HEADING_ID}
             className="shot-form__title"
