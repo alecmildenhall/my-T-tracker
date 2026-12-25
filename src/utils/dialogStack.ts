@@ -218,13 +218,14 @@ function releaseScrollLock(): void {
  * `--sheet-h` is its height, `--sheet-top` is how far down it starts, and
  * `--sheet-below` is how much of the page is hidden under it.
  *
- * iOS does two things when its keyboard opens. It covers the bottom of the page
- * without shrinking the layout viewport, so a full-height sheet would have its
- * Save button under the keyboard. And it slides the page up to show the box you
- * tapped, `position: fixed` elements included, so a sheet that is only the right
- * height sits too high: its title off the top, a gap above the keyboard (seen on
- * an iPhone, 2026-12-25). Android resizes the layout viewport itself, where this
- * is a no-op.
+ * A phone does two things when its keyboard opens. It covers the bottom of the
+ * page without shrinking the layout viewport, so a full-height sheet would have
+ * its Save button under the keyboard. And it slides the page up to show the box
+ * you tapped, `position: fixed` elements included, so a sheet that is only the
+ * right height sits too high: its title off the top, a gap above the keyboard
+ * (seen on an iPhone, 2026-12-25). iPhones do this, and Chrome on Android since
+ * version 108. A browser that shrinks the page instead reports no slide, and the
+ * sheet simply fits the smaller page.
  *
  * `npm run smoke` types in every field with that keyboard faked
  * (scripts/smoke-typing.mjs).
@@ -244,17 +245,23 @@ function startViewportTracking(): void {
   if (!vv) return;
   const { style } = document.documentElement;
   let shown = 0;
+  let slid = 0;
   const place = () => {
     // Pinched in, the visible part is a window onto the sheet, not the space it
-    // has. The sheet stays put so you can look around it.
+    // has, and `offsetTop` is where you are looking. So the sheet stays where it
+    // was, moving only if a keyboard opens or closes meanwhile.
     const zoomed = vv.scale > 1.01;
+    const page = document.documentElement.clientHeight;
     const height = zoomed ? vv.height * vv.scale : vv.height;
-    const top = zoomed ? 0 : vv.offsetTop;
-    const below = document.documentElement.clientHeight - top - height;
+    const top = zoomed
+      ? Math.min(slid, Math.max(0, page - height))
+      : vv.offsetTop;
+    const below = page - top - height;
     style.setProperty("--sheet-h", `${height}px`);
     style.setProperty("--sheet-top", `${top}px`);
     style.setProperty("--sheet-below", `${Math.max(0, below)}px`);
     shown = height;
+    slid = top;
   };
   const resize = () => {
     const before = shown;

@@ -3,14 +3,17 @@
 // screen is left floating in it with a gap underneath.
 // Run through scripts/smoke-pages.mjs (npm run smoke).
 //
-// An iPhone does two things when its keyboard opens: it covers the bottom of
-// the page without making the page shorter, and it slides everything up to show
-// the box you tapped, things pinned to the screen included. The log form
-// followed the first and not the second, so it sat too high: its title and ✕
-// off the top, and a gap above the keyboard (seen on an iPhone, 2026-12-25).
+// A phone does two things when its keyboard opens: it covers the bottom of the
+// page without making the page shorter, and it slides everything up to show the
+// box you tapped, things pinned to the screen included. The log form followed
+// the first and not the second, so it sat too high: its title and ✕ off the top,
+// and a gap above the keyboard (seen on an iPhone, 2026-12-25). Chrome on Android
+// has done the same since version 108:
+// https://developer.chrome.com/blog/viewport-resize-behavior
 //
-// No desktop browser has that keyboard, so what an iPhone reports about it
-// (`visualViewport`) is set by hand here. Everything measured is real.
+// No desktop browser has that keyboard, so what a phone reports about it
+// (`visualViewport`) is set by hand here. Everything measured is real. Some
+// Android browsers shrink the page instead, which is done here for real.
 
 import { chromium, devices } from "playwright";
 
@@ -23,6 +26,12 @@ const SCREENS = [
   { name: "small iPhone", width: 320, height: 568, above: 270, clock: 20, bar: 0 },
   { name: "iPhone on its side", width: 844, height: 390, above: 190, clock: 0, bar: 21 },
   { name: "iPad", width: 820, height: 1180, above: 760, clock: 24, bar: 20 },
+  { name: "Android", device: "Pixel 7", width: 412, height: 915, above: 540, clock: 0, bar: 24 },
+  { name: "Android, shrinking the page", device: "Pixel 7", shrinks: true, width: 412, height: 915, above: 540, clock: 0, bar: 0 },
+  // No keyboard on screen, so nothing covers the page.
+  { name: "computer", device: null, width: 1280, height: 800, above: 800, clock: 0, bar: 0 },
+  { name: "small window on a computer", device: null, width: 700, height: 420, above: 420, clock: 0, bar: 0 },
+  { name: "narrow window on a computer", device: null, width: 480, height: 700, above: 700, clock: 0, bar: 0 },
 ];
 
 const shot = (id, date) => ({
@@ -36,7 +45,7 @@ const shot = (id, date) => ({
   plannedFor: date, // so editing it asks about "Planned for" too
 });
 
-/** Lets the test open the keyboard and slide the page, as an iPhone would. */
+/** Lets the test open the keyboard and slide the page, as a phone would. */
 function fakeKeyboard() {
   const vv = window.visualViewport;
   const now = { height: null, offsetTop: 0, scale: 1 };
@@ -176,6 +185,21 @@ function scrollsByItself({ full, above }) {
   area.scrollTop += notes.bottom - room.bottom - 10;
   still("while typing low down in Notes", () => window.setVisible(145 + above / 20, 0));
 
+  // Pinching with the keyboard up must not drop the form back under the slide.
+  const sheet = document.querySelector(".dialog--sheet");
+  const pinch = (what, slide, change) => {
+    change();
+    const { top, bottom } = sheet.getBoundingClientRect();
+    if (top < slide - 1 || bottom > slide + above + 1)
+      wrong.push(`the form runs ${Math.round(top)} to ${Math.round(bottom)}, not inside ${slide} to ${slide + above}, ${what}`);
+  };
+  reset("Dose");
+  window.setVisible(above, 67);
+  pinch("zooming with the keyboard up", 67, () => window.setVisible(above / 1.5, 90, 1.5));
+  window.setVisible(full, 0);
+  window.setVisible(full / 1.5, 40, 1.5);
+  pinch("opening the keyboard zoomed in", 0, () => window.setVisible(above / 1.5, 40, 1.5));
+
   window.setVisible(full, 0);
   return wrong;
 }
@@ -208,12 +232,13 @@ export async function checkTyping(browser, url) {
 
 async function typeEverywhere(browser, url, screen) {
   const problems = new Set();
-  const { width, height, above } = screen;
+  const { width, height, above, device = "iPhone 13", shrinks } = screen;
+  const fake = device && !shrinks;
   const contexts = [];
   /** A phone with these shots on it, opened from the home screen. */
   const open = async (shots) => {
     const context = await browser.newContext({
-      ...devices["iPhone 13"],
+      ...(device ? devices[device] : {}),
       viewport: { width, height },
       defaultBrowserType: undefined,
       reducedMotion: "reduce",
@@ -226,7 +251,7 @@ async function typeEverywhere(browser, url, screen) {
       },
       [`${PREFIX}shots`, JSON.stringify(shots)],
     );
-    await context.addInitScript(fakeKeyboard);
+    if (fake) await context.addInitScript(fakeKeyboard);
     const opened = await context.newPage();
     const cdp = await context.newCDPSession(opened);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", {
@@ -237,7 +262,12 @@ async function typeEverywhere(browser, url, screen) {
   };
   let page = await open([shot("a", "2026-01-07"), shot("b", "2026-01-14")]);
 
-  const visible = (h, top) => page.evaluate(([a, b]) => window.setVisible(a, b), [h, top]);
+  const visible = async (h, top) => {
+    if (fake) return page.evaluate(([a, b]) => window.setVisible(a, b), [h, top]);
+    if (page.viewportSize().height === h) return;
+    await page.setViewportSize({ width, height: h });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  };
   const look = async (where, sheet, enough = 1000) => {
     // Matches the width where the form fills the screen (styles.css).
     const wrong = await page.evaluate(outOfPlace, {
@@ -248,7 +278,7 @@ async function typeEverywhere(browser, url, screen) {
     for (const w of wrong) problems.add(`typing (${screen.name}), ${where}: ${w}`);
   };
   // Not slid at all, a little (as in the report), and as far as it goes.
-  const slides = [0, 67, height - above];
+  const slides = fake ? [0, 67, height - above] : [0];
 
   /** Tap each text box, open the keyboard, and type, sliding between keys. */
   const typeIn = async (what, sheet, expected) => {
@@ -302,7 +332,7 @@ async function typeEverywhere(browser, url, screen) {
       for (const slide of slides) {
         await visible(height, 0);
         await field.focus();
-        // An iPhone brings the box you tapped to the middle of what is left.
+        // A phone brings the box you tapped to the middle of what is left.
         // Near the top of a page that can't scroll further, it slides less.
         const top = await field.evaluate(
           (el, middle) => {
@@ -339,8 +369,9 @@ async function typeEverywhere(browser, url, screen) {
 
   await openForm(page.getByRole("button", { name: "Log a shot" }));
   await typeIn("Log a shot", true, 8);
-  for (const w of await page.evaluate(scrollsByItself, { full: height, above }))
-    problems.add(`typing (${screen.name}), Log a shot: ${w}`);
+  if (fake)
+    for (const w of await page.evaluate(scrollsByItself, { full: height, above }))
+      problems.add(`typing (${screen.name}), Log a shot: ${w}`);
   await closeDialog();
 
   await openForm(page.getByRole("button", { name: /^Edit/ }).first());
