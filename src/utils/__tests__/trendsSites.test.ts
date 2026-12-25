@@ -280,9 +280,26 @@ describe("pain, lumps and soreness by site", () => {
       at("2026-11-11", "right", "thigh", { pain: "none", siteBleed: "more", afterLump: false, afterSoreness: "none" }),
     ];
     expect(siteHeadline(two, [pain, bled])).toBe(
-      "Pain was most common in your left thigh, and bleeding in your right thigh.",
+      "Pain was most common in your left thigh, and bleeding more than a drop in your right thigh.",
     );
     expect(siteHeadline(two, [lump, sore])).toBe("No shot site stood out for lumps or soreness.");
+  });
+
+  // Only that much is counted, so a shot site that always bleeds a drop is not
+  // the one named (Alec, 2026-12-25).
+  it("says how much bleeding the headline is about", () => {
+    const [pain, bled] = SITE_MEASURES;
+    const drops = ["04", "11", "18"].map((d) => at(`2026-11-${d}`, "left", "glute", { siteBleed: "drop" }));
+    const once = at("2026-11-07", "right", "glute", { siteBleed: "more", pain: "severe" });
+    expect(siteHeadline([...drops, { ...once, pain: undefined }], [pain, bled])).toBe(
+      "Bleeding more than a drop was most common in your right glute.",
+    );
+    expect(siteHeadline([...drops, once], [pain, bled])).toBe(
+      "Pain and bleeding more than a drop were most common in your right glute.",
+    );
+    expect(
+      siteHeadline(drops.concat(at("2026-11-07", "right", "glute", { siteBleed: "none", pain: "none" })), [pain, bled]),
+    ).toBe("No shot site stood out for pain or bleeding more than a drop.");
   });
 
   it("falls back to plain counts when there is only one site to compare", () => {

@@ -118,8 +118,11 @@ export interface SiteMeasure {
   id: "pain" | "bled" | "lump" | "sore";
   /** The key's label, and the bar's accessible name. */
   label: string;
-  /** "the most pain" — the noun in the headline. */
+  /** What the chart is about, in hints: "comparing pain and bleeding". */
   noun: string;
+  /** The headline's name for it, when `noun` would claim more than `counts`
+   *  counts. */
+  headline?: string;
   /** Whether that noun takes "were" on its own ("Lumps were", "Pain was"). */
   plural: boolean;
   /** "the injection pain question" — what a hint asks you to answer. */
@@ -157,6 +160,9 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     id: "bled",
     label: "Bled more than a drop",
     noun: "bleeding",
+    // Plain "bleeding" would leave out a shot site that always bleeds a drop
+    // (Alec, 2026-12-25).
+    headline: "bleeding more than a drop",
     plural: false,
     question: "shot site bleeding",
     colour: "var(--site-bled)",
@@ -289,6 +295,8 @@ const comparison = (ms: readonly SiteMeasure[]) =>
     ms.map((m) => m.noun),
   )} at each shot site`;
 
+const headlineNoun = (m: SiteMeasure) => m.headline ?? m.noun;
+
 const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
 /** With no answers at all: the chart or charts that will appear, and what to
@@ -373,14 +381,14 @@ export function siteHeadline(
     winners.set(key, [...(winners.get(key) ?? []), m]);
   }
   if (winners.size === 0) {
-    return `No shot site stood out for ${listJoin(ms.map((m) => m.noun), "or")}.`;
+    return `No shot site stood out for ${listJoin(ms.map(headlineNoun), "or")}.`;
   }
   // Measure first: "Pain was most common in your left thigh, and lumps and
   // soreness in your right glute." Groups follow the fixed measure order.
   const clauses = [...winners.entries()].map(([key, led], i) => {
     const site = used.find((u) => u.key === key)!;
     const where = site.noPosition ? `${site.label} shots with no position` : `your ${site.label}`;
-    const subject = listJoin(led.map((m) => m.noun));
+    const subject = listJoin(led.map(headlineNoun));
     if (i > 0) return `${subject} in ${where}`;
     const verb = led.length > 1 || led[0].plural ? "were" : "was";
     return `${capitalize(subject)} ${verb} most common in ${where}`;

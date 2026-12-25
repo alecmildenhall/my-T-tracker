@@ -994,7 +994,7 @@ describe("TrendsView — shot sites", () => {
     render(<Harness shots={sited} />);
     expect(
       screen.getByText(
-        "Pain was most common in your right glute, and bleeding in your left glute.",
+        "Pain was most common in your right glute, and bleeding more than a drop in your left glute.",
       ),
     ).toBeInTheDocument();
     expect(
