@@ -1849,6 +1849,8 @@ select {
 .dialog-overlay {
   position: fixed;
   inset: 0;
+  /* As on .tabbar: an iPhone can leave this at its sideways width. */
+  max-width: 100vw;
   background: var(--overlay);
   display: flex;
   align-items: center;
@@ -2179,8 +2181,11 @@ select {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.25rem;
-  max-width: 960px;
-  margin: 0 auto;
+  /* Never wider than the screen. After an iPhone is turned sideways and back,
+     Safari can still size a fixed element for the sideways screen, which put
+     Trends and Settings off the edge until the next tap. `100vw` follows the
+     turn. No centering here: it would center in that leftover width. */
+  max-width: 100vw;
   /* In line with the page's own content, and above the home bar. */
   padding: 0.4rem max(1.25rem, var(--safe-right)) max(0.4rem, var(--safe-bottom))
     max(1.25rem, var(--safe-left));
@@ -2188,6 +2193,14 @@ select {
   /* Opaque, not translucent: content scrolls underneath and must not show
      through and reduce the labels' contrast. */
   background: var(--bg-card);
+}
+
+/* The page's own column (.app-root). */
+@media (min-width: 960px) {
+  .tabbar {
+    max-width: 960px;
+    margin: 0 auto;
+  }
 }
 
 .tab {

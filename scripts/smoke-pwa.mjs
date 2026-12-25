@@ -211,6 +211,73 @@ export async function checkLargeText(browser, url) {
   return problems;
 }
 
+/**
+ * Turning an iPhone sideways and back could leave the tab bar as wide as the
+ * sideways screen, with Trends and Settings off the edge (seen 2026-12-24). The
+ * page itself was back to its right width: Safari kept the old size only for
+ * things pinned to the screen. Chrome never does that, so the leftover size is
+ * recreated here by pinning them to a box as wide as the sideways screen.
+ */
+export async function checkRotation(browser, url) {
+  const problems = [];
+  await guard("rotation", problems, async () => {
+    const upright = { width: 390, height: 844 };
+    const sideways = { width: 844, height: 390 };
+    const context = await browser.newContext({
+      ...devices["iPhone 13"],
+      viewport: upright,
+      defaultBrowserType: undefined,
+    });
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "load" });
+    await logButton(page).waitFor({ timeout: TIMEOUT });
+
+    const offScreen = async (when, selector) => {
+      const boxes = await page.locator(selector).evaluateAll((all) =>
+        all.map((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          return { name: el.textContent || el.className, left, right };
+        }),
+      );
+      if (!boxes.length) problems.push(`rotation: no ${selector} ${when}`);
+      const { width } = page.viewportSize();
+      for (const b of boxes)
+        if (b.left < 0 || b.right > width)
+          problems.push(
+            `rotation: "${b.name}" is off the screen ${when} (${b.left} to ${b.right} of ${width})`,
+          );
+    };
+
+    for (const size of [sideways, upright, sideways, upright]) {
+      await page.setViewportSize(size);
+      await offScreen(`at ${size.width} wide`, ".tab");
+    }
+
+    await page.addStyleTag({
+      content: `#root, body { width: ${sideways.width}px; transform: translateX(0); }`,
+    });
+    const pinnedTo = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position: fixed; left: 0; right: 0";
+      document.getElementById("root").append(probe);
+      const { width } = probe.getBoundingClientRect();
+      probe.remove();
+      return width;
+    });
+    if (pinnedTo !== sideways.width)
+      problems.push(`rotation: the leftover size was not recreated (${pinnedTo})`);
+    await offScreen("with the sideways size left over", ".tab");
+    await logButton(page).click();
+    await page.getByRole("dialog").waitFor();
+    await offScreen(
+      "with the sideways size left over",
+      ".dialog-overlay, .shot-form__close, .shot-form__save",
+    );
+    await context.close();
+  });
+  return problems;
+}
+
 /** One visit, then no network at all: it opens, saves a shot, and keeps it. */
 export async function checkOffline(browser, url) {
   const problems = [];
