@@ -9,6 +9,7 @@
 // no CDN request, which the privacy model requires. They're aria-hidden because
 // each button already carries a visible text label.
 import React from "react";
+import { useHeldPress } from "../hooks/useHeldPress";
 import type { View } from "../types/view";
 
 interface TabBarProps {
@@ -47,24 +48,31 @@ const TABS: { view: View; label: string; Icon: React.FC }[] = [
   { view: "settings", label: "Settings", Icon: SettingsIcon },
 ];
 
-export const TabBar: React.FC<TabBarProps> = ({ view, onNavigate }) => (
-  <nav className="tabbar" id="main-nav" aria-label="Main" tabIndex={-1}>
-    {TABS.map(({ view: target, label, Icon }) => {
-      const current = view === target;
-      return (
-        <button
-          key={target}
-          type="button"
-          className="tab"
-          // aria-current marks the active destination for screen readers; the
-          // accent colour alone would be a colour-only cue.
-          aria-current={current ? "page" : undefined}
-          onClick={() => onNavigate(target)}
-        >
-          <Icon />
-          <span>{label}</span>
-        </button>
-      );
-    })}
-  </nav>
-);
+export const TabBar: React.FC<TabBarProps> = ({ view, onNavigate }) => {
+  const { heldProps, release } = useHeldPress<View>();
+  return (
+    <nav className="tabbar" id="main-nav" aria-label="Main" tabIndex={-1}>
+      {TABS.map(({ view: target, label, Icon }) => {
+        const current = view === target;
+        return (
+          <button
+            key={target}
+            type="button"
+            className="tab"
+            // aria-current marks the active destination for screen readers; the
+            // accent colour alone would be a colour-only cue.
+            aria-current={current ? "page" : undefined}
+            {...heldProps(target)}
+            onClick={() => {
+              release();
+              onNavigate(target);
+            }}
+          >
+            <Icon />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+};

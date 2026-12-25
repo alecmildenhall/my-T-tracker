@@ -97,7 +97,12 @@ function outOfPlace({ sheet, phone, enough }) {
       wrong.push(`${name} is covered by something else`);
   };
   if (sheet) {
-    visible(overlay.querySelector(".shot-form__close"), "the ✕");
+    const close = overlay.querySelector(".sheet-close");
+    visible(close, "the ✕");
+    // How big the X itself looks, not the circle you tap: it was 10px across,
+    // easy to miss, and typed, so each phone's font drew its own.
+    const x = close.querySelector("svg path")?.getBoundingClientRect();
+    if (!(x?.width >= 12 && x.height >= 12)) wrong.push("the ✕ is too small to see easily");
     const save = overlay.querySelector(".shot-form__save");
     visible(save, "Save");
     const spare = box.bottom - save.getBoundingClientRect().bottom;

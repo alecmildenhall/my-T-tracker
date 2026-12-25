@@ -365,6 +365,46 @@ describe("theme tokens", () => {
       }
     });
 
+    it("shows the X that closes a sheet, and its circle, resting, hovered and pressed", () => {
+      // Alec asked if the X was clear enough (2026-12-25). The circle measured
+      // 1.15:1 in light and 1.36:1 in dark, so it didn't look like a button.
+      // He picked an X as dark as the title with the outline "Now" has.
+      const t = tokens(theme);
+      const sheet = hex(theme, "--bg-sheet");
+      // Each state is the base rule with that state's own declarations on top.
+      const painted = (state: string) => {
+        const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+        const of = (sel: string) =>
+          rules
+            .filter((m) => m[1].split(",").some((x) => x.trim() === sel))
+            .map((m) => m[2])
+            .join(";");
+        const decls = `${of(".sheet-close")};${state && of(`.sheet-close${state}`)}`;
+        const last = (prop: string) =>
+          [...decls.matchAll(new RegExp(`(?:^|[;\\s])${prop}:[^;]*var\\((--[\\w-]+)\\)`, "g"))].at(-1)?.[1];
+        const token = {
+          ink: last("color"),
+          ring: last("border(?:-color)?"),
+          fill: last("background"),
+        };
+        for (const [part, name] of Object.entries(token))
+          expect(name, `${part} ${state}`).toBeTruthy();
+        return {
+          ink: hex(theme, token.ink!),
+          ring: hex(theme, token.ring!),
+          fill: over(t[token.fill!], sheet),
+        };
+      };
+      for (const state of ["", ":hover", ":active"]) {
+        const { ink, ring, fill } = painted(state);
+        expect(contrast(ink, fill), `X ${state}`).toBeGreaterThanOrEqual(7);
+        expect(contrast(ring, sheet), `circle on the sheet ${state}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(painted("").ink, "as dark as the title").toBe(hex(theme, "--text"));
+      for (const state of [":hover", ":active"])
+        expect(painted(state), `${state} looks different`).not.toEqual(painted(""));
+    });
+
     it("3: keeps colors that share a chart, or a screen, apart (dataviz)", () => {
       // The two bars in each shot site chart sit side by side.
       for (const [x, y] of [["--site-pain", "--site-bled"], ["--site-lump", "--site-sore"], ["--bleeding-bar", "--cramping-bar"],
@@ -585,11 +625,18 @@ describe("tabs answer a tap at once (2026-12-24)", () => {
 
   it.each([
     [".tab", '.tab[aria-current="page"]', ".tab:active"],
+    [".tab", '.tab[aria-current="page"]', ".tab[data-held]"],
     [".segments__tab", '.segments__tab[aria-selected="true"]', ".segments__tab:active"],
+    [".segments__tab", '.segments__tab[aria-selected="true"]', ".segments__tab[data-held]"],
     [
       ".segments__tab",
       '.segments__tab[aria-selected="true"]::before',
       ".segments__tab:active::before",
+    ],
+    [
+      ".segments__tab",
+      '.segments__tab[aria-selected="true"]::before',
+      ".segments__tab[data-held]::before",
     ],
   ])("%s: %s looks the same as %s, with no fade or gray flash", (tab, selected, pressed) => {
     expect(declarations(selected)).not.toBe("");

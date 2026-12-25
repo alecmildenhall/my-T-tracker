@@ -63,6 +63,7 @@ import {
 } from "../utils/civilDate";
 import { newId } from "../utils/id";
 import type { ShotField } from "./ShotDetailsSheet";
+import { CloseButton } from "./CloseButton";
 import { SuggestionChips } from "./SuggestionChips";
 import { handOffFocus } from "../utils/focus";
 import { sortShots } from "../utils/shotQuery";
@@ -1658,16 +1659,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     // top-left — away from the thumb, so it isn't hit by accident.
     <form className="shot-form" onSubmit={handleSubmit} noValidate>
       <div className="shot-form__bar shot-form__bar--top">
-        {onDismiss && (
-          <button
-            type="button"
-            className="shot-form__close"
-            onClick={onDismiss}
-            aria-label={editingShot ? "Cancel editing" : "Close"}
-          >
-            ✕
-          </button>
-        )}
+        {onDismiss && <CloseButton onClick={onDismiss} />}
         {/* Where focus LANDS when the sheet opens, and where "Clear form" hands
             it back to.
 

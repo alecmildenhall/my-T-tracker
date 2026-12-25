@@ -721,7 +721,7 @@ describe("App — an interrupted entry is not lost", () => {
     fireEvent.change(notesField(), { target: { value: "should not land" } });
     const sheet = screen.getByRole("dialog");
     fireEvent.click(
-      within(sheet).getByRole("button", { name: "Cancel editing" }),
+      within(sheet).getByRole("button", { name: "Close" }),
     );
     fireEvent.click(within(sheet).getByRole("button", { name: "Update shot" }));
     await sheetGone();
@@ -1040,11 +1040,11 @@ describe("App — editing from History", () => {
     const hidden = screen.getByText("filtered out").closest("li")!;
     fireEvent.click(within(hidden).getByRole("button", { name: "Edit" }));
 
-    // "Cancel editing", not "Close" — the ✕ names what dismissing does, and in
-    // edit mode that is abandoning changes rather than closing a new entry.
+    // "Close" for an edit too, never "Cancel editing": closing keeps what was
+    // changed and brings it back next time, so nothing is canceled.
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
-        name: "Cancel editing",
+        name: "Close",
       }),
     );
     return sheetGone().then(() => {
@@ -3236,7 +3236,7 @@ describe("dismissing the first-run card", () => {
 
     const active = document.activeElement as HTMLElement;
     expect(active.closest(".shot-form")).not.toBeNull();
-    expect(active.className).not.toContain("shot-form__close");
+    expect(active.className).not.toContain("sheet-close");
     expect(
       JSON.parse(localStorage.getItem(STORAGE_KEYS.profile) ?? "{}").firstRunDone,
     ).toBe(true);

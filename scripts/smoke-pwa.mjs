@@ -136,7 +136,7 @@ export async function checkIPhone(browser, url) {
     await logButton(page).click();
     await page.getByRole("dialog").waitFor();
     await page.waitForTimeout(400);
-    await outside("the log sheet", ".shot-form__close, .shot-form__save");
+    await outside("the log sheet", ".sheet-close, .shot-form__save");
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "detached" });
 
@@ -379,7 +379,7 @@ export async function checkRotation(browser, url) {
     await page.getByRole("dialog").waitFor();
     await offScreen(
       "with the sideways size left over",
-      ".dialog-overlay, .shot-form__close, .shot-form__save",
+      ".dialog-overlay, .sheet-close, .shot-form__save",
     );
     await context.close();
   });
