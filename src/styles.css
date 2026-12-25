@@ -865,6 +865,10 @@ select {
 
 .shot-list-item__header {
   display: flex;
+  /* The pain label goes under the date when large text leaves no room beside
+     it, and Delete goes under Edit below. */
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 0.25rem;
@@ -1137,6 +1141,7 @@ select {
 
 .shot-list-item__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }

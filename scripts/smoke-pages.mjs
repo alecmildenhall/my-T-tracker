@@ -16,8 +16,8 @@
 // check exists to rule out; Pages answers it with a 404, and so does this.
 //
 // It also checks the parts that make it an app: that Chrome would install it,
-// that it opens and saves with the network off, and that a new version takes
-// over (scripts/smoke-pwa.mjs).
+// that it opens and saves with the network off, that a new version takes over,
+// and that a shot's card fits a very small phone (scripts/smoke-pwa.mjs).
 //
 // With a URL, it also checks the live page is the build in ./dist, so a deploy
 // that "succeeded" but still serves the previous version fails.
@@ -32,6 +32,7 @@ import {
   checkHardReload,
   checkInstallable,
   checkIPhone,
+  checkLargeText,
   checkMixedPublish,
   checkOffline,
   checkTwoTabs,
@@ -154,6 +155,7 @@ try {
 
   problems.push(...(await checkInstallable(url)));
   problems.push(...(await checkIPhone(browser, url)));
+  problems.push(...(await checkLargeText(browser, url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {
     // Local only: it needs a server that can publish a second version.
