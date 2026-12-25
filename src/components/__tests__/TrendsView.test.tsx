@@ -494,7 +494,7 @@ describe("TrendsView — callouts", () => {
       vi.restoreAllMocks();
     });
     render(<Harness shots={sited} />);
-    const site = screen.getByRole("button", { name: /^Right glute: moderate/ });
+    const site = screen.getByRole("button", { name: /^Right glute: .*pain/ });
     fireEvent.click(site);
     let placed = 0;
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
@@ -1083,14 +1083,14 @@ describe("TrendsView — shot sites", () => {
     expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
     // Each button names what its own chart shows, so nothing is said twice.
     const group = within(card).getByRole("button", {
-      name: "Right glute: moderate/severe pain 2 of 3 shots, bled more than a drop no shots.",
+      name: "Right glute: 2 of 3 shots had moderate or severe pain. No shots bled more than a drop.",
     });
     const below = within(card).getByRole("button", {
-      name: "Right glute: lump no shots, sore for days 2 of 2 shots.",
+      name: "Right glute: 2 of 2 shots were sore for days. No shots left a lump.",
     });
     // A tap on a site in either chart picks it in both, and says all four counts.
     const right =
-      "Right glute: moderate/severe pain 2 of 3 shots, bled more than a drop no shots, lump no shots, sore for days 2 of 2 shots.";
+      "Right glute: 2 of 3 shots had moderate or severe pain. 2 of 2 were sore for days. No shots bled more than a drop or left a lump.";
     fireEvent.click(below);
     expect(group).toHaveAttribute("aria-pressed", "true");
     expect(below).toHaveAttribute("aria-pressed", "true");
@@ -1110,7 +1110,7 @@ describe("TrendsView — shot sites", () => {
         shots={[...sited, { id: "g", date: "2026-12-09", injectionSite: "glute", pain: "none" }]}
       />,
     );
-    const bare = screen.getByRole("button", { name: /^Glute with no position: moderate/ });
+    const bare = screen.getByRole("button", { name: /^Glute with no position: .*pain/ });
     expect(bare.querySelector(".sitebars__label")).toHaveTextContent("No position");
     fireEvent.click(bare);
     expect(
@@ -1131,11 +1131,11 @@ describe("TrendsView — shot sites", () => {
     );
     const none = (name: RegExp) =>
       screen.getByRole("button", { name }).querySelector(".sitebars__none");
-    expect(none(/^Thigh: moderate/)).toHaveTextContent("None");
-    expect(none(/^Glute: moderate/)).toBeNull();
-    expect(none(/^Stomach: moderate/)).toBeNull();
+    expect(none(/^Thigh: .*pain/)).toHaveTextContent("None");
+    expect(none(/^Glute: .*pain/)).toBeNull();
+    expect(none(/^Stomach: .*pain/)).toBeNull();
     // Per chart: the glute had pain, but no lumps.
-    expect(none(/^Glute: lump/)).toHaveTextContent("None");
+    expect(none(/^Glute: .*lump/)).toHaveTextContent("None");
     expect(none(/^Stomach: no answers yet/)).toBeNull();
   });
 
@@ -1151,11 +1151,11 @@ describe("TrendsView — shot sites", () => {
       [...screen.getByRole("button", { name }).querySelectorAll(".sitebars__bar")].map((b) =>
         b.classList.contains("is-empty"),
       );
-    expect(bars("Glute: moderate/severe pain 1 of 1 shot.")).toEqual([false]);
-    expect(bars("Thigh: moderate/severe pain not answered.")).toEqual([true]);
+    expect(bars("Glute: 1 of 1 shot had moderate or severe pain.")).toEqual([false]);
+    expect(bars("Thigh: no answer for pain.")).toEqual([true]);
     // The latest shot, so its lump question comes with the next one.
     expect(bars("Glute: no answers yet.")).toEqual([true]);
-    expect(bars("Thigh: lump 1 of 1 shot.")).toEqual([false]);
+    expect(bars("Thigh: 1 of 1 shot left a lump.")).toEqual([false]);
   });
 
   it("works without a site: plain counts and a hint to add the site", () => {

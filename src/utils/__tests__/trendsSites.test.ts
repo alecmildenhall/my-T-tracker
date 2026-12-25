@@ -428,10 +428,10 @@ describe("siteReadout", () => {
 
   it("leaves out lumps and soreness for the latest shot, which can't have them yet", () => {
     expect(read(two, "left stomach")).toBe(
-      "Left stomach: moderate/severe pain no shots.",
+      "Left stomach: no shots had moderate or severe pain.",
     );
     expect(read(two, "right stomach")).toBe(
-      "Right stomach: moderate/severe pain no shots, lump no shots, sore for days no shots.",
+      "Right stomach: no shots had moderate or severe pain, left a lump or were sore for days.",
     );
   });
 
@@ -446,14 +446,14 @@ describe("siteReadout", () => {
       at("2026-12-17", "left", "stomach"),
     ];
     expect(read(shots, "left stomach")).toBe(
-      "Left stomach: moderate/severe pain no shots, lump not answered, sore for days not answered.",
+      "Left stomach: no shots had moderate or severe pain. No answer for lumps or soreness.",
     );
   });
 
   it("says not answered for pain on the latest shot, since its own form asked", () => {
     const shots = [two[0], at("2026-12-24", "left", "stomach")];
     expect(read(shots, "left stomach", ["pain"])).toBe(
-      "Left stomach: moderate/severe pain not answered.",
+      "Left stomach: no answer for pain.",
     );
   });
 
@@ -463,8 +463,8 @@ describe("siteReadout", () => {
       at("2026-12-17", "left", "stomach", { pain: "mild", time: "09:00" }),
       at("2026-12-17", "right", "stomach", { pain: "mild", time: "21:00" }),
     ];
-    expect(read(shots, "left stomach")).toBe("Left stomach: moderate/severe pain no shots.");
-    expect(read(shots, "right stomach")).toBe("Right stomach: moderate/severe pain no shots.");
+    expect(read(shots, "left stomach")).toBe("Left stomach: no shots had moderate or severe pain.");
+    expect(read(shots, "right stomach")).toBe("Right stomach: no shots had moderate or severe pain.");
   });
 
   it("leaves them out when the next shot came a day or two later, too soon to be asked", () => {
@@ -474,7 +474,34 @@ describe("siteReadout", () => {
       at(next, "right", "stomach", { pain: "mild" }),
     ];
     expect(read(logged("2026-12-19"), "left stomach", ["lump"])).toBe("Left stomach: no answers yet.");
-    expect(read(logged("2026-12-20"), "left stomach", ["lump"])).toBe("Left stomach: lump not answered.");
+    expect(read(logged("2026-12-20"), "left stomach", ["lump"])).toBe("Left stomach: no answer for lumps.");
+  });
+
+  it("gives each count its own sentence, and what no shot had last", () => {
+    const shots = [
+      at("2026-12-03", "left", "stomach", { pain: "severe", siteBleed: "none", ...settled }),
+      at("2026-12-10", "left", "stomach", { pain: "mild", siteBleed: "more", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "severe", siteBleed: "none", afterLump: false, afterSoreness: "week-plus" }),
+      at("2026-12-24", "right", "stomach", { pain: "mild" }),
+    ];
+    expect(read(shots, "left stomach", ["pain", "bled", "lump", "sore"])).toBe(
+      "Left stomach: 2 of 3 shots had moderate or severe pain. 1 of 3 bled more than a drop. 1 of 3 were sore for days. No shots left a lump.",
+    );
+  });
+
+  it("joins two answers with and only when they are about the same shots", () => {
+    const pair = (a: Partial<ShotEntry>, b: Partial<ShotEntry>) => [
+      at("2026-12-03", "left", "stomach", a),
+      at("2026-12-10", "left", "stomach", b),
+    ];
+    const ids = ["pain", "bled"];
+    expect(
+      read(pair({ pain: "severe", siteBleed: "more" }, { pain: "none", siteBleed: "none" }), "left stomach", ids),
+    ).toBe("Left stomach: 1 of 2 shots had moderate or severe pain and bled more than a drop.");
+    // One shot each: "and" would claim a single shot did both.
+    expect(
+      read(pair({ pain: "severe", siteBleed: "none" }, { pain: "none", siteBleed: "more" }), "left stomach", ids),
+    ).toBe("Left stomach: 1 of 2 shots had moderate or severe pain. 1 of 2 bled more than a drop.");
   });
 
   it("finds the next shot even when it has no shot site", () => {
@@ -483,6 +510,6 @@ describe("siteReadout", () => {
       at("2026-12-17", "left", "stomach", { pain: "mild" }),
       shot("2026-12-24"),
     ];
-    expect(read(shots, "left stomach", ["lump"])).toBe("Left stomach: lump not answered.");
+    expect(read(shots, "left stomach", ["lump"])).toBe("Left stomach: no answer for lumps.");
   });
 });
