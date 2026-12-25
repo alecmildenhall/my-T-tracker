@@ -1317,6 +1317,35 @@ describe("TrendsView — shot sites", () => {
     expect(lines.flat()).toEqual(names);
   });
 
+  // Counted in boxes: a wide one must not balance three narrow ones.
+  it.each([
+    [["arm:l", "hip:l", "stomach:l", "thigh:lr-"], [2, 2]],
+    [["glute:lr-", "stomach:lr", "thigh:lr"], [2, 1]],
+  ])("splits places of different widths evenly too: %j", (places, expected) => {
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    onTestFinished(() => spy.mockRestore());
+    const sides: Record<string, string | undefined> = { l: "left", r: "right" };
+    const { container } = render(
+      <Harness
+        shots={places.flatMap((p, i) => {
+          const [injectionSite, columns] = p.split(":");
+          return [...columns].map((c, j) => ({
+            id: `${i}${j}`,
+            date: `2026-11-${10 + i * 3 + j}`,
+            injectionSite,
+            injectionSitePosition: sides[c],
+            pain: "severe" as const,
+          }));
+        })}
+      />,
+    );
+    expect(
+      [...container.querySelectorAll('[data-chart="pain-bled"]')].map(
+        (l) => l.querySelectorAll(".sitebars__name").length,
+      ),
+    ).toEqual(expected);
+  });
+
   it("has no site hint when every site question has an answer", () => {
     render(<Harness shots={sited} />);
     expect(screen.queryByText(/at each shot site too/)).toBeNull();

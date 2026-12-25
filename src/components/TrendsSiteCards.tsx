@@ -61,7 +61,8 @@ function linesOf(places: SitePlace[], width: number): SitePlace[][] {
     : COLUMN;
   const fits = width ? Math.max(2, (width - SCALE) / column) : Infinity;
   // The best split of the places from each one on, worked out from the last.
-  // Fewest lines first; then the smallest sum of squares, which is the evenest.
+  // Fewest lines first; then the smallest sum of squared box counts, which is the
+  // evenest. Boxes and not columns: a wide one alone looks as left out.
   type Split = { lines: SitePlace[][]; unevenness: number };
   const from: Split[] = [];
   from[places.length] = { lines: [], unevenness: 0 };
@@ -69,13 +70,12 @@ function linesOf(places: SitePlace[], width: number): SitePlace[][] {
     let best: Split | undefined;
     for (let end = places.length; end > start; end--) {
       const line = places.slice(start, end);
-      const wide = columnsIn(line);
       // A place too wide for any line still gets one to itself.
-      if (wide > fits && line.length > 1) continue;
+      if (columnsIn(line) > fits && line.length > 1) continue;
       const rest = from[end];
       const split = {
         lines: [line, ...rest.lines],
-        unevenness: wide ** 2 + rest.unevenness,
+        unevenness: line.length ** 2 + rest.unevenness,
       };
       if (
         !best ||
