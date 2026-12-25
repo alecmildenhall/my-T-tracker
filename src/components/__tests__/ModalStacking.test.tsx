@@ -13,7 +13,7 @@
 // browser fact, checked with Playwright. A test asserting "the button beneath
 // cannot be clicked" would pass vacuously in jsdom for the wrong reason.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { Modal } from "../Modal";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
@@ -284,7 +284,7 @@ describe("a dialog opened from inside another one", () => {
     focusSpy.mockRestore();
   });
 
-  it("keeps --sheet-h alive while the outer sheet is still open", () => {
+  it("keeps --sheet-h alive while the outer sheet is still open", async () => {
     // As a per-Modal effect this had `#root`'s shape: the inner dialog's cleanup
     // removed the property, so an outer sheet lost its keyboard-aware height the
     // moment a confirm closed over it — putting the pinned Save button back
@@ -314,7 +314,7 @@ describe("a dialog opened from inside another one", () => {
     // Still tracking, not merely holding a stale value.
     fakeViewport.height = 420;
     act(() => listeners.resize?.());
-    expect(read()).toBe("420px");
+    await waitFor(() => expect(read()).toBe("420px"));
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(read()).toBe("");
