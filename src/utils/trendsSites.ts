@@ -299,25 +299,31 @@ const headlineNoun = (m: SiteMeasure) => m.headline ?? m.noun;
 
 const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
-/** Why a site has no answer to a question. "unanswered" is only for one the
- *  log sheet put to you: anything else reads as something you missed. */
-function blankReason(
+/** What to say for a question a site has no answers to, or null when it comes
+ *  with the next shot. "Not answered" is only for one the log sheet put to you:
+ *  for anything else it reads as something you missed. */
+function blankWords(
   shots: readonly ShotEntry[],
   key: string,
   m: SiteMeasure,
-): "unanswered" | "next shot" | "never asked" {
-  if (asksWhenLogged(m)) return "unanswered";
+): string | null {
+  if (asksWhenLogged(m)) return "not answered";
   const ordered = sortShots([...shots], "oldest");
-  let reason: "next shot" | "never asked" = "never asked";
+  let latest = false;
+  let soon = false;
   for (const [i, s] of ordered.entries()) {
     if (siteOf(s)?.key !== key) continue;
     const next = ordered[i + 1];
-    if (!next) reason = "next shot";
-    // A shot followed the same day, or too soon to tell how it settled, wasn't
-    // asked about when the next one was logged (see `settlingWasAsked`).
-    else if (previousShotQuestions(daysBetweenCivil(s.date, next.date)).lump) return "unanswered";
+    if (!next) latest = true;
+    else if (previousShotQuestions(daysBetweenCivil(s.date, next.date)).lump) {
+      return "not answered";
+    } else if (next.date !== s.date) soon = true;
   }
-  return reason;
+  if (latest) return null;
+  // Followed a day or two later, the question showed only if the next shot was
+  // logged late, which isn't recorded, so claim neither. Followed the same day,
+  // it never shows.
+  return soon ? "no answer yet" : "not asked";
 }
 
 /**
@@ -341,9 +347,9 @@ export function siteReadout(
       parts.push(`${label} ${countOfShots(st.yes, st.total)}`);
       continue;
     }
-    const why = blankReason(shots, site.key, m);
-    if (why === "next shot") later.push(m);
-    else parts.push(`${label} ${why === "unanswered" ? "not answered" : "not asked"}`);
+    const words = blankWords(shots, site.key, m);
+    if (words === null) later.push(m);
+    else parts.push(`${label} ${words}`);
   }
   const sentences = parts.length ? [`${parts.join(", ")}.`] : [];
   if (later.length) {

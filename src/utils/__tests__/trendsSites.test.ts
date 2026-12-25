@@ -471,13 +471,14 @@ describe("siteReadout", () => {
     expect(read(shots, "right stomach", ["lump", "sore"])).toMatch(/your next shot\.$/);
   });
 
-  it("says not asked when the next shot came too soon for its form to ask", () => {
+  it("doesn't claim either way when the next shot came a day or two later", () => {
+    // Logged as they happened, nobody was asked. Logged later, they were.
     const logged = (next: string) => [
       at("2026-12-10", "right", "thigh", { pain: "mild", ...settled }),
       at("2026-12-17", "left", "stomach", { pain: "mild" }),
       at(next, "right", "stomach", { pain: "mild" }),
     ];
-    expect(read(logged("2026-12-19"), "left stomach", ["lump"])).toBe("Left stomach: lump not asked.");
+    expect(read(logged("2026-12-19"), "left stomach", ["lump"])).toBe("Left stomach: lump no answer yet.");
     expect(read(logged("2026-12-20"), "left stomach", ["lump"])).toBe("Left stomach: lump not answered.");
   });
 
