@@ -51,20 +51,43 @@ const columnsIn = (places: readonly SitePlace[]) =>
 const labelClass = (label: string) =>
   `sitebars__label${longestWord(label) <= 8 ? " sitebars__label--whole" : ""}`;
 
-/** Whole places, split over as many lines as a narrow phone needs. With no
- *  width measured yet, one line. */
+/** Whole places, split over as few lines as a narrow phone needs, as evenly as
+ *  they go: four are two and two, since three and one left the last looking
+ *  like a mistake (Alec, 2026-12-25). Where they can't be even, the first lines
+ *  hold more. With no width measured yet, one line. */
 function linesOf(places: SitePlace[], width: number): SitePlace[][] {
   const column = places.some((p) => p.sites.some((s) => s.noPosition))
     ? COLUMN_NO_POSITION
     : COLUMN;
   const fits = width ? Math.max(2, (width - SCALE) / column) : Infinity;
-  const lines: SitePlace[][] = [[]];
-  for (const place of places) {
-    const line = lines[lines.length - 1];
-    if (line.length && columnsIn([...line, place]) > fits) lines.push([place]);
-    else line.push(place);
+  // The best split of the places from each one on, worked out from the last.
+  // Fewest lines first; then the smallest sum of squared box counts, which is the
+  // evenest. Boxes and not columns: a wide one alone looks as left out.
+  type Split = { lines: SitePlace[][]; unevenness: number };
+  const from: Split[] = [];
+  from[places.length] = { lines: [], unevenness: 0 };
+  for (let start = places.length - 1; start >= 0; start--) {
+    let best: Split | undefined;
+    for (let end = places.length; end > start; end--) {
+      const line = places.slice(start, end);
+      // A place too wide for any line still gets one to itself.
+      if (columnsIn(line) > fits && line.length > 1) continue;
+      const rest = from[end];
+      const split = {
+        lines: [line, ...rest.lines],
+        unevenness: line.length ** 2 + rest.unevenness,
+      };
+      if (
+        !best ||
+        split.lines.length < best.lines.length ||
+        (split.lines.length === best.lines.length && split.unevenness < best.unevenness)
+      ) {
+        best = split;
+      }
+    }
+    from[start] = best!;
   }
-  return lines;
+  return from[0].lines;
 }
 
 /** The columns inside each line of boxes, all as wide as on the widest line, so
