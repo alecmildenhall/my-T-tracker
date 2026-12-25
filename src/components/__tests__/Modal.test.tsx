@@ -6,8 +6,7 @@ import {
   fireEvent,
   act,
   cleanup,
-  configure,
-} from "@testing-library/react";
+  configure, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { Modal, SHEET_EXIT_MS } from "../Modal";
 
@@ -730,7 +729,7 @@ describe("Modal", () => {
     vi.restoreAllMocks();
   });
 
-  it("sizes itself to the visual viewport, so a keyboard can't cover it", () => {
+  it("sizes itself to the visual viewport, so a keyboard can't cover it", async () => {
     // iOS Safari keeps the layout viewport full height when the keyboard opens,
     // so a height:100% sheet would put its pinned Save button under the keyboard.
     // visualViewport.height is the space actually visible.
@@ -759,7 +758,7 @@ describe("Modal", () => {
     // Keyboard opens: the visible area shrinks and the sheet follows.
     fakeViewport.height = 420;
     act(() => listeners.resize?.());
-    expect(read()).toBe("420px");
+    await waitFor(() => expect(read()).toBe("420px"));
 
     // Cleared on close, so it never constrains a later dialog.
     unmount();

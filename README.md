@@ -182,7 +182,7 @@ BASE_PATH=/my-T-tracker/ npm run build
 BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
 ```
 
-`npm run smoke` also types in every text box in the app with a phone's keyboard faked, iPhone and Android, and on a computer with none (`scripts/smoke-typing.mjs`), and fails if a form leaves the part of the screen above it. Add new text boxes to it. **iPhones and Chrome on Android slide the whole page up for the keyboard, pinned things included**, so a new full-screen or pop-up form should use `Modal`, which follows it.
+`npm run smoke` also types in every text box in the app with a phone's keyboard faked, iPhone and Android, and on a computer with none (`scripts/smoke-typing.mjs`), and fails if a form leaves the part of the screen above it. Add new text boxes to it. **iPhones and Chrome on Android slide the whole page up for the keyboard, pinned things included**, so a new full-screen or pop-up form should use `Modal`, which follows it. On an iPhone it also stops that slide and moves with the keyboard (`src/utils/followKeyboard.ts`).
 
 After changing `--border-control` in `src/styles.css`, run `npm run edges` to redraw the cards' pencil edge (`src/edges/`) and commit it. The edge is a picture because the filter that used to draw it made turning a phone stutter: an SVG filter on a whole card is worked out again whenever the card changes size. It is a PNG because Safari draws an SVG again for every repeat of a side, which made Trends slow to turn and slow to open. Chrome is fast either way, so check changes to it in WebKit too.
 
