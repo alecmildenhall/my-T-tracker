@@ -322,6 +322,46 @@ describe("theme tokens", () => {
       }
     });
 
+    it("shows the X that closes a sheet, and its circle, resting, hovered and pressed", () => {
+      // Alec asked if the X was clear enough (2026-12-25). The circle measured
+      // 1.15:1 in light and 1.36:1 in dark, so it didn't look like a button.
+      // He picked an X as dark as the title with the outline "Now" has.
+      const t = tokens(theme);
+      const sheet = hex(theme, "--bg-sheet");
+      // Each state is the base rule with that state's own declarations on top.
+      const painted = (state: string) => {
+        const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+        const of = (sel: string) =>
+          rules
+            .filter((m) => m[1].split(",").some((x) => x.trim() === sel))
+            .map((m) => m[2])
+            .join(";");
+        const decls = `${of(".sheet-close")};${state && of(`.sheet-close${state}`)}`;
+        const last = (prop: string) =>
+          [...decls.matchAll(new RegExp(`(?:^|[;\\s])${prop}:[^;]*var\\((--[\\w-]+)\\)`, "g"))].at(-1)?.[1];
+        const token = {
+          ink: last("color"),
+          ring: last("border(?:-color)?"),
+          fill: last("background"),
+        };
+        for (const [part, name] of Object.entries(token))
+          expect(name, `${part} ${state}`).toBeTruthy();
+        return {
+          ink: hex(theme, token.ink!),
+          ring: hex(theme, token.ring!),
+          fill: over(t[token.fill!], sheet),
+        };
+      };
+      for (const state of ["", ":hover", ":active"]) {
+        const { ink, ring, fill } = painted(state);
+        expect(contrast(ink, fill), `X ${state}`).toBeGreaterThanOrEqual(7);
+        expect(contrast(ring, sheet), `circle on the sheet ${state}`).toBeGreaterThanOrEqual(3);
+      }
+      expect(painted("").ink, "as dark as the title").toBe(hex(theme, "--text"));
+      for (const state of [":hover", ":active"])
+        expect(painted(state), `${state} looks different`).not.toEqual(painted(""));
+    });
+
     it("3: gives soreness a color of its own, apart from bleeding (dataviz)", () => {
       // Both were violet, on the same Trends screen, meaning two things. The
       // site chart's three colors must also stay apart from each other.

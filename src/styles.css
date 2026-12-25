@@ -2598,7 +2598,8 @@ select {
   font-size: 1.05rem;
 }
 
-.shot-form__close {
+/* The X on every full-screen sheet (CloseButton.tsx). */
+.sheet-close {
   flex: none;
   /* Apple HIG minimum tap target, matching every other control in the app. */
   width: 44px;
@@ -2607,34 +2608,36 @@ select {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 1rem;
-  line-height: 1;
+  /* As dark as the title, with the outline "Now" has, so it reads as a button. */
+  border: 1px solid var(--border-control);
+  background: var(--bg-card);
+  color: var(--text);
+  padding: 0;
   cursor: pointer;
-  font-family: inherit;
   transition:
-    color 0.15s ease,
     border-color 0.15s ease,
     background-color 0.15s ease,
     transform 0.08s ease;
 }
 
+.sheet-close svg {
+  /* Grows with larger text, as far as the circle has room for. */
+  width: clamp(24px, 1.5rem, 32px);
+  aspect-ratio: 1;
+}
+
 @media (hover: hover) {
-  .shot-form__close:hover {
-    color: var(--text);
+  .sheet-close:hover {
     border-color: var(--accent);
     background: var(--surface-subtle);
   }
 }
-.shot-form__close:active {
-  color: var(--text);
+.sheet-close:active {
   border-color: var(--accent);
   background: var(--surface-subtle);
   transform: scale(0.97);
 }
-.shot-form__close:focus-visible {
+.sheet-close:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
