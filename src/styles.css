@@ -5163,10 +5163,6 @@ select {
   margin-top: 1.3rem;
 }
 
-.siterows__headline {
-  margin-top: 1.1rem;
-}
-
 .trends__card--sites .siterows__headline + .trends__key,
 .trends__emptychart + .trends__emptychart {
   margin-top: 0.85rem;
