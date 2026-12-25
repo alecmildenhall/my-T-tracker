@@ -1,5 +1,36 @@
-import { describe, expect, it } from "vitest";
-import { monthTicks } from "../trendsChart";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { monthTicks, useWidth } from "../trendsChart";
+
+describe("useWidth", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("has the new width in the same step as the resize, before the page is painted", () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let width = 760;
+    const el = document.createElement("div");
+    Object.defineProperty(el, "clientWidth", { get: () => width });
+    const { result } = renderHook(() => useWidth<HTMLDivElement>());
+    act(() => result.current[0](el));
+    expect(result.current[1]).toBe(760);
+
+    width = 306;
+    // Outside act(), which would finish any late render for us.
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+    resized();
+    expect(result.current[1]).toBe(306);
+  });
+});
 
 const t = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 // A wide pixel scale, so no tick is skipped for crowding.
