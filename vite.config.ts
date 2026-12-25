@@ -16,10 +16,9 @@ const fingerprint = (file: string) =>
 // so it can be stamped into data exports without hand-syncing a second copy.
 // https://vite.dev/config/
 export default defineConfig({
-  // The path the app is served under. GitHub Pages serves it from
-  // /my-T-tracker/, and the deploy workflow sets BASE_PATH to say so; left
-  // unset, everything (dev, preview, tests) serves from the root as before.
-  // scripts/smoke-pages.mjs loads a real build under the Pages path to check it.
+  // The path the app is served under: the root, on its own domain. Set
+  // BASE_PATH to host it under a sub-path instead, such as /my-T-tracker/.
+  // scripts/smoke-pages.mjs loads a real build under that path to check it.
   base: process.env.BASE_PATH || '/',
   plugins: [
     react(),

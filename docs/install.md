@@ -1,6 +1,6 @@
 # Add the app to the home screen
 
-T Tracker opens in a browser at **https://alecmildenhall.github.io/my-T-tracker/**. It works best from the home screen: it opens with one tap, works offline, and keeps your shots saved.
+T Tracker opens in a browser at **https://my-t-tracker.com**. It works best from the home screen: it opens with one tap, works offline, and keeps your shots saved.
 
 The app is totally private. There's no account and no shared data, so your shots are only saved on your device.
 
