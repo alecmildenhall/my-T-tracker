@@ -67,7 +67,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     // Timing points s2–s4: bleeding light, spotting, spotting; cramping
     // moderate, unanswered, severe (a tie, so no "mostly").
     for (const [id, sentence, levels] of [
-      ["bleeding", "Bleeding logged before 3 of 3 shots, mostly spotting.", ["Spotting", "Light", "Heavy"]],
+      ["bleeding", "Spotting or menstrual bleeding logged before 3 of 3 shots, mostly spotting.", ["Spotting", "Light", "Heavy"]],
       ["cramping", "Cramping logged before 2 of 2 shots.", ["Mild", "Moderate", "Severe"]],
     ] as const) {
       const g = strip(s, id);
@@ -129,7 +129,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(
       screen.getByText(
-        "Answer the bleeding and cramping questions when you log a shot to see bleeding and cramping here.",
+        "Answer the bleeding and cramping questions when you log a shot to see spotting or menstrual bleeding and cramping here.",
       ),
     ).toBeInTheDocument();
   });
@@ -311,20 +311,20 @@ describe("Trends — the mood and energy columns", () => {
 describe("Trends — bleeding and cramping without a rhythm", () => {
   const card = () => screen.getByRole("slider", { name: /bleeding and cramping/i });
 
-  it("gets its own scrubbable card, led by a sentence per field, strips labelled 'before each shot'", () => {
+  it("gets its own scrubbable card, led by a sentence per field, each strip labelled", () => {
     render(<Harness profile={{ ...none, ...both }} />);
     const s = card();
     const section = s.closest("section") as HTMLElement;
     // s1–s4: bleeding none, light, spotting, heavy; cramping none, moderate,
     // unanswered, severe.
     expect(section.querySelector(".trends__headline")!.textContent).toBe(
-      "Bleeding logged before 3 of 4 shots. Cramping logged before 2 of 3 shots.",
+      "Spotting or menstrual bleeding logged before 3 of 4 shots. Cramping logged before 2 of 3 shots.",
     );
     expect(
-      within(section).getByText("Tap or drag along the chart to see bleeding and cramping for a particular shot."),
+      within(section).getByText("Tap or drag along the chart to see a particular shot."),
     ).toBeInTheDocument();
-    expect(within(strip(s, "bleeding") as HTMLElement).getByText("Bleeding before each shot")).toBeInTheDocument();
-    expect(within(strip(s, "cramping") as HTMLElement).getByText("Cramping before each shot")).toBeInTheDocument();
+    expect(within(strip(s, "bleeding") as HTMLElement).getByText("Spotting or menstrual bleeding")).toBeInTheDocument();
+    expect(within(strip(s, "cramping") as HTMLElement).getByText("Cramping")).toBeInTheDocument();
     // Every shot is a column, with no planned date needed: s1–s4, bleeding
     // none/light/spotting/heavy → 3 bars.
     expect(strip(s, "bleeding")!.querySelectorAll("[data-bar]")).toHaveLength(3);
@@ -389,7 +389,7 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     render(<Harness list={list} profile={{ ...none, ...both }} />);
     expect(
       screen.getByText(
-        "A chart of your bleeding and cramping before each shot appears here once you answer the bleeding and cramping questions when you log a shot.",
+        "A chart of your spotting or menstrual bleeding and cramping before each shot appears here once you answer the bleeding and cramping questions when you log a shot.",
       ),
     ).toBeInTheDocument();
   });

@@ -8,7 +8,7 @@
 import React, { useRef, useState } from "react";
 import { PinLane } from "./TrendsPin";
 import { useWidth } from "./trendsChart";
-import { useDismiss, restAboveBoxes, overlaps, BAR_HINT, useLane } from "./trendsCallout";
+import { useDismiss, restAboveBoxes, lineToClear, overlaps, BAR_HINT, useLane } from "./trendsCallout";
 import type { ShotEntry } from "../types/shot";
 import {
   measureSentence,
@@ -294,13 +294,15 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
               setHeadlineCovered(overlaps(box, headlineRef.current));
               setKeyCovered(overlaps(box, keyRef.current));
             },
-            rest: (_left, _w, h) =>
-              restAboveBoxes(
+            rest: (_left, _w, h) => {
+              const line = lineToClear(tapped(), h);
+              return restAboveBoxes(
                 laneRef.current,
-                tapped()?.closest(".sitebars"),
-                tapped()?.closest(".sitebars__place"),
+                line,
+                line?.querySelector(".sitebars__group.is-selected")?.closest(".sitebars__place"),
                 h,
-              ),
+              );
+            },
           }
         }
       />

@@ -60,7 +60,7 @@ export const StripRows: React.FC<{
   ticks: readonly { x: number; label: string }[];
   cursorX: number | null;
   selectedId: string | null;
-  /** On its own card, each strip is labelled "Bleeding before each shot".
+  /** On its own card, each strip is labelled with its name.
    *  Under the timing dots it isn't: a sentence above the strip names it. */
   labelled: boolean;
 }> = ({ fields, shots, xs, width, gutter, padRight, ticks, cursorX, selectedId, labelled }) => {

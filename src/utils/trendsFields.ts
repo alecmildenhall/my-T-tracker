@@ -120,7 +120,8 @@ export function fieldsSentence(shot: ShotEntry, defs: readonly OptionalFieldDef[
 
 /**
  * The sentence above a strip, leading with the field (Alec, 2026-12-20: never
- * "You logged"): "Bleeding logged before 14 of 26 shots, mostly spotting."
+ * "You logged"): "Spotting or menstrual bleeding logged before 14 of 26 shots,
+ * mostly spotting."
  * Counts only the shots that answered it; names the most common answer only
  * when one answer leads. `null` when nobody answered it.
  */
@@ -136,14 +137,14 @@ export function fieldSummary(
   const logged = levels.filter((l) => l > 0);
   if (logged.length === 0) {
     const of = n === 1 ? "1 shot" : `any of ${n} shots`;
-    return `No ${def.name.toLowerCase()} logged before ${of}.`;
+    return `No ${def.chartName.toLowerCase()} logged before ${of}.`;
   }
   const counts = [1, 2, 3].map((lv) => logged.filter((l) => l === lv).length);
   const most = Math.max(...counts);
   const leaders = counts.flatMap((c, i) => (c === most ? [i + 1] : []));
   const mostly =
     leaders.length === 1 ? `, mostly ${def.answers[leaders[0]].label.toLowerCase()}` : "";
-  return `${def.name} logged before ${logged.length} of ${n} ${shotsWord(n)}${mostly}.`;
+  return `${def.chartName} logged before ${logged.length} of ${n} ${shotsWord(n)}${mostly}.`;
 }
 
 export type SegmentTone = "top" | "rest";
@@ -191,31 +192,32 @@ export function offDaysSegments(tally: OffDaysTally): OffDaysSegment[] {
   return segs;
 }
 
-/**
- * A strip's name. Under the timing dots a shot is picked, so "this shot" is
- * clear (Alec kept it); on the card without a rhythm there is no picked shot
- * to point at, so each bar is "each shot".
- */
+/** A strip's name, on the card without a rhythm. The headline above it already
+ *  says "before", and there is no room for that here on a phone. */
 export function stripLabel(def: OptionalFieldDef): string {
-  return `${def.name} before each shot`;
+  return def.chartName;
 }
 
 const andList = (a: string[]) =>
   a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
 
+/** The questions as the log sheet words them, and what the charts call them. */
+const asked = (defs: readonly OptionalFieldDef[]) =>
+  andList(defs.map((d) => d.name.toLowerCase()));
+const charted = (defs: readonly OptionalFieldDef[]) =>
+  andList(defs.map((d) => d.chartName.toLowerCase()));
+
 /** "Answer the cramping question when you log a shot to see cramping here." —
  *  under a chart, for a field that is on but has no answer in view. Worded
  *  like every other hint: what to do when you log a shot, then what you get. */
 export function waitingLine(defs: readonly OptionalFieldDef[]): string {
-  const names = andList(defs.map((d) => d.name.toLowerCase()));
   const q = defs.length > 1 ? "questions" : "question";
-  return `Answer the ${names} ${q} when you log a shot to see ${names} here.`;
+  return `Answer the ${asked(defs)} ${q} when you log a shot to see ${charted(defs)} here.`;
 }
 
 /** The fields card with nothing to draw: names the chart, like the other
  *  empty cards. */
 export function emptyFieldsLine(defs: readonly OptionalFieldDef[]): string {
-  const names = andList(defs.map((d) => d.name.toLowerCase()));
   const q = defs.length > 1 ? "questions" : "question";
-  return `A chart of your ${names} before each shot appears here once you answer the ${names} ${q} when you log a shot.`;
+  return `A chart of your ${charted(defs)} before each shot appears here once you answer the ${asked(defs)} ${q} when you log a shot.`;
 }
