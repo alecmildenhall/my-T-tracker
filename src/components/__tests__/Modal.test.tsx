@@ -737,8 +737,8 @@ describe("Modal", () => {
     const listeners: Record<string, () => void> = {};
     const fakeViewport = {
       height: 800,
+      width: 390,
       offsetTop: 0,
-      scale: 1,
       addEventListener: (type: string, fn: () => void) => {
         listeners[type] = fn;
       },
@@ -768,9 +768,9 @@ describe("Modal", () => {
   describe("when the visible part of the page moves", () => {
     const listeners: Record<string, () => void> = {};
     const fakeViewport = {
+      width: 390,
       height: 800,
       offsetTop: 0,
-      scale: 1,
       addEventListener: (type: string, fn: () => void) => {
         listeners[type] = fn;
       },
@@ -779,8 +779,9 @@ describe("Modal", () => {
       },
     };
     const root = document.documentElement.style;
-    const show = () => {
-      Object.assign(fakeViewport, { height: 800, offsetTop: 0, scale: 1 });
+    const show = (page = 390) => {
+      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(page);
+      Object.assign(fakeViewport, { width: page, height: 800, offsetTop: 0 });
       vi.stubGlobal("visualViewport", fakeViewport);
       return render(
         <Modal labelledBy="v" onClose={vi.fn()} variant="sheet">
@@ -806,19 +807,25 @@ describe("Modal", () => {
       // Zoomed in, the visible part is a window onto the sheet. Following it
       // would shrink the sheet and drag it along under the finger.
       show();
-      Object.assign(fakeViewport, { height: 400, offsetTop: 120, scale: 2 });
+      Object.assign(fakeViewport, { width: 195, height: 400, offsetTop: 120 });
       act(() => listeners.resize?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("800px");
       expect(root.getPropertyValue("--sheet-top")).toBe("0px");
     });
 
-    it("fills the screen when a phone shows the whole page zoomed out", () => {
-      // Android's "Desktop site" lays the page out wide and shrinks it to fit,
-      // so its scale sits below 1 without anyone pinching.
-      show();
-      Object.assign(fakeViewport, { height: 2176, offsetTop: 0, scale: 0.42 });
+    it("tells a page shown small to fit from one you pinched", () => {
+      // Android's "Desktop site" lays the page out 980 wide and shows it all, so
+      // its scale rests at 0.42, and pinching to 0.84 is still below 1.
+      show(980);
+      Object.assign(fakeViewport, { width: 980, height: 2176 });
       act(() => listeners.resize?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
+
+      Object.assign(fakeViewport, { width: 490, height: 1088, offsetTop: 500 });
+      act(() => listeners.resize?.());
+      act(() => listeners.scroll?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
     });
   });
 

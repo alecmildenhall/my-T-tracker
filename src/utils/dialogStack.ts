@@ -246,16 +246,19 @@ function startViewportTracking(): void {
   const { style } = document.documentElement;
   let shown = 0;
   let slid = 0;
+  let zoomed = false;
   const place = () => {
     // Pinched in, the visible part is a window onto the sheet, not the space it
     // has, and `offsetTop` is where you are looking. So the sheet stays where it
     // was, moving only if a keyboard opens or closes meanwhile.
-    const zoomed = vv.scale > 1.01;
-    const page = document.documentElement.clientHeight;
+    //
+    // Zoom is how much of the page's width is showing. Not `vv.scale`: Android's
+    // "Desktop site" shows the whole page small, so it rests well below 1.
+    const { clientWidth, clientHeight: page } = document.documentElement;
+    const zoom = Math.max(1, clientWidth / vv.width);
+    zoomed = zoom > 1.01;
     // Without the zoom, so the start of a pinch doesn't look like a keyboard.
-    // Below 1 is a page shown smaller to fit, like Android's "Desktop site",
-    // where the height is already right.
-    const height = vv.height * Math.max(1, vv.scale);
+    const height = vv.height * zoom;
     const top = zoomed
       ? Math.min(slid, Math.max(0, page - height))
       : vv.offsetTop;
@@ -266,20 +269,21 @@ function startViewportTracking(): void {
     shown = height;
     slid = top;
   };
-  const resize = () => {
+  // One answer to both events, since either can bring the news of a keyboard.
+  const follow = () => {
     const before = shown;
     const field = fieldInView();
     place();
     // Only when a keyboard took space away: the form stays where it was put
     // when the keyboard closes, or while you pinch to zoom.
-    if (field && shown < before - 1 && vv.scale <= 1.01) keepInView(field, vv);
+    if (field && shown < before - 1 && !zoomed) keepInView(field, vv);
   };
   place();
-  vv.addEventListener("resize", resize);
-  vv.addEventListener("scroll", place);
+  vv.addEventListener("resize", follow);
+  vv.addEventListener("scroll", follow);
   viewportCleanup = () => {
-    vv.removeEventListener("resize", resize);
-    vv.removeEventListener("scroll", place);
+    vv.removeEventListener("resize", follow);
+    vv.removeEventListener("scroll", follow);
     style.removeProperty("--sheet-h");
     style.removeProperty("--sheet-top");
     style.removeProperty("--sheet-below");

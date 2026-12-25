@@ -23,10 +23,10 @@ const TIMEOUT = 15_000;
 /** Screen sizes, and how much of each stays visible above the keyboard. */
 const SCREENS = [
   { name: "iPhone", width: 390, height: 844, above: 461, clock: 47, bar: 34 },
-  { name: "small iPhone", width: 320, height: 568, above: 270, clock: 20, bar: 0 },
+  { name: "small iPhone", slideFirst: true, width: 320, height: 568, above: 270, clock: 20, bar: 0 },
   { name: "iPhone on its side", width: 844, height: 390, above: 190, clock: 0, bar: 21 },
   { name: "iPad", width: 820, height: 1180, above: 760, clock: 24, bar: 20 },
-  { name: "Android", device: "Pixel 7", width: 412, height: 915, above: 540, clock: 0, bar: 24 },
+  { name: "Android", device: "Pixel 7", slideFirst: true, width: 412, height: 915, above: 540, clock: 0, bar: 24 },
   { name: "Android, shrinking the page", device: "Pixel 7", shrinks: true, width: 412, height: 915, above: 540, clock: 0, bar: 0 },
   // No keyboard on screen, so nothing covers the page.
   { name: "computer", device: null, width: 1280, height: 800, above: 800, clock: 0, bar: 0 },
@@ -46,18 +46,21 @@ const shot = (id, date) => ({
 });
 
 /** Lets the test open the keyboard and slide the page, as a phone would. */
-function fakeKeyboard() {
+function fakeKeyboard(slideFirst) {
   const vv = window.visualViewport;
   const now = { height: null, offsetTop: 0, scale: 1 };
   Object.defineProperty(vv, "height", { get: () => now.height ?? window.innerHeight });
   Object.defineProperty(vv, "offsetTop", { get: () => now.offsetTop });
   Object.defineProperty(vv, "scale", { get: () => now.scale });
+  Object.defineProperty(vv, "width", { get: () => window.innerWidth / now.scale });
   window.setVisible = (height, offsetTop, scale = 1) => {
     const resized = now.height !== height;
     const slid = now.offsetTop !== offsetTop;
     Object.assign(now, { height, offsetTop, scale });
-    if (resized) vv.dispatchEvent(new Event("resize"));
-    if (slid) vv.dispatchEvent(new Event("scroll"));
+    // Nothing promises which of the two a phone sends first.
+    const events = [resized && "resize", slid && "scroll"].filter(Boolean);
+    if (slideFirst) events.reverse();
+    for (const name of events) vv.dispatchEvent(new Event(name));
   };
 }
 
@@ -259,7 +262,7 @@ async function typeEverywhere(browser, url, screen) {
       },
       [`${PREFIX}shots`, JSON.stringify(shots)],
     );
-    if (fake) await context.addInitScript(fakeKeyboard);
+    if (fake) await context.addInitScript(fakeKeyboard, screen.slideFirst);
     const opened = await context.newPage();
     const cdp = await context.newCDPSession(opened);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", {
@@ -285,8 +288,9 @@ async function typeEverywhere(browser, url, screen) {
     });
     for (const w of wrong) problems.add(`typing (${screen.name}), ${where}: ${w}`);
   };
-  // Not slid at all, a little (as in the report), and as far as it goes.
-  const slides = fake ? [0, 67, height - above] : [0];
+  // Slid a little (as in the report), not at all, and as far as it goes. A slide
+  // comes first, while the form hasn't yet been scrolled for the keyboard.
+  const slides = fake ? [67, 0, height - above] : [0];
 
   /** Tap each text box, open the keyboard, and type, sliding between keys. */
   const typeIn = async (what, sheet, expected) => {
