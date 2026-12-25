@@ -2246,7 +2246,8 @@ select {
   font-weight: 550;
   cursor: pointer;
   /* Changes at once, with no fade: a tab answers a tap the moment it is
-     touched (:active below), in place of the iPhone's own gray flash. */
+     touched (:active below), in place of the iPhone's own gray flash, and
+     stays lit until it is the selected one ([data-held], useHeldPress). */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -2258,6 +2259,7 @@ select {
 /* The active tab is marked by aria-current for assistive tech; colour + a soft
    fill are the visual half of the same signal. */
 .tab[aria-current="page"],
+.tab[data-held],
 .tab:active {
   color: var(--accent);
   background: var(--accent-soft);
@@ -3449,6 +3451,7 @@ select {
 
 /* Its fill and pencil edge are with the other drawn edges, further down. */
 .segments__tab[aria-selected="true"],
+.segments__tab[data-held],
 .segments__tab:active {
   color: var(--text);
   font-weight: 700;
@@ -4364,6 +4367,7 @@ select {
    one. The bold text and the edge carry it as well as the fill, which is
    faint on its own. */
 .segments__tab[aria-selected="true"]::before,
+.segments__tab[data-held]::before,
 .segments__tab:active::before,
 .secondary-button.filters-on::before {
   content: "";
@@ -4408,6 +4412,7 @@ select {
 
 /* The selected tab sits on a soft pill. */
 .tab[aria-current="page"],
+.tab[data-held],
 .tab:active {
   border-radius: 999px;
 }
