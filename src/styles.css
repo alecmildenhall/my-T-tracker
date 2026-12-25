@@ -104,8 +104,8 @@
   /* The fill of a selected tab, and of Filters while a filter is on. */
   --selected: #fffdf9;
   /* The cards' pencil edge, drawn in --border-control: npm run edges. */
-  --card-edge: url("./edges/light-18.svg");
-  --row-edge: url("./edges/light-10.svg");
+  --card-edge: url("./edges/light-18.png");
+  --row-edge: url("./edges/light-10.png");
 }
 
 :root[data-theme="dark"] {
@@ -173,8 +173,8 @@
   /* The cards' background, slightly lighter. Not exactly theirs: the pencil
      filter draws --bg-card with a purple tint. */
   --selected: #2e2a26;
-  --card-edge: url("./edges/dark-18.svg");
-  --row-edge: url("./edges/dark-10.svg");
+  --card-edge: url("./edges/dark-18.png");
+  --row-edge: url("./edges/dark-10.png");
 }
 
 *,
@@ -215,6 +215,12 @@ html {
      doesn't. No effect where scrollbars are overlays (phones, macOS by
      default), since there is no width to reserve. */
   scrollbar-gutter: stable;
+
+  /* Text keeps its size when a phone is turned. Left alone, iPhone enlarges
+     some of it sideways, so headings changed size in the middle of the turn.
+     Pinch zoom and the browser's own text size setting still work. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* The same declaration again, at a selector that wins.
@@ -232,7 +238,9 @@ html {
 /* The space a phone's clock, home bar and rounded corners take, when the page
    runs edge to edge (viewport-fit=cover in index.html). Zero on other screens. */
 :root {
-  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-top-now: env(safe-area-inset-top, 0px);
+  /* An iPhone can forget it after a turn, so src/utils/safeTop.ts remembers. */
+  --safe-top: max(var(--safe-top-now), var(--safe-top-seen, 0px));
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -2224,9 +2232,9 @@ select {
   font-size: 0.68rem;
   font-weight: 550;
   cursor: pointer;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
+  /* Changes at once, with no fade: a tab answers a tap the moment it is
+     touched (:active below), in place of the iPhone's own gray flash. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .tab svg {
@@ -2236,7 +2244,8 @@ select {
 
 /* The active tab is marked by aria-current for assistive tech; colour + a soft
    fill are the visual half of the same signal. */
-.tab[aria-current="page"] {
+.tab[aria-current="page"],
+.tab:active {
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -3414,10 +3423,13 @@ select {
   font-size: 0.95rem;
   color: var(--text-muted);
   cursor: pointer;
+  /* Answers a tap by looking selected at once, like the tab bar. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Its fill and pencil edge are with the other drawn edges, further down. */
-.segments__tab[aria-selected="true"] {
+.segments__tab[aria-selected="true"],
+.segments__tab:active {
   color: var(--text);
   font-weight: 700;
 }
@@ -4293,9 +4305,10 @@ select {
 
 /* A picture cut into corners and sides, never the #rough filter: that is worked
    out again for every pixel of a card that changes size, which held the page
-   back when a phone was turned. The numbers match scripts/draw-card-edge.mjs:
-   33px corners in a picture drawn 4 times as large, 3px of it outside the
-   card. */
+   back when a phone was turned. And a PNG, never an SVG: Safari draws an SVG
+   again for every repeat of a side, which was slower still. The numbers match
+   scripts/draw-card-edge.mjs: 33px corners in a picture drawn 3 times as large,
+   3px of it outside the card. */
 .first-shot-card::before,
 .settings-section::before,
 .trends__card::before,
@@ -4306,12 +4319,12 @@ select {
   inset: 0;
   pointer-events: none;
   border: 1.7px solid transparent;
-  border-image: var(--card-edge) 132 / 33px / 3px round;
+  border-image: var(--card-edge) 99 / 33px / 3px round;
 }
 
 /* Shot rows have tighter corners, so their own drawing. */
 .shot-list-item::before {
-  border-image: var(--row-edge) 132 / 33px / 3px round;
+  border-image: var(--row-edge) 99 / 33px / 3px round;
 }
 
 /* Small enough for the filter (defined in index.html), which draws this and
@@ -4331,6 +4344,7 @@ select {
    one. The bold text and the edge carry it as well as the fill, which is
    faint on its own. */
 .segments__tab[aria-selected="true"]::before,
+.segments__tab:active::before,
 .secondary-button.filters-on::before {
   content: "";
   position: absolute;
@@ -4373,7 +4387,8 @@ select {
 }
 
 /* The selected tab sits on a soft pill. */
-.tab[aria-current="page"] {
+.tab[aria-current="page"],
+.tab:active {
   border-radius: 999px;
 }
 

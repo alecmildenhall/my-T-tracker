@@ -67,6 +67,11 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // Large enough to keep the cards' pencil edge (src/edges) inside the
+    // stylesheet, so a card is never on screen for a moment without it.
+    assetsInlineLimit: 6 * 1024,
+  },
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },

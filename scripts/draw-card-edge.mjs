@@ -1,14 +1,19 @@
-// Draws the cards' pencil edge (src/edges/*.svg) in each theme's
+// Draws the cards' pencil edge (src/edges/*.png) in each theme's
 // --border-control, for each corner radius a card can have.
 //
 //   npm run edges
 //
 // The edge is a picture and not an SVG filter because a filter is worked out
 // pixel by pixel again whenever a card changes size, which made turning a phone
-// stutter. The browser cuts the picture into corners and sides (border-image in
-// styles.css) and repeats the sides, so the line is still where a slice ends.
+// stutter. And it is pixels and not an SVG because Safari draws an SVG again for
+// every repeat of a side, which made Trends slow to turn and slow to open
+// (measured in WebKit, 2026-12-24). The browser cuts the picture into corners
+// and sides (border-image in styles.css) and repeats the sides, so the line is
+// still where a slice ends.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
+import { chromium } from "playwright";
 
 const PAD = 3; // room for the line to wander outside the card
 const RADII = [18, 10]; // --radius-lg and --radius-md
@@ -16,7 +21,7 @@ const CORNER = 33; // PAD + 30: past the rounded part
 const SIDE = 180; // the length that repeats
 const INSET = PAD + 0.85; // the middle of a 1.7px line
 const SIZE = 2 * CORNER + SIDE;
-const SCALE = 4; // drawn large, so it stays sharp on a 3x phone screen
+const SCALE = 3; // one picture pixel per pixel of a 3x phone screen
 
 // Fixed bumps per side, so every run draws the same edge.
 const wander = (seed) => (d) =>
@@ -59,12 +64,60 @@ function draw(radius) {
   const quarter = (Math.PI * radius) / 2;
   const points = [];
   const side = straight + quarter;
-  // Closer together round the corners, which would show flat stretches. The
-  // files stay under 4 KB, so Vite keeps them inside the stylesheet.
+  // Closer together round the corners, which would show flat stretches.
   for (let d = 0; d < 4 * side; d += d % side < straight - 2 ? 5 : 1.7)
     points.push(pointAt(d, radius, straight, quarter));
   return `M${points.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}Z`;
 }
+
+// One color at 16 strengths, which keeps a file to a few KB.
+function png(size, strengths, color) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([4, 3], 8); // 4 bits a pixel, looked up in a palette
+  const row = 1 + Math.ceil(size / 2);
+  const rows = Buffer.alloc(row * size);
+  strengths.forEach((a, i) => {
+    const x = i % size;
+    const level = Math.round(a / 17);
+    rows[Math.floor(i / size) * row + 1 + (x >> 1)] |= x % 2 ? level : level << 4;
+  });
+  const levels = Array.from({ length: 16 }, (_, i) => i);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("PLTE", Buffer.from(color.slice(1).repeat(16), "hex")),
+    chunk("tRNS", Buffer.from(levels.map((i) => i * 17))),
+    chunk("IDAT", deflateSync(rows, { level: 9 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+/** How strongly the line covers each pixel, 0 to 255. */
+const strengthsOf = (path) =>
+  page.evaluate(
+    ({ path, size, scale }) => {
+      const canvas = new OffscreenCanvas(size, size);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+      ctx.lineWidth = 1.7;
+      ctx.lineJoin = "round";
+      ctx.stroke(new Path2D(path));
+      const { data } = ctx.getImageData(0, 0, size, size);
+      return Array.from({ length: size * size }, (_, i) => data[i * 4 + 3]);
+    },
+    { path, size: SIZE * SCALE, scale: SCALE },
+  );
 
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const dir = new URL("../src/edges/", import.meta.url);
@@ -74,7 +127,8 @@ for (const theme of ["light", "dark"]) {
   const color = block.match(/--border-control:\s*(#\w+)/)[1];
   for (const radius of RADII)
     writeFileSync(
-      new URL(`${theme}-${radius}.svg`, dir),
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE * SCALE}" height="${SIZE * SCALE}" viewBox="0 0 ${SIZE} ${SIZE}"><path d="${draw(radius)}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linejoin="round"/></svg>\n`,
+      new URL(`${theme}-${radius}.png`, dir),
+      png(SIZE * SCALE, await strengthsOf(draw(radius)), color),
     );
 }
+await browser.close();

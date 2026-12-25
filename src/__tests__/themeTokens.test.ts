@@ -269,9 +269,15 @@ describe("theme tokens", () => {
       )?.[1];
       expect(radius, `${card} radius`).toBeDefined();
       const edge = tokens(theme)[token(`${card}::before`, "border-image")!];
-      expect(edge).toBe(`url("./edges/${theme}-${radius}.svg")`);
-      const svg = readFileSync(`${process.cwd()}/src/edges/${theme}-${radius}.svg`, "utf8");
-      expect(svg.match(/stroke="(#\w+)"/)?.[1]).toBe(hex(theme, "--border-control"));
+      expect(edge).toBe(`url("./edges/${theme}-${radius}.png")`);
+      // Pixels, not an SVG: Safari draws an SVG again for every repeat of a
+      // side, which made Trends about three times as slow to appear and to turn.
+      const png = readFileSync(`${process.cwd()}/src/edges/${theme}-${radius}.png`);
+      expect(png.subarray(1, 4).toString()).toBe("PNG");
+      const palette = png.indexOf("PLTE") + 4;
+      expect(`#${png.subarray(palette, palette + 3).toString("hex")}`).toBe(
+        hex(theme, "--border-control"),
+      );
     });
 
     it("1: keeps pain words readable on the chips and pills they sit on (4.5:1)", () => {
@@ -509,5 +515,38 @@ describe.each(THEMES)("a selected tab and a filter that is on, in %s mode", (the
     expect(contrast(token(decls, "border"), fill)).toBeGreaterThanOrEqual(3);
     const number = token(ruleWith(".filter-count", "color"), "color");
     expect(contrast(number, fill)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("tabs answer a tap at once (2026-12-24)", () => {
+  const css = readFileSync(`${process.cwd()}/src/styles.css`, "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const declarations = (selector: string) =>
+    [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter((m) => m[1].split(",").some((s) => s.trim() === selector))
+      .map((m) => m[2].replace(/\s+/g, " ").trim())
+      .join(" ");
+
+  it.each([
+    [".tab", '.tab[aria-current="page"]', ".tab:active"],
+    [".segments__tab", '.segments__tab[aria-selected="true"]', ".segments__tab:active"],
+    [
+      ".segments__tab",
+      '.segments__tab[aria-selected="true"]::before',
+      ".segments__tab:active::before",
+    ],
+  ])("%s: %s looks the same as %s, with no fade or gray flash", (tab, selected, pressed) => {
+    expect(declarations(selected)).not.toBe("");
+    expect(declarations(pressed)).toBe(declarations(selected));
+    expect(declarations(tab)).not.toMatch(/transition/);
+    expect(declarations(tab)).toMatch(/-webkit-tap-highlight-color: transparent/);
+  });
+
+  it("keeps text the same size when an iPhone is turned", () => {
+    expect(declarations(":root") + declarations("html")).toMatch(
+      /-webkit-text-size-adjust: 100%/,
+    );
   });
 });

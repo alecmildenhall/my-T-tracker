@@ -140,6 +140,21 @@ export async function checkIPhone(browser, url) {
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "detached" });
 
+    // Turned sideways, where there is no clock, and back. An iPhone can go on
+    // saying there is none (seen 2026-12-24).
+    const sideways = { top: 0, bottom: 21, left: 47, right: 47 };
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: sideways });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(100);
+    const gap = await page.evaluate(
+      () => getComputedStyle(document.querySelector(".app-root")).paddingTop,
+    );
+    if (gap !== "24px") problems.push(`iPhone: ${gap} above the page sideways`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(100);
+    await outside("Home after a turn", ".greeting");
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("radio", { name: "Notebook" }).check();
     await page.waitForTimeout(100);
