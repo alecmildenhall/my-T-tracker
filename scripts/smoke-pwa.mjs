@@ -306,34 +306,40 @@ export async function checkRotation(browser, url) {
     await page.reload({ waitUntil: "load" });
     await page.locator(".tab", { hasText: "Trends" }).click();
     await page.locator(".trends__card svg").first().waitFor();
+    // Each frame, a new IntersectionObserver reports the sizes the browser is
+    // about to paint: it runs after layout and after the charts have measured
+    // themselves. Asking for sizes from a script later is not the same: a turn
+    // can arrive in between, and the script then sees a width that was never
+    // painted. That failed about 1 run in 50 (2026-12-25).
     await page.evaluate(() => {
       window.late = 0;
-      window.painted = 0;
-      const afterPaint = new MessageChannel();
-      afterPaint.port1.onmessage = () => {
-        for (const svg of document.querySelectorAll(".trends__card svg")) {
-          window.painted++;
-          const over =
-            svg.getBoundingClientRect().right -
-            svg.closest(".trends__card").getBoundingClientRect().right;
-          if (over > 1) window.late = Math.max(window.late, over);
-        }
-      };
+      window.paintedAt = null;
       const frame = () => {
-        afterPaint.port2.postMessage(0);
+        const pairs = [...document.querySelectorAll(".trends__card svg")].map(
+          (svg) => [svg, svg.closest(".trends__card")],
+        );
+        const observer = new IntersectionObserver((entries) => {
+          observer.disconnect();
+          const box = new Map(entries.map((e) => [e.target, e.boundingClientRect]));
+          for (const [svg, card] of pairs) {
+            const over = box.get(svg).right - box.get(card).right;
+            if (over > 1) window.late = Math.max(window.late, over);
+          }
+          window.paintedAt = entries[0].rootBounds.width;
+        });
+        for (const el of new Set(pairs.flat())) observer.observe(el);
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
     for (const size of [sideways, upright, sideways, upright, sideways, upright]) {
       await page.setViewportSize(size);
-      await page.waitForTimeout(150);
+      // Not a fixed wait: a slow machine might not have painted the turn yet.
+      await page.waitForFunction((w) => window.paintedAt === w, size.width, {
+        timeout: TIMEOUT,
+      });
     }
-    const { late, painted } = await page.evaluate(() => ({
-      late: window.late,
-      painted: window.painted,
-    }));
-    if (!painted) problems.push("rotation: no charts were checked while turning");
+    const late = await page.evaluate(() => window.late);
     if (late)
       problems.push(`rotation: a chart was painted ${Math.round(late)}px too wide`);
     await page.locator(".tab", { hasText: "Home" }).click();
