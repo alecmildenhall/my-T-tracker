@@ -419,6 +419,60 @@ describe("TrendsView — callouts", () => {
     ).toBe("490px"); // 10px clear of the third line, at 500
   });
 
+  // The other chart can be scrolled off the screen, so the callout goes to the
+  // one that was tapped, and moves when the same site is tapped in the other.
+  it("rests a shot site callout above whichever of the two charts was tapped", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const chart = this.closest(".sitebars");
+        const top = chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0;
+        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    render(
+      <Harness
+        shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
+      />,
+    );
+    const charts = [...document.querySelectorAll(".sitebars--places")];
+    expect(charts.length).toBe(2);
+    const tap = (chart: Element) => {
+      fireEvent.click(within(chart as HTMLElement).getByRole("button", { name: /^Right glute:/ }));
+      return screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top;
+    };
+    expect(tap(charts[1])).toBe("290px"); // 10px clear of the lower chart, at 300
+    expect(tap(charts[0])).toBe("90px");
+    expect(tap(charts[1])).toBe("290px");
+  });
+
+  // It lands on the lower chart's key, which showed as half a line of text.
+  it("hides the lower chart's key while the callout is on it, and only then", () => {
+    render(
+      <Harness
+        shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
+      />,
+    );
+    const [upper, lower] = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
+    const key = within(lower.closest<HTMLElement>(".trends__card")!).getByText("Lump");
+    const tap = (chart: HTMLElement) =>
+      fireEvent.click(within(chart).getByRole("button", { name: /^Right glute:/ }));
+    expect(key).toBeVisible();
+    tap(lower);
+    expect(key).not.toBeVisible();
+    tap(upper);
+    expect(key).toBeVisible();
+    tap(lower);
+    const site = within(lower).getByRole("button", { name: /^Right glute:/ });
+    site.focus();
+    fireEvent.keyDown(site, { key: "Escape" });
+    expect(key).toBeVisible();
+  });
+
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
     render(<Harness shots={yearOfShots} />);
     const bar = screen.getByRole("button", { name: /^Right before: 1 of 2 shots/ });

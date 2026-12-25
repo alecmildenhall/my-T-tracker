@@ -80,8 +80,11 @@ const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* ----------------------------------------------------- with nothing to draw */
 
-const Key: React.FC<{ measures: readonly SiteMeasure[] }> = ({ measures }) => (
-  <ul className="trends__key">
+const Key: React.FC<{ measures: readonly SiteMeasure[]; hidden?: boolean }> = ({
+  measures,
+  hidden = false,
+}) => (
+  <ul className="trends__key" style={hidden ? { visibility: "hidden" } : undefined}>
     {measures.map((m) => (
       <li key={m.id}>
         <span className="trends__swatch" style={{ background: m.colour }} />
@@ -167,10 +170,15 @@ export const EmptySiteChart: React.FC<{
 
 export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => {
   const [picked, setPicked] = useState<string | null>(null);
+  // Which of the two charts it was tapped in: both mark the shot site, but the
+  // callout rests by this one, since the other can be off the screen.
+  const [pickedIn, setPickedIn] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement | null>(null);
   const [laneW, attachLane, laneRef] = useLane();
   useDismiss(cardRef, picked !== null, () => setPicked(null));
-  const tapped = () => cardRef.current?.querySelector(".sitebars__group.is-selected") ?? null;
+  const tapped = () =>
+    cardRef.current?.querySelector(`[data-chart="${pickedIn}"] .sitebars__group.is-selected`) ??
+    null;
   const sited = shots.filter((s) => siteOf(s) !== null);
   const offered = measuresOffered(sited.length ? sited : shots, shots);
   const outlines = (forShots?: readonly ShotEntry[]) =>
@@ -271,6 +279,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         pick={
           sel && {
             cx: 0,
+            at: pickedIn ?? undefined,
             anchor: () => tapped()?.querySelector(".sitebars__bars") ?? null,
             text: text(sel, ms),
             rest: (_left, _w, h) =>
@@ -292,10 +301,18 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
                   <p className="trends__headline siterows__headline">
                     {siteHeadline(sited, chart)}
                   </p>
-                  <Key measures={chart} />
+                  {/* The callout for this row lands on the key, and says in
+                      words what it would. Its room stays, so nothing moves. */}
+                  <Key
+                    measures={chart}
+                    hidden={
+                      pickedIn === chart[0].id &&
+                      line.some((p) => p.sites.some((site) => site.key === picked))
+                    }
+                  />
                 </>
               )}
-              <div className="sitebars sitebars--places">
+              <div className="sitebars sitebars--places" data-chart={chart[0].id}>
                 <div className="sitebars__axis" aria-hidden="true">
                   <span>All shots</span>
                   <span>Half</span>
@@ -325,7 +342,10 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
                               aria-pressed={on}
                               // Only what this chart shows. The callout has the rest.
                               aria-label={text(site, chart)}
-                              onClick={() => setPicked(site.key)}
+                              onClick={() => {
+                                setPicked(site.key);
+                                setPickedIn(chart[0].id);
+                              }}
                             >
                               <span className="sitebars__bars" aria-hidden="true">
                                 {cols.map(({ m, st }) => (

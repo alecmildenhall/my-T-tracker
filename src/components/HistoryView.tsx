@@ -436,8 +436,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
 
           {/* Its OWN row, not appended to the pair above. A row here holds two at
-              most; a third member once made this the only one
-              with three, and `.field-cell` is `flex: 1 1 0` with min-content as
+              most: a third once shared the pair's row, and `.field-cell` is `flex: 1 1 0` with min-content as
               its floor — so this select claimed 237px for its longest option
               ("Right after the previous shot") and squeezed the other two to
               107px. Measured across 561–800px, where the row is side-by-side but

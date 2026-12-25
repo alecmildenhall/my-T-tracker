@@ -20,6 +20,9 @@ export interface Pick {
   /** Bar charts: the tapped bar, measured each time the callout is placed so
    *  it follows the bar when the chart's width changes. Overrides `cx`. */
   anchor?: () => Element | null;
+  /** Which chart the mark is in, when one callout serves several: it is placed
+   *  again when this changes, even if what it says does not. */
+  at?: string;
   text: string;
   /** Opens the shot. A callout without it is static (bar charts). */
   onOpen?: (el: HTMLButtonElement) => void;
@@ -192,7 +195,7 @@ const SeeThisShot: React.FC<{ W: number }> = ({ W }) => (
 
 const Pin: React.FC<
   Pick & { W: number; onPlaced?: (box: DOMRect | null) => void }
-> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor, group }) => {
+> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor, at, group }) => {
   const content = group ? groupKey(group) : text;
   const ref = useRef<HTMLElement | null>(null);
   const latest = useRef({ rest, onPlaced, anchor });
@@ -232,7 +235,7 @@ const Pin: React.FC<
       el.style.setProperty("--leader-h", `${Math.max(4, laneH - boxH)}px`);
     }
     latest.current.onPlaced?.(box?.getBoundingClientRect() ?? null);
-  }, [givenCx, W, content]);
+  }, [givenCx, W, content, at]);
 
   const style = { maxWidth: W } as React.CSSProperties;
   const leader = <span className="pin__leader" aria-hidden="true" />;
