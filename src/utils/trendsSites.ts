@@ -137,8 +137,8 @@ export interface SiteMeasure {
  *  step for light and dark, validated as a set on each theme's card (dataviz
  *  validator, all pairs, 2026-12-20; bleeding red and lump moss added
  *  2026-12-25). Orange is "felt off" in Trends, blue "felt fine", teal
- *  cramping and brown the opt-in bleeding, each in its own card with its own
- *  key. In dark mode the bleeding red sits near that orange and brown: a red
+ *  cramping and brown the opt-in bleeding, each with its own key or
+ *  title. In dark mode the bleeding red sits near that orange and brown: a red
  *  far enough from the pain pink beside it, and bright enough to see on the
  *  shaded box, has nowhere else to go. */
 export const SITE_MEASURES: readonly SiteMeasure[] = [

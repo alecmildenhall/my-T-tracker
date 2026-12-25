@@ -190,6 +190,8 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   useDismiss(cardRef, picked !== null, () => setPicked(null));
   const tapped = () =>
     cardRef.current?.querySelector(`[data-chart="${pickedIn}"] .sitebars__group.is-selected`) ??
+    // A new range can leave that chart with nothing to draw.
+    cardRef.current?.querySelector(".sitebars__group.is-selected") ??
     null;
   const sited = shots.filter((s) => siteOf(s) !== null);
   const offered = measuresOffered(sited.length ? sited : shots, shots);

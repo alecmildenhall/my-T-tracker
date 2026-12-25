@@ -506,7 +506,11 @@ describe("TrendsView — callouts", () => {
   });
 
   // A keyboard changes the range without the tap that would close the callout.
-  it("keeps the callout by its chart when a new range leaves that chart one question", () => {
+  it.each([
+    ["leaves that chart one question", { afterLump: undefined }, "290px"],
+    // The lower chart is outlines now, so the callout goes to the upper one.
+    ["leaves that chart nothing to draw", { afterLump: undefined, afterSoreness: undefined }, "90px"],
+  ])("keeps the callout by a chart when a new range %s", (_, answers, top) => {
     configure({ reactStrictMode: false });
     onTestFinished(() => {
       configure({ reactStrictMode: true });
@@ -526,17 +530,17 @@ describe("TrendsView — callouts", () => {
       pain: "severe" as const,
       afterLump: true,
     }));
-    const recent = sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: undefined }));
+    const recent = sited.map((s) => ({ ...s, pain: "severe" as const, ...answers }));
     render(<Harness shots={[...old, ...recent]} />);
     const lower = () => document.querySelectorAll<HTMLElement>(".sitebars--places")[1];
     const button = () => within(lower()).getByRole("button", { name: /^Right glute:/ });
     fireEvent.click(button());
     expect(button()).toHaveAccessibleName(/lump/);
     fireEvent.click(screen.getByRole("button", { name: "3 months" }));
-    expect(button()).not.toHaveAccessibleName(/lump/);
+    expect(screen.queryByRole("button", { name: /^Right glute:.*lump/ })).toBeNull();
     expect(
       screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
-    ).toBe("290px");
+    ).toBe(top);
   });
 
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
