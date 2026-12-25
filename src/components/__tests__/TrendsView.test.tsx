@@ -497,6 +497,30 @@ describe("TrendsView — callouts", () => {
     ).toBe(top);
   });
 
+  it("places the callout again when the same shot site is tapped after scrolling", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    render(<Harness shots={sited} />);
+    const site = screen.getByRole("button", { name: /^Right glute: moderate/ });
+    fireEvent.click(site);
+    let placed = 0;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const y = this.closest(".sitebars") ? 500 : 0;
+        if (y) placed++;
+        return { top: y, bottom: y + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    fireEvent.click(site);
+    expect(placed).toBeGreaterThan(0);
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe("490px");
+  });
+
   // It lands on the lower chart's headline and key, which showed as half lines
   // of text around it.
   it("hides whatever of the lower chart's heading the callout lands on, and only then", () => {

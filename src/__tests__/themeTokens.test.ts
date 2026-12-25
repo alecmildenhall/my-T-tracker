@@ -369,7 +369,9 @@ describe("theme tokens", () => {
       // The two bars in each shot site chart sit side by side.
       for (const [x, y] of [["--site-pain", "--site-bled"], ["--site-lump", "--site-sore"], ["--bleeding-bar", "--cramping-bar"],
         // In two charts, but both about bleeding, so a look must tell them apart.
-        ["--bleeding-bar", "--site-bled"]]) {
+        ["--bleeding-bar", "--site-bled"],
+        // Under the timing dots, where gray means "not answered".
+        ["--bleeding-bar", "--not-answered"]]) {
         expect(deltaE(hex(theme, x), hex(theme, y)), `${x} vs ${y}`).toBeGreaterThanOrEqual(15);
       }
       // Soreness was once violet like bleeding, on the same screen, meaning two things.

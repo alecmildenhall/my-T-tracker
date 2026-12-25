@@ -29,6 +29,8 @@ export interface OptionalFieldDef {
   /** What Trends calls it. The shot site chart there counts bleeding too, so
    *  this one says which bleeding it means (Alec, 2026-12-25). */
   chartName: string;
+  /** The same for one shot's amount: "light menstrual bleeding". */
+  chartNoun: string;
   /** Which kind it means, under the switch's name. Kept short enough for one
    *  line on an iPhone; the heading above already says "Track". */
   hint: string;
@@ -58,6 +60,7 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     onKey: "bleedingOn",
     name: "Bleeding",
     chartName: "Spotting or menstrual bleeding",
+    chartNoun: "menstrual bleeding",
     hint: "Spotting or menstrual bleeding",
     answers: BLEEDING_AMOUNTS.map((value) => ({
       value,
@@ -71,6 +74,7 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     onKey: "crampingOn",
     name: "Cramping",
     chartName: "Cramping",
+    chartNoun: "cramping",
     // Not "menstrual cramping": on T it often comes with no period at all, so
     // that word would mislabel exactly the people most likely to use this.
     // "Pelvic" (Alec, 2026-12-20) says WHERE without saying why: it is the

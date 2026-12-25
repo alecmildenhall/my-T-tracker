@@ -40,7 +40,8 @@ export function answeredFields(
 }
 
 /**
- * "light bleeding and mild cramping", "spotting", "no bleeding or cramping".
+ * "light menstrual bleeding and mild cramping", "spotting", "no spotting,
+ * menstrual bleeding or cramping".
  * Only the fields passed in: a switched-off field is not mentioned even when
  * it holds an answer. `null` when none of them was answered.
  */
@@ -48,20 +49,23 @@ export function loggedPhrase(
   shot: ShotEntry,
   defs: readonly OptionalFieldDef[],
 ): string | null {
-  const items: { none: boolean; text: string; noun: string }[] = [];
+  const items: { none: boolean; text: string; def: OptionalFieldDef }[] = [];
   for (const d of defs) {
     const level = fieldLevel(shot, d);
     if (level === null) continue;
-    const noun = d.name.toLowerCase();
     const value = String(shot[d.shotKey]);
-    if (level === 0) items.push({ none: true, text: `no ${noun}`, noun });
+    if (level === 0) items.push({ none: true, text: `no ${d.chartName.toLowerCase()}`, def: d });
     // "spotting bleeding" says the same thing twice.
-    else if (value === "spotting") items.push({ none: false, text: "spotting", noun });
-    else items.push({ none: false, text: `${value} ${noun}`, noun });
+    else if (value === "spotting") items.push({ none: false, text: "spotting", def: d });
+    else items.push({ none: false, text: `${value} ${d.chartNoun}`, def: d });
   }
   if (items.length === 0) return null;
-  if (items.every((i) => i.none)) return `no ${items.map((i) => i.noun).join(" or ")}`;
-  return items.map((i) => i.text).join(" and ");
+  if (items.every((i) => i.none)) {
+    const kinds = items.flatMap((i) => i.def.chartName.toLowerCase().split(" or "));
+    return `no ${kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} or ${kinds.at(-1)}` : kinds[0]}`;
+  }
+  // The comma keeps "no spotting or menstrual bleeding" apart from what follows.
+  return items.map((i) => i.text).join(items[0].text.includes(" or ") ? ", and " : " and ");
 }
 
 const shotsWord = (n: number) => (n === 1 ? "shot" : "shots");
@@ -88,7 +92,7 @@ export function timingCallout(point: TimingPoint, today: string): string {
 
 /**
  * A picked shot on the bleeding and cramping card (no rhythm): "Dec 13: light
- * bleeding and mild cramping." Names the fields that went unanswered rather
+ * menstrual bleeding and mild cramping." Names the fields that went unanswered rather
  * than leaving a blank.
  */
 export function fieldsCallout(
@@ -99,16 +103,16 @@ export function fieldsCallout(
   return `${formatDateForDisplay(shot.date, today)}: ${fieldsClause(shot, defs)}`;
 }
 
-/** "light bleeding and mild cramping." / "bleeding and cramping weren't answered." */
+/** "light menstrual bleeding and mild cramping." / "cramping wasn't answered." */
 function fieldsClause(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
   const logged = loggedPhrase(shot, defs);
   if (logged !== null) return `${logged}.`;
-  const names = defs.map((d) => d.name.toLowerCase()).join(" and ");
+  const names = charted(defs);
   return `${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
 }
 
 /**
- * The same as a sentence on its own: "Light bleeding and mild cramping." The
+ * The same as a sentence on its own: "Light menstrual bleeding and mild cramping." The
  * timing slider speaks it after its callout, because the strips under the
  * dots draw it and SVG bars say nothing to a screen reader. The visible
  * callout leaves it out, since the strips show it.

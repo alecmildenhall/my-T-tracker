@@ -179,6 +179,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   // Which of the two charts it was tapped in: both mark the shot site, but the
   // callout rests by this one, since the other can be off the screen.
   const [pickedIn, setPickedIn] = useState<string | null>(null);
+  const [taps, setTaps] = useState(0);
   // What of the lower chart's heading the callout landed on, hidden while it is
   // there like the hint, so no half lines of text stick out around it.
   const headlineRef = useRef<HTMLParagraphElement | null>(null);
@@ -287,7 +288,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         pick={
           sel && {
             cx: 0,
-            at: pickedIn ?? undefined,
+            tap: taps,
             anchor: () => tapped()?.querySelector(".sitebars__bars") ?? null,
             text: text(sel, ms),
             onPlaced: (box) => {
@@ -355,6 +356,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
                               onClick={() => {
                                 setPicked(site.key);
                                 setPickedIn(siteChartId(chart));
+                                setTaps((n) => n + 1);
                               }}
                             >
                               <span className="sitebars__bars" aria-hidden="true">
