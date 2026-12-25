@@ -211,6 +211,19 @@ function scrollsByItself({ full, above }) {
   window.setVisible(full / 1.5, 40, 1.5);
   pinch("opening the keyboard zoomed in", 0, () => window.setVisible(above / 1.5, 40, 1.5));
 
+  // Zoomed in, the keyboard still has to leave the box you tapped above Save.
+  reset("Dose");
+  window.setVisible(full / 1.5, 40, 1.5);
+  const dose = field("Dose");
+  area.scrollTop += dose.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom;
+  window.setVisible(above / 1.5, 40, 1.5);
+  const box = dose.getBoundingClientRect();
+  const space = area.getBoundingClientRect();
+  // On its side a phone can have less space than the box is tall.
+  const hidden = box.bottom - space.bottom - Math.max(0, box.height - space.height);
+  if (hidden > 1)
+    wrong.push(`${Math.round(hidden)}px of Dose is behind Save after opening the keyboard zoomed in`);
+
   window.setVisible(full, 0);
   return wrong;
 }

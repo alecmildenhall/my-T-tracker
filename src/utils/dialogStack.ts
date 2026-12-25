@@ -246,20 +246,27 @@ function startViewportTracking(): void {
   const { style } = document.documentElement;
   let shown = 0;
   let slid = 0;
-  let zoomed = false;
+  let screenWidth = 0;
+  let unpinched = 1;
   const place = () => {
     // Pinched in, the visible part is a window onto the sheet, not the space it
     // has, and `offsetTop` is where you are looking. So the sheet stays where it
     // was, moving only if a keyboard opens or closes meanwhile.
     //
-    // Zoom is how much of the page's width is showing. Not `vv.scale` itself:
-    // Android's "Desktop site" shows the whole page small, so it rests well
-    // below 1. But a scale of 1 is never a pinch, whatever the width says: an
-    // iPhone can keep its sideways width for a while after a turn.
-    const { clientWidth, clientHeight: page } = document.documentElement;
-    const zoom =
-      Math.abs(vv.scale - 1) < 0.001 ? 1 : Math.max(1, clientWidth / vv.width);
-    zoomed = zoom > 1.01;
+    // Pinched compared with what? Usually a scale of 1, but Android's "Desktop
+    // site" shows the whole page small, so it rests well below that, at a scale
+    // that changes when the phone is turned. So: the smallest scale seen at this
+    // screen width. Not worked out from the page's width, which an iPhone can
+    // leave at its sideways value for a while after a turn.
+    const { scale } = vv;
+    const width = vv.width * scale;
+    const turned = Math.abs(width - screenWidth) > 2;
+    if (turned || Math.abs(scale - 1) < 0.001) unpinched = Math.min(1, scale);
+    unpinched = Math.min(unpinched, scale);
+    screenWidth = width;
+    const zoom = scale / unpinched;
+    const zoomed = zoom > 1.01;
+    const page = document.documentElement.clientHeight;
     // Without the zoom, so the start of a pinch doesn't look like a keyboard.
     const height = vv.height * zoom;
     const top = zoomed
@@ -279,7 +286,7 @@ function startViewportTracking(): void {
     place();
     // Only when a keyboard took space away: the form stays where it was put
     // when the keyboard closes, or while you pinch to zoom.
-    if (field && shown < before - 1 && !zoomed) keepInView(field, vv);
+    if (field && shown < before - 1) keepInView(field, slid, slid + shown);
   };
   place();
   vv.addEventListener("resize", follow);
@@ -317,15 +324,16 @@ function fieldInView(): Element | null {
 /**
  * Scroll the form so the box being typed in isn't left behind its Save bar when
  * the keyboard shrinks it. By hand, because `scrollIntoView` would also slide
- * the page, which is what the sheet is busy following.
+ * the page, which is what the sheet is busy following. `from` and `to` are the
+ * part of the page the keyboard leaves.
  */
-function keepInView(field: Element, vv: VisualViewport): void {
+function keepInView(field: Element, from: number, to: number): void {
   const area = scrollAreaOf(field);
   if (!area) return;
   const edges = area.getBoundingClientRect();
   // A small dialog scrolls in its overlay, which runs on under the keyboard.
-  const top = Math.max(edges.top, vv.offsetTop);
-  const bottom = Math.min(edges.bottom, vv.offsetTop + vv.height);
+  const top = Math.max(edges.top, from);
+  const bottom = Math.min(edges.bottom, to);
   const box = field.getBoundingClientRect();
   // Notes can be taller than the space. While it fills it, leave the line being
   // typed where the browser put it.

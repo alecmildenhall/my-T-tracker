@@ -821,6 +821,10 @@ describe("Modal", () => {
       Object.assign(fakeViewport, { width: 390, height: 844 });
       act(() => listeners.resize?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("844px");
+
+      Object.assign(fakeViewport, { width: 195, height: 422, scale: 2 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("844px");
     });
 
     it("tells a page shown small to fit from one you pinched", () => {
@@ -836,6 +840,25 @@ describe("Modal", () => {
       act(() => listeners.scroll?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
       expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+    });
+
+    it("fits a page shown small after the phone is turned", () => {
+      // Sideways there is room to show it bigger. Nobody has pinched.
+      show(980);
+      Object.assign(fakeViewport, { width: 980, height: 2176, scale: 0.42 });
+      act(() => listeners.resize?.());
+      Object.assign(fakeViewport, { width: 980, height: 440, scale: 0.93 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("440px");
+    });
+
+    it("recovers when a pinch out goes past the whole page and springs back", () => {
+      show();
+      Object.assign(fakeViewport, { width: 433, height: 889, scale: 0.9 });
+      act(() => listeners.resize?.());
+      Object.assign(fakeViewport, { width: 390, height: 800, scale: 1 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("800px");
     });
   });
 
