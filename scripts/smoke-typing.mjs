@@ -39,13 +39,14 @@ const shot = (id, date) => ({
 /** Lets the test open the keyboard and slide the page, as an iPhone would. */
 function fakeKeyboard() {
   const vv = window.visualViewport;
-  const now = { height: null, offsetTop: 0 };
+  const now = { height: null, offsetTop: 0, scale: 1 };
   Object.defineProperty(vv, "height", { get: () => now.height ?? window.innerHeight });
   Object.defineProperty(vv, "offsetTop", { get: () => now.offsetTop });
-  window.setVisible = (height, offsetTop) => {
+  Object.defineProperty(vv, "scale", { get: () => now.scale });
+  window.setVisible = (height, offsetTop, scale = 1) => {
     const resized = now.height !== height;
     const slid = now.offsetTop !== offsetTop;
-    Object.assign(now, { height, offsetTop });
+    Object.assign(now, { height, offsetTop, scale });
     if (resized) vv.dispatchEvent(new Event("resize"));
     if (slid) vv.dispatchEvent(new Event("scroll"));
   };
@@ -132,6 +133,50 @@ function outOfPlaceOnPage() {
     if (r.height && r.bottom > top + 1 && r.bottom < bottom - 1)
       wrong.push(`${el.className} floats ${px(bottom - r.bottom)} above the keyboard`);
   }
+  return wrong;
+}
+
+/** The form scrolls to keep the box being typed in out from behind Save. Every
+ *  other time it has to stay where it was put. */
+function scrollsByItself({ full, above }) {
+  const wrong = [];
+  const area = document.querySelector(".shot-form__scroll");
+  const field = (name) =>
+    [...area.querySelectorAll("label")].find((l) => l.textContent.includes(name)).control;
+  const still = (what, change) => {
+    const before = area.scrollTop;
+    change();
+    const moved = Math.round(area.scrollTop - before);
+    if (moved) wrong.push(`the form moved ${moved}px by itself ${what}`);
+  };
+  const reset = (name) => {
+    window.setVisible(full, 0);
+    field(name).focus({ preventScroll: true });
+    area.scrollTop = 0;
+  };
+
+  reset("Dose");
+  still("while pinching to zoom", () => window.setVisible(full / 3, 0, 3));
+
+  // Away from Dose, but not so far that a taller form can't stay there.
+  const away = area.scrollHeight - full;
+  reset("Dose");
+  window.setVisible(above, 0);
+  area.scrollTop = away;
+  still("when the keyboard closed", () => window.setVisible(full, 0));
+  area.scrollTop = away;
+  still("with the box scrolled out of view", () => window.setVisible(above, 0));
+
+  // Notes taller than the space for it, scrolled to the line being typed.
+  reset("Notes");
+  window.setVisible(150 + above / 20, 0);
+  const notes = field("Notes").getBoundingClientRect();
+  const room = area.getBoundingClientRect();
+  if (notes.height <= room.height) wrong.push("Notes fits, so this checks nothing");
+  area.scrollTop += notes.bottom - room.bottom - 10;
+  still("while typing low down in Notes", () => window.setVisible(145 + above / 20, 0));
+
+  window.setVisible(full, 0);
   return wrong;
 }
 
@@ -294,6 +339,8 @@ async function typeEverywhere(browser, url, screen) {
 
   await openForm(page.getByRole("button", { name: "Log a shot" }));
   await typeIn("Log a shot", true, 8);
+  for (const w of await page.evaluate(scrollsByItself, { full: height, above }))
+    problems.add(`typing (${screen.name}), Log a shot: ${w}`);
   await closeDialog();
 
   await openForm(page.getByRole("button", { name: /^Edit/ }).first());

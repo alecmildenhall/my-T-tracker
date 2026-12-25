@@ -243,6 +243,7 @@ function startViewportTracking(): void {
   // property is absent in jsdom and in older engines.
   if (!vv) return;
   const { style } = document.documentElement;
+  let shown = 0;
   const place = () => {
     // Pinched in, the visible part is a window onto the sheet, not the space it
     // has. The sheet stays put so you can look around it.
@@ -253,10 +254,15 @@ function startViewportTracking(): void {
     style.setProperty("--sheet-h", `${height}px`);
     style.setProperty("--sheet-top", `${top}px`);
     style.setProperty("--sheet-below", `${Math.max(0, below)}px`);
+    shown = height;
   };
   const resize = () => {
+    const before = shown;
+    const field = fieldInView();
     place();
-    keepFieldInView(vv);
+    // Only when a keyboard took space away: the form stays where it was put
+    // when the keyboard closes, or while you pinch to zoom.
+    if (field && shown < before - 1 && vv.scale <= 1.01) keepInView(field, vv);
   };
   place();
   vv.addEventListener("resize", resize);
@@ -270,29 +276,47 @@ function startViewportTracking(): void {
   };
 }
 
+const TEXT_BOX = 'textarea, input:not([type="radio"], [type="checkbox"])';
+
+/** What an open dialog's text box scrolls in. */
+function scrollAreaOf(field: Element): HTMLElement | null {
+  let area = field.parentElement;
+  while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+    area = area.parentElement;
+  }
+  return area;
+}
+
+/** The text box being typed in, unless it has been scrolled away from. */
+function fieldInView(): Element | null {
+  const field = document.activeElement;
+  if (!field?.matches(TEXT_BOX)) return null;
+  if (!mounted.some((dialog) => dialog.contains(field))) return null;
+  const room = scrollAreaOf(field)?.getBoundingClientRect();
+  const box = field.getBoundingClientRect();
+  return room && box.bottom > room.top && box.top < room.bottom ? field : null;
+}
+
 /**
  * Scroll the form so the box being typed in isn't left behind its Save bar when
  * the keyboard shrinks it. By hand, because `scrollIntoView` would also slide
  * the page, which is what the sheet is busy following.
  */
-function keepFieldInView(vv: VisualViewport): void {
-  const field = document.activeElement;
-  if (!field || !mounted.some((dialog) => dialog.contains(field))) return;
-  let area = field.parentElement;
-  while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) {
-    area = area.parentElement;
-  }
+function keepInView(field: Element, vv: VisualViewport): void {
+  const area = scrollAreaOf(field);
   if (!area) return;
   const edges = area.getBoundingClientRect();
   // A small dialog scrolls in its overlay, which runs on under the keyboard.
   const top = Math.max(edges.top, vv.offsetTop);
   const bottom = Math.min(edges.bottom, vv.offsetTop + vv.height);
   const box = field.getBoundingClientRect();
+  // Notes can be taller than the space. While it fills it, leave the line being
+  // typed where the browser put it.
+  if (box.top <= top && box.bottom >= bottom) return;
   const spare = Math.min(8, Math.max(0, (bottom - top - box.height) / 2));
   const above = box.top - spare - top;
   const below = box.bottom + spare - bottom;
-  // The top wins when the box is taller than the room there is.
-  if (above < 0) area.scrollTop += above;
+  if (above < 0) area.scrollTop += Math.max(above, below);
   else if (below > 0) area.scrollTop += Math.min(below, above);
 }
 
