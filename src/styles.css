@@ -1416,8 +1416,12 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border-subtle);
+  /* Everything below is about the days before this shot, not the shot itself,
+     so the break is a thick, clear line with room on both sides (picked by
+     Alec 2026-12-25; the thin one was 1.2:1 against the sheet). */
+  margin-top: 14px;
+  padding-top: 22px;
+  border-top: 2px solid var(--border-control);
 }
 
 /* The Clear control sits closer to the question it clears than the questions do
@@ -1438,11 +1442,11 @@ select {
    8px bottom margin that the section's flex `gap` then added to, so the title
    sat 17px off its own sub-line where every other pair here sits ~9px.
 
-   0.95rem keeps it BELOW the sheet's title in the hierarchy: this names a
-   section inside the form, not the form. */
+   1.05rem makes it stand out from the questions under it (picked by Alec
+   2026-12-25). The gap below still comes only from the section. */
 .dialog .prev-shot__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
 }
 
 /* The window the question covers, inside the <legend> — the same shape as
