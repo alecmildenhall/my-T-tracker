@@ -171,18 +171,18 @@ npm run preview
 
 ### Deploying
 
-The app is published to **https://alecmildenhall.github.io/my-T-tracker/** by GitHub Pages. `.github/workflows/deploy.yml` does it on every merge to `main` (or by hand from the Actions tab): lint, tests, build, a real-browser check, publish, then a check that the live address serves the new build. Pull requests run the same checks without publishing.
+The app is published to **https://my-t-tracker.com** by GitHub Pages. `.github/workflows/deploy.yml` does it on every merge to `main` (or by hand from the Actions tab): lint, tests, build, a real-browser check, publish, then a check that the live address serves the new build. Pull requests run the same checks without publishing.
 
-**While the app lives at this address, never publish another GitHub Pages site from this account.** Browser storage belongs to the whole `alecmildenhall.github.io` address, not to the `/my-T-tracker/` part, so any other site published there could read and change every logged shot. A domain of the app's own removes this risk. Change the address only before people rely on it: data saved at the old address stays there.
+**Never publish anything else on `my-t-tracker.com`.** Browser storage belongs to the whole address, so any other page there could read and change every logged shot. That is why the app has a domain of its own: at `alecmildenhall.github.io`, where it lived until December 2026, it would have shared storage with every other site published from this account. Keep the domain renewed for the same reason. If the address ever changes again, saved shots stay at the old one, so people have to export a backup before the change and import it after.
 
-Pages serves the app under `/my-T-tracker/`, so the build reads that prefix from `BASE_PATH`. Left unset, as in `npm run dev`, it serves from `/`. To check a build the way Pages serves it:
+The domain is set in the repo under Settings → Pages → Custom domain. A `CNAME` file would do nothing, because a workflow publishes the site. Pages serves the app from the root of the domain, and so does `npm run dev`. To check a build in a real browser:
 
 ```bash
-BASE_PATH=/my-T-tracker/ npm run build
-BASE_PATH=/my-T-tracker/ npm run smoke   # or: npm run smoke -- <live URL>
+npm run build
+npm run smoke   # or: npm run smoke -- <live URL>
 ```
 
-`npm run smoke` also types in every text box in the app with a phone's keyboard faked, iPhone and Android, and on a computer with none (`scripts/smoke-typing.mjs`), and fails if a form leaves the part of the screen above it. Add new text boxes to it. **iPhones and Chrome on Android slide the whole page up for the keyboard, pinned things included**, so a new full-screen or pop-up form should use `Modal`, which follows it.
+To host it under a sub-path instead, set `BASE_PATH` (such as `/my-T-tracker/`) for both commands.
 
 After changing `--border-control` in `src/styles.css`, run `npm run edges` to redraw the cards' pencil edge (`src/edges/`) and commit it. The edge is a picture because the filter that used to draw it made turning a phone stutter: an SVG filter on a whole card is worked out again whenever the card changes size. It is a PNG because Safari draws an SVG again for every repeat of a side, which made Trends slow to turn and slow to open. Chrome is fast either way, so check changes to it in WebKit too.
 

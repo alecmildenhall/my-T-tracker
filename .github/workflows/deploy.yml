@@ -1,4 +1,4 @@
-# Publishes the app to GitHub Pages: https://alecmildenhall.github.io/my-T-tracker/
+# Publishes the app to GitHub Pages: https://my-t-tracker.com/
 #
 # On every pull request: lint, tests, the production build, and a real-browser
 # check of that build served the way Pages serves it. Nothing is published.
@@ -7,7 +7,9 @@
 # it is serving this build. A failure at any step stops it, so a red test
 # never goes live.
 #
-# One-time setup, in the repo: Settings > Pages > Source = "GitHub Actions".
+# One-time setup, in the repo: Settings > Pages > Source = "GitHub Actions", and
+# Custom domain = my-t-tracker.com. The domain lives in that setting: a CNAME
+# file does nothing when a workflow publishes the site.
 
 name: Deploy to GitHub Pages
 
@@ -26,9 +28,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Pages serves a project site under /<repo name>/, so the build needs that
-  # prefix to find its own files. Read from the repo, so a rename follows.
-  BASE_PATH: /${{ github.event.repository.name }}/
+  # The app has a domain of its own, so Pages serves it from the root. Without
+  # the custom domain, Pages would serve it under /<repo name>/ and this would
+  # have to say so.
+  BASE_PATH: /
 
 jobs:
   build:
