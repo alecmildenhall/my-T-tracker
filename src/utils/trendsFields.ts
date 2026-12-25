@@ -64,8 +64,11 @@ export function loggedPhrase(
     const kinds = items.flatMap((i) => i.def.chartName.toLowerCase().split(" or "));
     return `no ${kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} or ${kinds.at(-1)}` : kinds[0]}`;
   }
-  // The comma keeps "no spotting or menstrual bleeding" apart from what follows.
-  return items.map((i) => i.text).join(items[0].text.includes(" or ") ? ", and " : " and ");
+  // What happened comes first: "no spotting or menstrual bleeding and mild
+  // cramping" can be read as no cramping either.
+  return [...items.filter((i) => !i.none), ...items.filter((i) => i.none)]
+    .map((i) => i.text)
+    .join(" and ");
 }
 
 const shotsWord = (n: number) => (n === 1 ? "shot" : "shots");
