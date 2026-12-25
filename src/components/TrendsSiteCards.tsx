@@ -8,7 +8,7 @@
 import React, { useRef, useState } from "react";
 import { PinLane } from "./TrendsPin";
 import { useWidth } from "./trendsChart";
-import { useDismiss, restAboveBoxes, lineToClear, overlaps, BAR_HINT, useLane } from "./trendsCallout";
+import { useDismiss, restAboveBoxes, overlaps, BAR_HINT, useLane } from "./trendsCallout";
 import type { ShotEntry } from "../types/shot";
 import {
   measureSentence,
@@ -325,7 +325,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
               setKeyCovered(overlaps(box, keyRef.current));
             },
             rest: (_left, _w, h) => {
-              const line = lineToClear(tapped(), h);
+              const line = tapped()?.closest(".sitebars");
               return restAboveBoxes(
                 laneRef.current,
                 line,
@@ -336,87 +336,91 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           }
         }
       />
-      {lines.map((line, at) => (
-        <div key={line[0].name} className="siterows">
-          {charts.map((chart, row) => (
-            <React.Fragment key={chart[0].id}>
-              {at === 0 && row > 0 && (
-                <>
-                  <p
-                    ref={headlineRef}
-                    className="trends__headline siterows__headline"
-                    style={unseen(sel !== null && headlineCovered)}
-                  >
-                    {siteHeadline(sited, chart)}
-                  </p>
-                  <Key measures={chart} listRef={keyRef} hidden={sel !== null && keyCovered} />
-                </>
-              )}
-              <div className="sitebars sitebars--places" data-chart={siteChartId(chart)}>
-                <div className="sitebars__axis" aria-hidden="true">
-                  <span>All shots</span>
-                  <span>Half</span>
-                  <span>No shots</span>
-                </div>
-                <div
-                  className="sitebars__plot"
-                  style={{ gridTemplateColumns: lineColumns(line, widest) }}
-                >
-                  {line.map((place) => (
-                    <div key={place.name} className="sitebars__place">
-                      <span className="sitebars__name" aria-hidden="true">
-                        {capitalize(place.name)}
-                      </span>
-                      <div className="sitebars__sides">
-                        {place.sites.map((site) => {
-                          const cols = statsOf(site, chart);
-                          const on = picked === site.key;
-                          const none =
-                            cols.some(({ st }) => st.total > 0) && cols.every(({ st }) => st.yes === 0);
-                          const label = site.noPosition ? "No position" : capitalize(site.side);
-                          return (
-                            <button
-                              key={site.key}
-                              type="button"
-                              className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
-                              aria-pressed={on}
-                              // Only what this chart shows. The callout has the rest.
-                              aria-label={text(site, chart)}
-                              onClick={() => {
-                                setPicked(site.key);
-                                setPickedIn(siteChartId(chart));
-                                setTaps((n) => n + 1);
-                              }}
-                            >
-                              <span className="sitebars__bars" aria-hidden="true">
-                                {cols.map(({ m, st }) => (
-                                  <span
-                                    key={m.id}
-                                    className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
-                                    style={
-                                      {
-                                        "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
-                                        "--c": m.colour,
-                                      } as React.CSSProperties
-                                    }
-                                  />
-                                ))}
-                                {none && <span className="sitebars__none">None</span>}
-                              </span>
-                              {label && (
-                                <span className={labelClass(label)} aria-hidden="true">
-                                  {label}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+      {/* Each chart whole, however many lines it takes: every line of pain and
+          bleeding, then every line of lumps and soreness (Alec, 2026-12-25). */}
+      {charts.map((chart, at) => (
+        <div key={chart[0].id} className="siterows">
+          {at > 0 && (
+            <>
+              <p
+                ref={headlineRef}
+                className="trends__headline siterows__headline"
+                style={unseen(sel !== null && headlineCovered)}
+              >
+                {siteHeadline(sited, chart)}
+              </p>
+              <Key measures={chart} listRef={keyRef} hidden={sel !== null && keyCovered} />
+            </>
+          )}
+          {lines.map((line) => (
+            <div
+              key={line[0].name}
+              className="sitebars sitebars--places"
+              data-chart={siteChartId(chart)}
+            >
+              <div className="sitebars__axis" aria-hidden="true">
+                <span>All shots</span>
+                <span>Half</span>
+                <span>No shots</span>
               </div>
-            </React.Fragment>
+              <div
+                className="sitebars__plot"
+                style={{ gridTemplateColumns: lineColumns(line, widest) }}
+              >
+                {line.map((place) => (
+                  <div key={place.name} className="sitebars__place">
+                    <span className="sitebars__name" aria-hidden="true">
+                      {capitalize(place.name)}
+                    </span>
+                    <div className="sitebars__sides">
+                      {place.sites.map((site) => {
+                        const cols = statsOf(site, chart);
+                        const on = picked === site.key;
+                        const none =
+                          cols.some(({ st }) => st.total > 0) && cols.every(({ st }) => st.yes === 0);
+                        const label = site.noPosition ? "No position" : capitalize(site.side);
+                        return (
+                          <button
+                            key={site.key}
+                            type="button"
+                            className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
+                            aria-pressed={on}
+                            // Only what this chart shows. The callout has the rest.
+                            aria-label={text(site, chart)}
+                            onClick={() => {
+                              setPicked(site.key);
+                              setPickedIn(siteChartId(chart));
+                              setTaps((n) => n + 1);
+                            }}
+                          >
+                            <span className="sitebars__bars" aria-hidden="true">
+                              {cols.map(({ m, st }) => (
+                                <span
+                                  key={m.id}
+                                  className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
+                                  style={
+                                    {
+                                      "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
+                                      "--c": m.colour,
+                                    } as React.CSSProperties
+                                  }
+                                />
+                              ))}
+                              {none && <span className="sitebars__none">None</span>}
+                            </span>
+                            {label && (
+                              <span className={labelClass(label)} aria-hidden="true">
+                                {label}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       ))}

@@ -164,22 +164,6 @@ export function restAboveBoxes(
 }
 
 /**
- * Which line of boxes a shot site callout rests above: the tapped one, or, past
- * the card's first line, the top one of the pair it belongs to. Those two sit
- * close together, and a callout between them hid the very bars it is there to
- * compare. When there is no room for it up there on the screen, the tapped one
- * after all, since a callout nobody can see is worse.
- */
-export function lineToClear(tapped: Element | null | undefined, h: number): Element | null {
-  const line = tapped?.closest(".sitebars") ?? null;
-  const pair = line?.closest(".siterows");
-  if (!pair?.previousElementSibling?.matches(".siterows")) return line;
-  const top = pair.querySelector(".sitebars");
-  const header = document.querySelector(".trends__ranges")?.getBoundingClientRect().bottom ?? 0;
-  return top && top.getBoundingClientRect().top - h - 10 >= header ? top : line;
-}
-
-/**
  * A bar callout rests just above the tapped bars, lifted to clear any taller
  * bar it would cover. Measured from the lane's own top, at the moment the
  * callout is placed, so it reads the real layout rather than predicting it.

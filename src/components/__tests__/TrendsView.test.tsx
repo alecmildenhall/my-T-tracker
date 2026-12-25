@@ -450,13 +450,7 @@ describe("TrendsView — callouts", () => {
     expect(tap(charts[1])).toBe("290px");
   });
 
-  // Past the first line, the two charts of a shot site sit close together, and a
-  // callout between them hid the very bars it is there to compare with.
-  it.each([
-    // [the lines' distance down the screen, how far down the callout goes]
-    ["above both charts of the tapped shot site", 0, "490px"],
-    ["just above the tapped chart when that would be off the screen", -460, "690px"],
-  ])("rests a wrapped line's callout %s", (_, scrolled, top) => {
+  it("rests a wrapped line's callout just above that line", () => {
     configure({ reactStrictMode: false });
     onTestFinished(() => {
       configure({ reactStrictMode: true });
@@ -467,11 +461,9 @@ describe("TrendsView — callouts", () => {
       function (this: Element) {
         const at = (y: number, h: number) =>
           ({ top: y, bottom: y + h, height: h, left: 0, right: 300, width: 300 }) as DOMRect;
-        if (this.matches(".trends__ranges")) return at(0, 60);
         const chart = this.closest(".sitebars");
         return at(
-          scrolled +
-            (chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0),
+          chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0,
           50,
         );
       },
@@ -479,8 +471,7 @@ describe("TrendsView — callouts", () => {
     const places = ["deltoid", "glute", "stomach", "thigh"].flatMap((injectionSite, i) =>
       ["left", "right"].map((injectionSitePosition, j) => ({
         id: `${i}${j}`,
-        // Over more than 3 months, so the range buttons are there to clear.
-        date: `2026-0${6 + i}-0${1 + j}`,
+        date: `2026-11-${10 + i * 2 + j}`,
         injectionSite,
         injectionSitePosition,
         pain: "severe" as const,
@@ -488,13 +479,12 @@ describe("TrendsView — callouts", () => {
       })),
     );
     render(<Harness shots={places} />);
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
     const charts = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
     expect(charts).toHaveLength(4);
     fireEvent.click(within(charts[3]).getByRole("button", { name: /^Right thigh:/ }));
     expect(
       screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
-    ).toBe(top);
+    ).toBe("690px"); // 10px clear of that line, at 700
   });
 
   it("places the callout again when the same shot site is tapped after scrolling", () => {
@@ -1253,7 +1243,8 @@ describe("TrendsView — shot sites", () => {
 
   // Alec compares a shot site straight down, so its column must be the same in
   // both charts, whichever lines a narrow phone splits them over.
-  it("lists the same shot sites in the same columns in both charts, line by line", () => {
+  // All of the first chart comes before any of the second (Alec, 2026-12-25).
+  it("keeps each chart whole, with the same shot sites in the same columns of both", () => {
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(280);
     try {
       const places = ["glute", "stomach", "thigh", "arm"].flatMap((injectionSite, i) =>
@@ -1269,14 +1260,17 @@ describe("TrendsView — shot sites", () => {
         ),
       );
       const { container } = render(<Harness shots={places} />);
-      const lines = [...container.querySelectorAll(".siterows")];
-      expect(lines.length).toBeGreaterThan(1);
-      for (const line of lines) {
-        const plots = [...line.querySelectorAll<HTMLElement>(".sitebars__plot")];
-        expect(plots).toHaveLength(2);
-        const [top, bottom] = plots.map((p) => [p.style.gridTemplateColumns, p.textContent!.replace(/None/g, "")]);
-        expect(bottom).toEqual(top);
-      }
+      const drawn = [...container.querySelectorAll<HTMLElement>("[data-chart]")];
+      expect(drawn.map((l) => l.dataset.chart)).toEqual([
+        "pain-bled", "pain-bled", "lump-sore", "lump-sore",
+      ]);
+      const [top, bottom] = [drawn.slice(0, 2), drawn.slice(2)].map((chart) =>
+        chart.map((l) => [
+          l.querySelector<HTMLElement>(".sitebars__plot")!.style.gridTemplateColumns,
+          l.textContent!.replace(/None/g, ""),
+        ]),
+      );
+      expect(bottom).toEqual(top);
     } finally {
       width.mockRestore();
     }
