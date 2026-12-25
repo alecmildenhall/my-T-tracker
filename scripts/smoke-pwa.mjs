@@ -293,7 +293,7 @@ export async function checkRotation(browser, url) {
     // The charts are drawn at a measured width. Measured a step late, they are
     // painted once at the width from before the turn, and the page jumps. Never
     // measured again, they stay that width. Both leave a chart that does not
-    // fill the box it is drawn in.
+    // fill the box it is drawn in. Nor may it run past its card.
     await page.evaluate((shots) => localStorage.setItem(...shots), [
       SHOTS_KEY,
       JSON.stringify(
@@ -315,10 +315,11 @@ export async function checkRotation(browser, url) {
     // painted. That failed about 1 run in 50 (2026-12-25).
     await page.evaluate(() => {
       window.off = 0;
+      window.past = 0;
       window.paintedAt = null;
       const frame = () => {
-        const pairs = [...document.querySelectorAll(".trends__card svg")].map(
-          (svg) => [svg, svg.parentElement],
+        const charts = [...document.querySelectorAll(".trends__card svg")].map(
+          (svg) => [svg, svg.parentElement, svg.closest(".trends__card")],
         );
         const observer = new IntersectionObserver((entries) => {
           observer.disconnect();
@@ -330,13 +331,15 @@ export async function checkRotation(browser, url) {
               .filter((e) => e.time === frameTime)
               .map((e) => [e.target, e.boundingClientRect]),
           );
-          for (const [svg, parent] of pairs) {
+          for (const [svg, parent, card] of charts) {
             const off = Math.abs(box.get(svg).width - box.get(parent).width);
             if (off > 1) window.off = Math.max(window.off, off);
+            const past = box.get(svg).right - box.get(card).right;
+            if (past > 1) window.past = Math.max(window.past, past);
           }
           window.paintedAt = entries[0].rootBounds.width;
         });
-        for (const el of new Set(pairs.flat())) observer.observe(el);
+        for (const el of new Set(charts.flat())) observer.observe(el);
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
@@ -348,9 +351,14 @@ export async function checkRotation(browser, url) {
         timeout: TIMEOUT,
       });
     }
-    const off = await page.evaluate(() => window.off);
+    const { off, past } = await page.evaluate(() => ({
+      off: window.off,
+      past: window.past,
+    }));
     if (off)
       problems.push(`rotation: a chart was painted ${Math.round(off)}px off its width`);
+    if (past)
+      problems.push(`rotation: a chart ran ${Math.round(past)}px past its card`);
     await page.locator(".tab", { hasText: "Home" }).click();
 
     await page.addStyleTag({
