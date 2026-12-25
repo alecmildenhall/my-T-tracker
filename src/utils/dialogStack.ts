@@ -261,7 +261,9 @@ function startViewportTracking(): void {
     const { scale } = vv;
     const width = vv.width * scale;
     const turned = Math.abs(width - screenWidth) > 2;
-    if (turned || Math.abs(scale - 1) < 0.001) unpinched = Math.min(1, scale);
+    // Pinching out can go a little past the whole page and spring back to 1.
+    const sprungBack = unpinched > 0.8 && Math.abs(scale - 1) < 0.001;
+    if (turned || sprungBack) unpinched = Math.min(1, scale);
     unpinched = Math.min(unpinched, scale);
     screenWidth = width;
     const zoom = scale / unpinched;

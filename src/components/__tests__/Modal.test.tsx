@@ -835,6 +835,12 @@ describe("Modal", () => {
       act(() => listeners.resize?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
 
+      // Passing exactly 1 on the way is still a pinch.
+      Object.assign(fakeViewport, { width: 411.6, height: 914, offsetTop: 600, scale: 1 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe(`${914 / 0.42}px`);
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+
       Object.assign(fakeViewport, { width: 490, height: 1088, offsetTop: 500, scale: 0.84 });
       act(() => listeners.resize?.());
       act(() => listeners.scroll?.());
