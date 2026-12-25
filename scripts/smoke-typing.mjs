@@ -34,6 +34,9 @@ const SCREENS = [
   { name: "narrow window on a computer", device: null, width: 480, height: 700, above: 700, clock: 0, bar: 0 },
 ];
 
+/** The ones to watch frame by frame. */
+const SMOOTH = ["iPhone", "small iPhone", "Android"];
+
 const shot = (id, date) => ({
   id,
   date,
@@ -249,14 +252,276 @@ const keysFor = (field) =>
   });
 
 export async function checkTyping(browser, url) {
-  const found = await Promise.all(
-    SCREENS.map((screen) =>
-      typeEverywhere(browser, url, screen).catch((e) => [
+  const run = (check, screens) =>
+    screens.map((screen) =>
+      check(browser, url, screen).catch((e) => [
         `typing (${screen.name}): ${String(e.message ?? e).split("\n")[0]}`,
       ]),
-    ),
+    );
+  // On its own first: it watches single frames, so it needs the machine.
+  const smooth = await Promise.all(run(movesSmoothly, SCREENS.filter(({ name }) => SMOOTH.includes(name))));
+  const typed = await Promise.all(run(typeEverywhere, SCREENS));
+  return [...smooth, ...typed].flat();
+}
+
+/**
+ * On an iPhone the form moves with the keyboard instead of snapping to its new
+ * size, and stays put when you go from one box to the next.
+ *
+ * An iPhone slides the page whenever a box gets focus, unless the focus came
+ * with `preventScroll`. So does this one.
+ */
+async function movesSmoothly(browser, url, { name, width, height, above, device }) {
+  const apple = !device;
+  const context = await browser.newContext({
+    ...devices[device ?? "iPhone 13"],
+    viewport: { width, height },
+    defaultBrowserType: undefined,
+    reducedMotion: "no-preference",
+  });
+  await context.addInitScript((apple) => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    if (!apple) return;
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...of) => /touch-callout/.test(of.join()) || supports(...of);
+  }, apple);
+  await context.addInitScript(fakeKeyboard);
+  await context.addInitScript(
+    ([full, above]) => {
+      let still = false;
+      const { focus } = HTMLElement.prototype;
+      HTMLElement.prototype.focus = function (options) {
+        still = Boolean(options?.preventScroll);
+        focus.call(this, options);
+        still = false;
+      };
+      addEventListener("focusin", ({ target }) => {
+        if (!target.matches("textarea, input:not([type=radio], [type=checkbox])")) return;
+        const slide = still && !window.slideAnyway ? 0 : 67;
+        setTimeout(() => window.setVisible(above, slide), window.keyboardDelay ?? 0);
+      });
+      window.closeKeyboard = () => {
+        document.activeElement.blur();
+        window.setVisible(full, 0);
+      };
+      /** Where things are in every frame of the next half second. */
+      window.watch = () =>
+        new Promise((done) => {
+          const at = (part) => document.querySelector(part).getBoundingClientRect().top;
+          const seen = { title: [], save: [], scroll: [], hidden: 0 };
+          const start = performance.now();
+          const frame = () => {
+            seen.title.push(Math.round(at(".shot-form__title")));
+            seen.hidden = Math.max(
+              seen.hidden,
+              visualViewport.offsetTop - at(".dialog--sheet"),
+            );
+            seen.save.push(Math.round(at(".shot-form__save")));
+            seen.scroll.push(Math.round(document.querySelector(".shot-form__scroll").scrollTop));
+            if (performance.now() - start < 500) requestAnimationFrame(frame);
+            else done(seen);
+          };
+          frame();
+        });
+    },
+    [height, above],
   );
-  return found.flat();
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: "load" });
+  await page.getByRole("button", { name: "Log a shot" }).click({ timeout: TIMEOUT });
+  await page.waitForTimeout(600); // the form sliding in
+
+  const problems = [];
+  const say = (what) => problems.push(`typing (${name}), moving smoothly: ${what}`);
+  const watch = async (action) => {
+    const seen = page.evaluate(() => window.watch());
+    await action();
+    return seen;
+  };
+  /** It has to pass through places in between, on its way there. */
+  const glides = (what, path, always = true) => {
+    const [from, to] = [path[0], path.at(-1)];
+    if (Math.abs(to - from) < 20) {
+      if (always) say(`${what} didn't move, so this checks nothing`);
+      return;
+    }
+    const between = new Set(path.filter((y) => y > Math.min(from, to) && y < Math.max(from, to)));
+    if (between.size < 3) say(`${what} jumped from ${from} to ${to}`);
+    const overshot = path.some((y) => y < Math.min(from, to) - 1 || y > Math.max(from, to) + 1);
+    if (overshot) say(`${what} went past where it was going: ${path}`);
+  };
+  const stays = (what, path) => {
+    if (new Set(path).size > 1) say(`the title moved ${what}: ${[...new Set(path)]}`);
+  };
+  const box = (label) => page.getByLabel(label).first();
+  const inView = async (label) => {
+    const hidden = await box(label).evaluate((el) => {
+      const room = document.querySelector(".shot-form__scroll").getBoundingClientRect();
+      const { top, bottom } = el.getBoundingClientRect();
+      return top < room.top - 1 || bottom > room.bottom + 1;
+    });
+    if (hidden) say(`${label} isn't in view after tapping it`);
+  };
+
+  if (!apple) {
+    // It slides the page whatever the app does, and says so as it happens. The
+    // form can glide to its new height, but has to be where the page is.
+    const { hidden, save } = await watch(() => box("Dose").tap());
+    if (hidden > 1) say(`${Math.round(hidden)}px of the form went off the top`);
+    glides("Save, when the keyboard opened,", save);
+    // On to another box before the form has settled, as with the Next key.
+    for (const [from, to] of [["Notes", "Dose"], ["Dose", "Notes"]]) {
+      await page.evaluate((full) => {
+        document.activeElement.blur();
+        window.setVisible(full, 0);
+      }, height);
+      await page.waitForTimeout(400);
+      const ends = [await box(from).elementHandle(), await box(to).elementHandle()];
+      await watch(() =>
+        page.evaluate(([from, to]) => {
+          from.focus();
+          setTimeout(() => to.focus(), 60);
+        }, ends),
+      );
+      await inView(to);
+    }
+    await context.close();
+    return problems;
+  }
+
+  let seen = await watch(() => box("Dose").tap());
+  stays("when the keyboard opened", seen.title);
+  glides("Save, when the keyboard opened,", seen.save);
+  await inView("Dose");
+
+  for (const label of ["Injection site", "Position"]) {
+    seen = await watch(() => box(label).tap());
+    stays(`going to ${label}`, seen.title);
+    if (new Set(seen.save).size > 1) say(`Save moved going to ${label}`);
+    await inView(label);
+  }
+  // The arrows above an iPhone's keyboard go to a box that is out of view.
+  seen = await watch(() =>
+    page.evaluate(() => {
+      const notes = [...document.querySelectorAll("textarea")].at(-1);
+      document.activeElement.dispatchEvent(
+        new FocusEvent("blur", { relatedTarget: notes }),
+      );
+    }),
+  );
+  stays("using the keyboard's arrows", seen.title);
+  glides("the form, using the keyboard's arrows,", seen.scroll);
+
+  // Should an iPhone slide the page all the same, the form goes with it.
+  await page.evaluate(() => (window.slideAnyway = true));
+  seen = await watch(() => box("Dose").tap());
+  glides("the title, when the page slid anyway,", seen.title);
+  await page.evaluate(() => (window.slideAnyway = false));
+  await watch(() => box("Notes").tap());
+
+  seen = await watch(() => page.evaluate(() => window.closeKeyboard()));
+  stays("when the keyboard closed", seen.title);
+  glides("Save, when the keyboard closed,", seen.save);
+  glides("the form, when the keyboard closed,", seen.scroll, false);
+  if (await page.evaluate(() => document.activeElement === document.body))
+    say("nothing had focus after the keyboard closed");
+  // The same box again: it has to be told apart from one already being typed in.
+  seen = await watch(() => box("Notes").tap());
+  stays("opening the keyboard again", seen.title);
+
+  // The page sliding back a moment after the keyboard sets off.
+  await page.evaluate((h) => window.setVisible(h, 67), above);
+  await page.waitForTimeout(600);
+  seen = await watch(() =>
+    page.evaluate((full) => {
+      window.setVisible(full, 67);
+      setTimeout(() => window.setVisible(full, 0), 60);
+    }, height),
+  );
+  glides("the title, when the page slid back late,", seen.title);
+
+  // Sent to a box out of view, with the keyboard opening on the way there.
+  await page.evaluate((full) => {
+    document.activeElement.blur();
+    window.setVisible(full, 0);
+    window.keyboardDelay = 5;
+  }, height);
+  await page.waitForTimeout(400);
+  await watch(() =>
+    page.evaluate(() => {
+      const area = document.querySelector(".shot-form__scroll");
+      area.scrollTop = 0;
+      [...area.querySelectorAll("textarea")].at(-1).focus();
+    }),
+  );
+  await inView("Notes");
+
+  // A second tap while it is still moving, as when you double-tap a word.
+  await box("Dose").tap();
+  await page.waitForTimeout(400);
+  await watch(() =>
+    page.evaluate(() => {
+      const notes = [...document.querySelectorAll("textarea")].at(-1);
+      notes.focus();
+      for (const wait of [30, 90, 150])
+        setTimeout(() => {
+          // Fingers wobble a little without scrolling anything.
+          const touch = (y) => new Touch({ identifier: 1, target: notes, clientX: 60, clientY: y });
+          const at = { bubbles: true, clientX: 60, clientY: 300 };
+          notes.dispatchEvent(new PointerEvent("pointerdown", at));
+          notes.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [touch(300)] }));
+          notes.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [touch(303)] }));
+        }, wait);
+    }),
+  );
+  await inView("Notes");
+
+  // Notes taller than the space above the keyboard: the line you type on counts.
+  // That is the one you tapped, or the end of the text if you tapped below it.
+  const lines = "a line of notes\n".repeat(14) + "the last line";
+  for (const [how, text, line] of [
+    ["tapped in", lines, 14],
+    ["tapped below the text of", "", 0],
+    ["reached by the keyboard's arrows in", lines, 14],
+  ]) {
+    await page.evaluate(
+      ([full, text]) => {
+        document.activeElement.blur();
+        window.setVisible(full, 0);
+        const notes = [...document.querySelectorAll("textarea")].at(-1);
+        notes.style.height = "400px";
+        notes.style.lineHeight = "24px";
+        notes.value = text;
+        notes.selectionStart = notes.selectionEnd = text.length;
+        const area = document.querySelector(".shot-form__scroll");
+        area.scrollTop = area.scrollHeight;
+      },
+      [height, text],
+    );
+    await page.waitForTimeout(400);
+    const y = await box("Notes").evaluate((el) => {
+      const room = document.querySelector(".shot-form__scroll").getBoundingClientRect();
+      const { top, bottom } = el.getBoundingClientRect();
+      return Math.min(bottom, room.bottom) - 20 - top;
+    });
+    if (how.startsWith("reached")) {
+      await page.evaluate(() => {
+        const area = document.querySelector(".shot-form__scroll");
+        area.scrollTop = 0;
+      });
+      await page.waitForTimeout(1100);
+      await watch(() => box("Notes").evaluate((el) => el.focus()));
+    } else await watch(() => box("Notes").tap({ position: { x: 60, y } }));
+    const seen = await box("Notes").evaluate((el, line) => {
+      const room = document.querySelector(".shot-form__scroll").getBoundingClientRect();
+      const top = el.getBoundingClientRect().top + 10 + line * 24;
+      return top > room.top - 1 && top + 24 < room.bottom + 1;
+    }, line);
+    if (!seen) say(`the line ${how} a tall Notes box is hidden`);
+  }
+
+  await context.close();
+  return problems;
 }
 
 async function typeEverywhere(browser, url, screen) {
