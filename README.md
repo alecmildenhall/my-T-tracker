@@ -175,7 +175,7 @@ The app is published to **https://my-t-tracker.com** by GitHub Pages. `.github/w
 
 **Never publish anything else on `my-t-tracker.com`.** Browser storage belongs to the whole address, so any other page there could read and change every logged shot. That is why the app has a domain of its own: at `alecmildenhall.github.io`, where it lived until December 2026, it would have shared storage with every other site published from this account. Keep the domain renewed for the same reason. If the address ever changes again, saved shots stay at the old one, so people have to export a backup before the change and import it after.
 
-The domain is set in the repo under Settings → Pages → Custom domain. A `CNAME` file would do nothing, because a workflow publishes the site. Pages serves the app from the root of the domain, and so does `npm run dev`. To check a build in a real browser:
+The domain is set in the repo under Settings → Pages → Custom domain. A `CNAME` file would do nothing, because a workflow publishes the site. **Keep Enforce HTTPS on there.** Over plain http the app can't work offline, anyone on the same network could change the page and read the shots, and shots saved there wouldn't show up at the https address. Pages serves the app from the root of the domain, and so does `npm run dev`. To check a build in a real browser:
 
 ```bash
 npm run build

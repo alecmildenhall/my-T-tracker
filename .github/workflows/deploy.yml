@@ -8,8 +8,8 @@
 # never goes live.
 #
 # One-time setup, in the repo: Settings > Pages > Source = "GitHub Actions", and
-# Custom domain = my-t-tracker.com. The domain lives in that setting: a CNAME
-# file does nothing when a workflow publishes the site.
+# Custom domain = my-t-tracker.com, with Enforce HTTPS on. The domain lives in
+# that setting: a CNAME file does nothing when a workflow publishes the site.
 
 name: Deploy to GitHub Pages
 
