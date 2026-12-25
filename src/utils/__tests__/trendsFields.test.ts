@@ -68,7 +68,7 @@ describe("loggedPhrase", () => {
     );
     expect(
       loggedPhrase(shot("2026-12-01", { bleeding: "none", cramping: "severe" }), BOTH),
-    ).toBe("no spotting or menstrual bleeding, and severe cramping");
+    ).toBe("severe cramping and no spotting or menstrual bleeding");
   });
 
   it("joins two Nones with 'or'", () => {

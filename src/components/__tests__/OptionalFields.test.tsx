@@ -259,7 +259,7 @@ describe("History", () => {
   // mild." read out of place (Alec, 2026-12-25). It says which bleeding, since
   // the sentence before it can be about the shot site's.
   it.each<[Partial<ShotEntry>, string]>([
-    [{ bleeding: "none", cramping: "mild" }, "No spotting or menstrual bleeding, and mild cramping."],
+    [{ bleeding: "none", cramping: "mild" }, "Mild cramping and no spotting or menstrual bleeding."],
     [{ bleeding: "none", cramping: "none" }, "No spotting, menstrual bleeding or cramping."],
     [{ bleeding: "spotting", cramping: "severe" }, "Spotting and severe cramping."],
     [{ bleeding: "heavy" }, "Heavy menstrual bleeding."],
