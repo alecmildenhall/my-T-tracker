@@ -8,6 +8,7 @@ import { ProfileProvider } from "./context/ProfileContext";
 import { StorageHealthProvider } from "./context/StorageHealthContext";
 import { clearStaleOverlayEntry } from "./hooks/useBackToClose";
 import { askToKeepData } from "./utils/keepData";
+import { holdSafeTop } from "./utils/safeTop";
 import "./styles.css";
 
 // Before anything can mount an overlay: a reload (or a mobile browser restoring
@@ -21,6 +22,7 @@ clearStaleOverlayEntry();
 window.history.scrollRestoration = "manual";
 
 void askToKeepData();
+holdSafeTop();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
