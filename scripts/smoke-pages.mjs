@@ -34,6 +34,7 @@ import {
   checkIPhone,
   checkMixedPublish,
   checkOffline,
+  checkRotation,
   checkTwoTabs,
   checkUpdate,
   checkUpdateAnyway,
@@ -154,6 +155,7 @@ try {
 
   problems.push(...(await checkInstallable(url)));
   problems.push(...(await checkIPhone(browser, url)));
+  problems.push(...(await checkRotation(browser, url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {
     // Local only: it needs a server that can publish a second version.
