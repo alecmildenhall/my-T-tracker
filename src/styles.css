@@ -4341,9 +4341,11 @@ select {
 /* A picture cut into corners and sides, never the #rough filter: that is worked
    out again for every pixel of a card that changes size, which held the page
    back when a phone was turned. And a PNG, never an SVG: Safari draws an SVG
-   again for every repeat of a side, which was slower still. The numbers match
-   scripts/draw-card-edge.mjs: 33px corners in a picture drawn 3 times as large,
-   3px of it outside the card. */
+   again for every repeat of a side, which was slower still. The sides stretch and
+   never repeat (`round`): an iPhone can leave a white line where two repeats
+   meet, right across the card. The numbers match scripts/draw-card-edge.mjs:
+   33px corners in a picture drawn 3 times as large, 3px of it outside the
+   card. */
 .first-shot-card::before,
 .settings-section::before,
 .trends__card::before,
@@ -4354,12 +4356,12 @@ select {
   inset: 0;
   pointer-events: none;
   border: 1.7px solid transparent;
-  border-image: var(--card-edge) 99 / 33px / 3px round;
+  border-image: var(--card-edge) 99 / 33px / 3px stretch;
 }
 
 /* Shot rows have tighter corners, so their own drawing. */
 .shot-list-item::before {
-  border-image: var(--row-edge) 99 / 33px / 3px round;
+  border-image: var(--row-edge) 99 / 33px / 3px stretch;
 }
 
 /* Small enough for the filter (defined in index.html), which draws this and
