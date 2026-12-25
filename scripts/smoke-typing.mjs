@@ -1,5 +1,6 @@
-// Types in every text box that opens over the page, with a phone keyboard up,
-// and fails if the form ever leaves the part of the screen you can see.
+// Types in every text box in the app with a phone keyboard up, and fails if a
+// form ever leaves the part of the screen you can see, or anything pinned to the
+// screen is left floating in it with a gap underneath.
 // Run through scripts/smoke-pages.mjs (npm run smoke).
 //
 // An iPhone does two things when its keyboard opens: it covers the bottom of
@@ -32,6 +33,7 @@ const shot = (id, date) => ({
   injectionPosition: "left",
   testosteroneType: "cypionate",
   carrierOil: "grapeseed oil",
+  plannedFor: date, // so editing it asks about "Planned for" too
 });
 
 /** Lets the test open the keyboard and slide the page, as an iPhone would. */
@@ -107,41 +109,88 @@ function outOfPlace({ sheet, phone, enough }) {
   return wrong;
 }
 
-export async function checkTyping(browser, url) {
-  const problems = [];
-  for (const screen of SCREENS) {
-    try {
-      problems.push(...(await typeEverywhere(browser, url, screen)));
-    } catch (e) {
-      problems.push(`typing (${screen.name}): ${String(e.message ?? e).split("\n")[0]}`);
-    }
+/** The same for a box in the page itself, which always reaches the keyboard. What
+ *  can go wrong is something pinned: covering the box, or floating above a gap. */
+function outOfPlaceOnPage() {
+  const wrong = [];
+  const { height, offsetTop: top } = window.visualViewport;
+  const bottom = top + height;
+  const px = (n) => `${Math.round(n)}px`;
+  const field = document.activeElement;
+  if (!field.matches("input, textarea")) return ["nothing is being typed in"];
+  const f = field.getBoundingClientRect();
+  if (f.top < top - 1 || f.bottom > bottom + 1)
+    wrong.push("the box being typed in is off the screen");
+  const hit = document.elementFromPoint((f.left + f.right) / 2, (f.top + f.bottom) / 2);
+  if (hit !== field) wrong.push("the box being typed in is covered by something else");
+  const page = document.body.getBoundingClientRect();
+  if (page.bottom < bottom - 1)
+    wrong.push(`the page ends ${px(bottom - page.bottom)} above the keyboard`);
+  for (const el of document.querySelectorAll("body *")) {
+    if (getComputedStyle(el).position !== "fixed") continue;
+    const r = el.getBoundingClientRect();
+    if (r.height && r.bottom > top + 1 && r.bottom < bottom - 1)
+      wrong.push(`${el.className} floats ${px(bottom - r.bottom)} above the keyboard`);
   }
-  return problems;
+  return wrong;
+}
+
+const TEXT_BOXES = 'textarea, input:not([type="radio"], [type="checkbox"], [type="file"])';
+
+const nameOf = (field) =>
+  field.evaluate(
+    (el) =>
+      el.labels?.[0]?.textContent.trim() || el.getAttribute("aria-label") || el.id || el.type,
+  );
+
+/** What to type. Date and time boxes open a picker instead. */
+const keysFor = (field) =>
+  field.evaluate((el) => {
+    if (/^(date|time)$/.test(el.type)) return [];
+    return el.type === "number" ? ["1", "2"] : ["l", "e", "f"];
+  });
+
+export async function checkTyping(browser, url) {
+  const found = await Promise.all(
+    SCREENS.map((screen) =>
+      typeEverywhere(browser, url, screen).catch((e) => [
+        `typing (${screen.name}): ${String(e.message ?? e).split("\n")[0]}`,
+      ]),
+    ),
+  );
+  return found.flat();
 }
 
 async function typeEverywhere(browser, url, screen) {
   const problems = new Set();
   const { width, height, above } = screen;
-  const context = await browser.newContext({
-    ...devices["iPhone 13"],
-    viewport: { width, height },
-    defaultBrowserType: undefined,
-    reducedMotion: "reduce",
-  });
-  await context.addInitScript(
-    ([key, shots]) => localStorage.setItem(key, shots),
-    [
-      `${PREFIX}shots`,
-      JSON.stringify([shot("a", "2026-01-07"), shot("b", "2026-01-14")]),
-    ],
-  );
-  await context.addInitScript(fakeKeyboard);
-  const page = await context.newPage();
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("Emulation.setSafeAreaInsetsOverride", {
-    insets: { top: screen.clock, bottom: screen.bar },
-  });
-  await page.goto(url, { waitUntil: "load" });
+  const contexts = [];
+  /** A phone with these shots on it, opened from the home screen. */
+  const open = async (shots) => {
+    const context = await browser.newContext({
+      ...devices["iPhone 13"],
+      viewport: { width, height },
+      defaultBrowserType: undefined,
+      reducedMotion: "reduce",
+    });
+    contexts.push(context);
+    await context.addInitScript(
+      ([key, value]) => {
+        Object.defineProperty(navigator, "standalone", { value: true });
+        localStorage.setItem(key, value);
+      },
+      [`${PREFIX}shots`, JSON.stringify(shots)],
+    );
+    await context.addInitScript(fakeKeyboard);
+    const opened = await context.newPage();
+    const cdp = await context.newCDPSession(opened);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: screen.clock, bottom: screen.bar },
+    });
+    await opened.goto(url, { waitUntil: "load" });
+    return opened;
+  };
+  let page = await open([shot("a", "2026-01-07"), shot("b", "2026-01-14")]);
 
   const visible = (h, top) => page.evaluate(([a, b]) => window.setVisible(a, b), [h, top]);
   const look = async (where, sheet, enough = 1000) => {
@@ -157,21 +206,16 @@ async function typeEverywhere(browser, url, screen) {
   const slides = [0, 67, height - above];
 
   /** Tap each text box, open the keyboard, and type, sliding between keys. */
-  const typeIn = async (what, sheet) => {
+  const typeIn = async (what, sheet, expected) => {
     const dialog = page.getByRole("dialog");
-    const boxes = dialog.locator(
-      'textarea, input:not([type="radio"]):not([type="checkbox"])',
-    );
+    const boxes = dialog.locator(TEXT_BOXES);
     const count = await boxes.count();
-    if (count === 0) problems.add(`typing (${screen.name}): no text boxes in ${what}`);
+    if (count < expected)
+      problems.add(`typing (${screen.name}): only found ${count} boxes in ${what}`);
     for (let i = 0; i < count; i++) {
       const field = boxes.nth(i);
-      const name = await field.evaluate(
-        (el) => el.labels?.[0]?.textContent.trim() || el.id || el.type,
-      );
-      const typed = await field.evaluate((el) =>
-        /^(date|time)$/.test(el.type) ? [] : el.type === "number" || el.inputMode === "decimal" ? ["1", "2"] : ["l", "e", "f"],
-      );
+      const name = await nameOf(field);
+      const typed = await keysFor(field);
       for (const slide of slides) {
         await visible(height, 0);
         await field.focus();
@@ -197,20 +241,87 @@ async function typeEverywhere(browser, url, screen) {
     await look(`${what}, after the keyboard closes`, sheet);
   };
 
-  await page.getByRole("button", { name: "Log a shot" }).click({ timeout: TIMEOUT });
-  await page.getByLabel("Notes").waitFor({ timeout: TIMEOUT });
-  await page.waitForTimeout(400); // the form sliding in
-  await typeIn("Log a shot", true);
-  await page.keyboard.press("Escape");
-  await page.getByRole("dialog").waitFor({ state: "detached", timeout: TIMEOUT });
+  /** The same for the boxes in one part of the page. */
+  const typeInPage = async (what, part, expected) => {
+    const boxes = part.locator(TEXT_BOXES).filter({ visible: true });
+    await boxes.first().waitFor({ timeout: TIMEOUT });
+    const names = [];
+    for (let i = 0; i < (await boxes.count()); i++) {
+      const field = boxes.nth(i);
+      const name = await nameOf(field);
+      names.push(name);
+      const where = async () => {
+        for (const w of await page.evaluate(outOfPlaceOnPage))
+          problems.add(`typing (${screen.name}), ${what}, ${name}: ${w}`);
+      };
+      for (const slide of slides) {
+        await visible(height, 0);
+        await field.focus();
+        // An iPhone brings the box you tapped to the middle of what is left.
+        // Near the top of a page that can't scroll further, it slides less.
+        const top = await field.evaluate(
+          (el, middle) => {
+            const { top, height: h } = el.getBoundingClientRect();
+            window.scrollBy(0, top + h / 2 - middle);
+            return Math.floor(el.getBoundingClientRect().top);
+          },
+          slide + above / 2,
+        );
+        await visible(above, Math.min(slide, Math.max(0, top)));
+        await where();
+        for (const key of await keysFor(field)) {
+          await page.keyboard.press(key);
+          await where();
+        }
+      }
+    }
+    await visible(height, 0);
+    if (names.length < expected)
+      problems.add(`typing (${screen.name}): only found ${names.length} boxes in ${what}: ${names}`);
+  };
+
+  const closeDialog = async () => {
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached", timeout: TIMEOUT });
+  };
+  const openForm = async (button) => {
+    await button.click({ timeout: TIMEOUT });
+    await page.getByLabel("Notes").waitFor({ timeout: TIMEOUT });
+    await page.waitForTimeout(200); // the form fading in
+  };
+  const tab = (name) => page.getByRole("button", { name, exact: true }).click();
+  const main = page.locator("main");
+
+  await openForm(page.getByRole("button", { name: "Log a shot" }));
+  await typeIn("Log a shot", true, 8);
+  await closeDialog();
+
+  await openForm(page.getByRole("button", { name: /^Edit/ }).first());
+  await typeIn("Edit a shot", true, 9);
+  await closeDialog();
+
+  await tab("Trends");
+  await page.getByRole("tab", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await typeInPage("History", main, 3); // search, and two dates
+
+  await tab("Settings");
+  await main.getByRole("radio", { name: /so many days/ }).check();
+  await typeInPage("Settings", main, 3); // name, start date, number of days
 
   // The small pop-up with a text box, in Settings.
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: /^Rename/ }).first().click({ timeout: TIMEOUT });
   await page.getByRole("dialog").waitFor({ timeout: TIMEOUT });
-  await typeIn("Rename", false);
+  await typeIn("Rename", false, 1);
+  await closeDialog();
 
-  await context.close();
+  // The setup card, on a first visit from the home screen.
+  page = await open([]);
+  const card = page.locator(".first-shot-card");
+  await card.getByRole("radio", { name: /so many days/ }).check();
+  await typeInPage("the setup card", card, 3); // number of days, name, start date
+
+  await Promise.all(contexts.map((context) => context.close()));
   return [...problems];
 }
 
