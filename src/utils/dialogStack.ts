@@ -214,19 +214,21 @@ function releaseScrollLock(): void {
 }
 
 /**
- * Track the *visual* viewport while any dialog is open, exposed as `--sheet-h`.
+ * Track the part of the page that can be seen while any dialog is open:
+ * `--sheet-h` is its height, `--sheet-top` is how far down it starts, and
+ * `--sheet-below` is how much of the page is hidden under it.
  *
- * iOS Safari does not shrink the layout viewport when the on-screen keyboard
- * opens, so a `height: 100%` sheet keeps its full height and the keyboard
- * covers the bottom — which is the pinned Save button, the one thing the
- * three-region layout exists to keep reachable. `visualViewport.height` is the
- * space actually visible, so sizing to it lifts the bar above the keyboard.
- * Android resizes the layout viewport itself, where this is a no-op.
+ * A phone does two things when its keyboard opens. It covers the bottom of the
+ * page without shrinking the layout viewport, so a full-height sheet would have
+ * its Save button under the keyboard. And it slides the page up to show the box
+ * you tapped, `position: fixed` elements included, so a sheet that is only the
+ * right height sits too high: its title off the top, a gap above the keyboard
+ * (seen on an iPhone, 2026-12-25). iPhones do this, and Chrome on Android since
+ * version 108. A browser that shrinks the page instead reports no slide, and the
+ * sheet simply fits the smaller page.
  *
- * Height only, deliberately: the overlay is `position: fixed; inset: 0` and
- * body scroll is locked, so `offsetTop` stays ~0 and reading it would add
- * jitter for no gain. NOTE: verified in Chrome and by unit test, but not yet on
- * real iOS hardware — see the mobile checklist in README.
+ * `npm run smoke` types in every field with that keyboard faked
+ * (scripts/smoke-typing.mjs).
  *
  * One listener for the whole stack rather than one per dialog. As a per-Modal
  * effect, the inner dialog's cleanup removed the property while the outer sheet
@@ -241,14 +243,108 @@ function startViewportTracking(): void {
   // Left null so a later call retries rather than latching "tracked" — the
   // property is absent in jsdom and in older engines.
   if (!vv) return;
-  const apply = () =>
-    document.documentElement.style.setProperty("--sheet-h", `${vv.height}px`);
-  apply();
-  vv.addEventListener("resize", apply);
-  viewportCleanup = () => {
-    vv.removeEventListener("resize", apply);
-    document.documentElement.style.removeProperty("--sheet-h");
+  const { style } = document.documentElement;
+  let shown = 0;
+  let slid = 0;
+  let screenWidth = 0;
+  let unpinched = 1;
+  const place = () => {
+    // Pinched in, the visible part is a window onto the sheet, not the space it
+    // has, and `offsetTop` is where you are looking. So the sheet stays where it
+    // was, moving only if a keyboard opens or closes meanwhile.
+    //
+    // Pinched compared with what? Usually a scale of 1, but Android's "Desktop
+    // site" shows the whole page small, so it rests well below that, at a scale
+    // that changes when the phone is turned. So: the smallest scale seen at this
+    // screen width. Not worked out from the page's width, which an iPhone can
+    // leave at its sideways value for a while after a turn.
+    const { scale } = vv;
+    const width = vv.width * scale;
+    const turned = Math.abs(width - screenWidth) > 2;
+    // Pinching out can go a little past the whole page and spring back to 1.
+    const sprungBack = unpinched > 0.8 && Math.abs(scale - 1) < 0.001;
+    if (turned || sprungBack) unpinched = Math.min(1, scale);
+    unpinched = Math.min(unpinched, scale);
+    screenWidth = width;
+    const zoom = scale / unpinched;
+    const zoomed = zoom > 1.01;
+    const page = document.documentElement.clientHeight;
+    // Without the zoom, so the start of a pinch doesn't look like a keyboard.
+    const height = vv.height * zoom;
+    const top = zoomed
+      ? Math.min(slid, Math.max(0, page - height))
+      : vv.offsetTop;
+    const below = page - top - height;
+    style.setProperty("--sheet-h", `${height}px`);
+    style.setProperty("--sheet-top", `${top}px`);
+    style.setProperty("--sheet-below", `${Math.max(0, below)}px`);
+    shown = height;
+    slid = top;
   };
+  // One answer to both events, since either can bring the news of a keyboard.
+  const follow = () => {
+    const before = shown;
+    const field = fieldInView();
+    place();
+    // Only when a keyboard took space away: the form stays where it was put
+    // when the keyboard closes, or while you pinch to zoom.
+    if (field && shown < before - 1) keepInView(field, slid, slid + shown);
+  };
+  place();
+  vv.addEventListener("resize", follow);
+  vv.addEventListener("scroll", follow);
+  viewportCleanup = () => {
+    vv.removeEventListener("resize", follow);
+    vv.removeEventListener("scroll", follow);
+    style.removeProperty("--sheet-h");
+    style.removeProperty("--sheet-top");
+    style.removeProperty("--sheet-below");
+  };
+}
+
+const TEXT_BOX = 'textarea, input:not([type="radio"], [type="checkbox"])';
+
+/** What an open dialog's text box scrolls in. */
+function scrollAreaOf(field: Element): HTMLElement | null {
+  let area = field.parentElement;
+  while (area && !/auto|scroll/.test(getComputedStyle(area).overflowY)) {
+    area = area.parentElement;
+  }
+  return area;
+}
+
+/** The text box being typed in, unless it has been scrolled away from. */
+function fieldInView(): Element | null {
+  const field = document.activeElement;
+  if (!field?.matches(TEXT_BOX)) return null;
+  if (!mounted.some((dialog) => dialog.contains(field))) return null;
+  const room = scrollAreaOf(field)?.getBoundingClientRect();
+  const box = field.getBoundingClientRect();
+  return room && box.bottom > room.top && box.top < room.bottom ? field : null;
+}
+
+/**
+ * Scroll the form so the box being typed in isn't left behind its Save bar when
+ * the keyboard shrinks it. By hand, because `scrollIntoView` would also slide
+ * the page, which is what the sheet is busy following. `from` and `to` are the
+ * part of the page the keyboard leaves.
+ */
+function keepInView(field: Element, from: number, to: number): void {
+  const area = scrollAreaOf(field);
+  if (!area) return;
+  const edges = area.getBoundingClientRect();
+  // A small dialog scrolls in its overlay, which runs on under the keyboard.
+  const top = Math.max(edges.top, from);
+  const bottom = Math.min(edges.bottom, to);
+  const box = field.getBoundingClientRect();
+  // Notes can be taller than the space. While it fills it, leave the line being
+  // typed where the browser put it.
+  if (box.top <= top && box.bottom >= bottom) return;
+  const spare = Math.min(8, Math.max(0, (bottom - top - box.height) / 2));
+  const above = box.top - spare - top;
+  const below = box.bottom + spare - bottom;
+  if (above < 0) area.scrollTop += Math.max(above, below);
+  else if (below > 0) area.scrollTop += Math.min(below, above);
 }
 
 function stopViewportTracking(): void {

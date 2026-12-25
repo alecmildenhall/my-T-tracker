@@ -1838,11 +1838,21 @@ select {
   /* As on .tabbar: an iPhone can leave this at its sideways width. */
   max-width: 100vw;
   background: var(--overlay);
-  display: flex;
+  /* The shade covers the page, and the dialog sits in one row placed over the
+     part you can see. With an iPhone's keyboard open that part is shorter and
+     further down (see startViewportTracking in dialogStack.ts). */
+  --space-top: max(1rem, var(--safe-top));
+  --space-bottom: max(1rem, var(--safe-bottom));
+  --row: calc(
+    var(--sheet-h, 100vh) - var(--space-top) - var(--space-bottom)
+  );
+  display: grid;
+  grid-template: var(--row) / minmax(0, 1fr);
+  align-content: start;
   align-items: center;
-  justify-content: center;
-  padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right))
-    max(1rem, var(--safe-bottom)) max(1rem, var(--safe-left));
+  justify-items: center;
+  padding: calc(var(--space-top) + var(--sheet-top, 0px))
+    max(1rem, var(--safe-right)) var(--space-bottom) max(1rem, var(--safe-left));
   z-index: 20;
 }
 
@@ -1860,6 +1870,9 @@ select {
    scrolls to its buttons. The auto margin centers it: centering by alignment
    would put its top out of reach. */
 .dialog-overlay--dialog {
+  grid-template-rows: minmax(min-content, var(--row));
+  /* So it can scroll out from under a keyboard, too. */
+  padding-bottom: calc(var(--space-bottom) + var(--sheet-below, 0px));
   overflow-y: auto;
 }
 
@@ -2490,7 +2503,7 @@ select {
      it the sheet grows to the full height of the form, and on any viewport
      shorter than that — a landscape phone, a short desktop window — the pinned
      top bar and Save button are clipped off-screen with no way to reach them.
-     `--sheet-h` is the visual viewport (set by Modal while open), so an iOS
+     `--sheet-h` is the visual viewport (set by dialogStack.ts while open), so an iOS
      keyboard shrinks the sheet instead of covering its Save button; it falls back
      to 100% wherever visualViewport is unavailable. */
   max-height: calc(
@@ -2665,15 +2678,22 @@ select {
    would scroll within a scroll, which is the thing sheets exist to avoid. */
 @media (max-width: 560px) {
   .dialog-overlay--sheet {
-    padding: 0;
-    align-items: stretch;
+    --space-top: 0px;
+    --space-bottom: 0px;
+    padding-inline: 0;
   }
 
   .dialog--sheet {
     /* Edge to edge, so its bars keep clear of the clock and home bar. On a
        wider screen the overlay's padding does that. */
     --sheet-safe-top: var(--safe-top);
-    --sheet-safe-bottom: var(--safe-bottom);
+    /* A keyboard covers the home bar, so there is nothing to keep clear of.
+       120px is more than a browser's own bars take and less than any keyboard. */
+    --sheet-safe-bottom: clamp(
+      0px,
+      var(--safe-bottom) + 120px - (100vh - var(--sheet-h, 100vh)),
+      var(--safe-bottom)
+    );
     max-width: none;
     max-height: var(--sheet-h, 100%);
     height: var(--sheet-h, 100%);

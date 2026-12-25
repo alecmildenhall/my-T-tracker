@@ -737,6 +737,9 @@ describe("Modal", () => {
     const listeners: Record<string, () => void> = {};
     const fakeViewport = {
       height: 800,
+      width: 390,
+      scale: 1,
+      offsetTop: 0,
       addEventListener: (type: string, fn: () => void) => {
         listeners[type] = fn;
       },
@@ -761,6 +764,108 @@ describe("Modal", () => {
     // Cleared on close, so it never constrains a later dialog.
     unmount();
     expect(read()).toBe("");
+  });
+
+  describe("when the visible part of the page moves", () => {
+    const listeners: Record<string, () => void> = {};
+    const fakeViewport = {
+      width: 390,
+      scale: 1,
+      height: 800,
+      offsetTop: 0,
+      addEventListener: (type: string, fn: () => void) => {
+        listeners[type] = fn;
+      },
+      removeEventListener: (type: string) => {
+        delete listeners[type];
+      },
+    };
+    const root = document.documentElement.style;
+    const show = (page = 390) => {
+      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(page);
+      Object.assign(fakeViewport, { width: page, height: 800, offsetTop: 0, scale: 1 });
+      vi.stubGlobal("visualViewport", fakeViewport);
+      return render(
+        <Modal labelledBy="v" onClose={vi.fn()} variant="sheet">
+          <h2 id="v">Sheet</h2>
+        </Modal>
+      );
+    };
+
+    it("follows it down when an iPhone slides the page up for its keyboard", () => {
+      const { unmount } = show();
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+
+      fakeViewport.offsetTop = 67;
+      act(() => listeners.scroll?.());
+      expect(root.getPropertyValue("--sheet-top")).toBe("67px");
+
+      unmount();
+      expect(root.getPropertyValue("--sheet-top")).toBe("");
+      expect(listeners).toEqual({});
+    });
+
+    it("leaves the sheet alone while you pinch to zoom and look around", () => {
+      // Zoomed in, the visible part is a window onto the sheet. Following it
+      // would shrink the sheet and drag it along under the finger.
+      show();
+      Object.assign(fakeViewport, { width: 195, height: 400, offsetTop: 120, scale: 2 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("800px");
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+    });
+
+    it("doesn't take a page width left over from a turn for a pinch", () => {
+      // After turning sideways and back an iPhone can keep the sideways width.
+      show(844);
+      Object.assign(fakeViewport, { width: 390, height: 844 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("844px");
+
+      Object.assign(fakeViewport, { width: 195, height: 422, scale: 2 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("844px");
+    });
+
+    it("tells a page shown small to fit from one you pinched", () => {
+      // Android's "Desktop site" lays the page out 980 wide and shows it all, so
+      // its scale rests at 0.42, and pinching to 0.84 is still below 1.
+      show(980);
+      Object.assign(fakeViewport, { width: 980, height: 2176, scale: 0.42 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
+
+      // Passing exactly 1 on the way is still a pinch.
+      Object.assign(fakeViewport, { width: 411.6, height: 914, offsetTop: 600, scale: 1 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe(`${914 / 0.42}px`);
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+
+      Object.assign(fakeViewport, { width: 490, height: 1088, offsetTop: 500, scale: 0.84 });
+      act(() => listeners.resize?.());
+      act(() => listeners.scroll?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
+      expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+    });
+
+    it("fits a page shown small after the phone is turned", () => {
+      // Sideways there is room to show it bigger. Nobody has pinched.
+      show(980);
+      Object.assign(fakeViewport, { width: 980, height: 2176, scale: 0.42 });
+      act(() => listeners.resize?.());
+      Object.assign(fakeViewport, { width: 980, height: 440, scale: 0.93 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("440px");
+    });
+
+    it("recovers when a pinch out goes past the whole page and springs back", () => {
+      show();
+      Object.assign(fakeViewport, { width: 433, height: 889, scale: 0.9 });
+      act(() => listeners.resize?.());
+      Object.assign(fakeViewport, { width: 390, height: 800, scale: 1 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("800px");
+    });
   });
 
   it("starts the sheet off-screen so it has somewhere to animate from", () => {
