@@ -34,3 +34,43 @@ describe("PinLane — a bar callout follows its bar", () => {
     bar.remove();
   });
 });
+
+describe("PinLane — said once to a screen reader", () => {
+  const lane = (reserve: React.ComponentProps<typeof PinLane>["reserve"]) =>
+    render(<PinLane W={300} hint="Hint" testId="t" reserve={reserve} pick={null} />)
+      .container.querySelector(".pin__lane")!;
+
+  it("leaves a line chart's callout to its slider, which already says it", () => {
+    expect(lane({ texts: ["Dec 9: 50 mg."], see: true })).not.toHaveAttribute("aria-live");
+  });
+
+  it("still speaks a bar chart's callout, which nothing else does", () => {
+    expect(lane({ texts: ["Left stomach: 2 shots."], chart: () => null })).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+  });
+});
+
+describe("PinLane — room for the hint", () => {
+  it.each([
+    ["line", undefined],
+    ["bar", () => null],
+  ])("a %s chart's lane is never shorter than its hint", (_, chart) => {
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.dataset.hint === "A long hint" ? 90 : 20;
+      },
+    });
+    try {
+      const { container } = render(
+        <PinLane W={300} hint="A long hint" testId="t" reserve={{ texts: ["x"], chart }} pick={null} />,
+      );
+      expect(parseFloat(container.querySelector<HTMLElement>(".pin__lane")!.style.height)).toBeGreaterThanOrEqual(90);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
+    }
+  });
+});

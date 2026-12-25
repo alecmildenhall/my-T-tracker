@@ -75,6 +75,9 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
   })();
   // Shown the way this device writes times; stored as 24-hour HH:MM either way.
   const timeLabel = shot.time ? formatTimeForDisplay(shot.time) : null;
+  // For the buttons' spoken names: a list of "Edit, Delete, Edit, Delete" says
+  // nothing about which shot. The time tells two shots on one day apart.
+  const which = `shot from ${dateLabel}${timeLabel ? `, ${timeLabel}` : ""}`;
 
   /**
    * The optional details, as a list joined by a separator — NOT as fragments
@@ -197,6 +200,8 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
             <button
               type="button"
               className="secondary-button"
+              // Starts with the visible word, so "click Edit" works by voice.
+              aria-label={`Edit ${which}`}
               onClick={() => onEdit(shot)}
             >
               Edit
@@ -206,6 +211,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
             <button
               type="button"
               className="secondary-button secondary-button--danger"
+              aria-label={`Delete ${which}`}
               onClick={() => onDelete(shot.id)}
             >
               Delete

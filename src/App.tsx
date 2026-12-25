@@ -40,6 +40,7 @@ import type { ShotEntry } from "./types/shot";
 import type { PreviousShotAnswers } from "./hooks/useShots";
 import type { SaveOutcome } from "./components/ShotForm";
 import type { View } from "./types/view";
+import { appIconFor } from "./utils/appearance";
 
 const SHEET_HEADING_ID = "shot-sheet-title";
 
@@ -78,6 +79,13 @@ const App: React.FC = () => {
   // exception is Update now, which reloads the app under someone using it.
   const [cameFrom] = useState(takeScreen);
   const [view, setView] = useState<View>(cameFrom?.view ?? "home");
+  // The page's name, which screen readers and browser tabs go by: "Trends -
+  // Notebook". After useDisplaySettings' own effect, which names the app alone.
+  const { pageTitle } = appIconFor(display.appIcon);
+  useLayoutEffect(() => {
+    document.title =
+      view === "home" ? pageTitle : `${VIEW_TITLES[view]} - ${pageTitle}`;
+  }, [view, pageTitle]);
   // Every route to a new destination goes through here, so none of them can
   // forget the scroll reset — "See all" used to, and opened History at whatever
   // offset Home was scrolled to.
@@ -92,6 +100,7 @@ const App: React.FC = () => {
     // would replay from the start on every return.
     setAcknowledgedId(null);
     setWashId(null);
+    setSpoken(null);
     setView(next);
     // Each tab is a separate destination, so it starts at its own top. Without
     // this you land mid-page in the new view — scrolled deep into History,
@@ -141,6 +150,12 @@ const App: React.FC = () => {
   // Ids rather than booleans: the wash has to know WHICH row, and the same value
   // then tells the line that a save has just happened.
   const [acknowledgedId, setAcknowledgedId] = useState<string | null>(null);
+  // What the last change is said as to a screen reader. Saving an edit and
+  // deleting a shot show themselves in the list, so only the ear needs words.
+  // `n` makes the same words new again: a live region speaks only when it changes.
+  const [spoken, setSpoken] = useState<{ n: number; text: string } | null>(null);
+  const say = (text: string) =>
+    setSpoken((last) => ({ n: (last?.n ?? 0) + 1, text }));
   const [washId, setWashId] = useState<string | null>(null);
   // Whether the app has been hidden since the save that is currently waiting to
   // acknowledge. Recorded when it happens rather than asked for later, because
@@ -194,6 +209,7 @@ const App: React.FC = () => {
       }
       setAcknowledgedId(null);
       setWashId(null);
+      setSpoken(null);
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () =>
@@ -435,8 +451,8 @@ const App: React.FC = () => {
         const washFor = options?.acknowledge ?? options?.wash;
         if (washFor && !hiddenWhilePending.current) {
           setWashId(washFor);
-          if (options?.acknowledge) setAcknowledgedId(options.acknowledge);
-          else setAcknowledgedId(null);
+          setAcknowledgedId(options?.acknowledge ?? null);
+          say(options?.acknowledge ? ACKNOWLEDGEMENT : "Changes saved.");
         } else {
           // Closing WITHOUT a shot to acknowledge — dismissed, or an edit saved
           // — is what retires the previous one. It used to happen at `openSheet`
@@ -447,6 +463,7 @@ const App: React.FC = () => {
           // you look at it.
           setAcknowledgedId(null);
           setWashId(null);
+          setSpoken(null);
         }
       }, SHEET_EXIT_MS);
     };
@@ -737,6 +754,13 @@ const App: React.FC = () => {
     return "saved";
   };
 
+  // Both lists delete through here, so neither can forget to say so.
+  const handleDeleteShot = (id: string): boolean => {
+    const deleted = deleteShot(id);
+    if (deleted) say("Shot deleted.");
+    return deleted;
+  };
+
   const goToSettings = (section: SettingsLanding) => {
     navigate("settings");
     setSettingsLanding(section);
@@ -890,7 +914,7 @@ const App: React.FC = () => {
         }}
       />
 
-      <div className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}>
+      <div id="screen" className={`app-screen${arrivedBySwipe ? " app-screen--back" : ""}`}>
         {/* On Trends the title is for screen readers only: the Trends / History
           segments directly below already name the screen, and a visible heading
           above them was a third label for one place. It stays focusable because
@@ -922,7 +946,7 @@ const App: React.FC = () => {
         {/* Above every view, not inside the log sheet: writes fail from logging,
           editing, deleting and Settings alike, and an in-sheet message would
           leave three of those silent. */}
-        {/* The acknowledgement, for assistive tech.
+        {/* What just happened (logged, edited, deleted), for assistive tech.
           Portaled to <body> so it sits OUTSIDE #root, which an open sheet marks
           `inert` — and `inert` removes a subtree from the accessibility tree
           entirely. The line in the greeting slot is set while the sheet is still
@@ -933,12 +957,12 @@ const App: React.FC = () => {
           Persistent rather than mounted on demand: a live region does not
           announce its INITIAL content, only changes to it.
 
-          And keyed on the shot, which is the same rule read one step further: a
+          And keyed on a count, which is the same rule read one step further: a
           live region announces a CHANGE, and two shots in a row produce the
           identical string. Since the acknowledgement no longer clears when the
           sheet reopens, React saw the same text, touched nothing, and the second
           save was announced to nobody — log three backdated entries and only the
-          first is spoken. The key replaces the node instead, so each shot is its
+          first is spoken. The key replaces the node instead, so each change is its
           own insertion into the region.
 
           Not verified with a real screen reader; the mechanism is sound and the
@@ -946,11 +970,7 @@ const App: React.FC = () => {
           the other two announcement claims. */}
         {createPortal(
           <p className="visually-hidden" role="status">
-            {acknowledgedId !== null ? (
-              <span key={acknowledgedId}>{ACKNOWLEDGEMENT}</span>
-            ) : (
-              ""
-            )}
+            {spoken ? <span key={spoken.n}>{spoken.text}</span> : ""}
           </p>,
           document.body,
         )}
@@ -1014,7 +1034,7 @@ const App: React.FC = () => {
                 setHistorySegment("list");
               }}
               onEditShot={openSheet}
-              onDeleteShot={deleteShot}
+              onDeleteShot={handleDeleteShot}
               justLoggedId={washId}
               onWashEnd={() => setWashId(null)}
               profile={profile}
@@ -1045,7 +1065,7 @@ const App: React.FC = () => {
                   query={historyQuery}
                   onQueryChange={setHistoryQuery}
                   onEditShot={openSheet}
-                  onDeleteShot={deleteShot}
+                  onDeleteShot={handleDeleteShot}
                   justChangedId={washId}
                   onWashEnd={() => setWashId(null)}
                   profile={profile}
@@ -1119,6 +1139,20 @@ const App: React.FC = () => {
       </div>
 
       <TabBar view={view} onNavigate={navigate} />
+
+      {/* Changing tabs leaves focus on the tab, at the very end of the page. One
+          more Tab reaches this, and it goes to the top of the new screen. */}
+      <a
+        className="skip-link skip-link--content"
+        href="#screen"
+        onClick={(e) => {
+          // Moves focus itself, for the reason the link at the top gives.
+          e.preventDefault();
+          handOffFocus(screenTopRef, titleRef);
+        }}
+      >
+        Skip to content
+      </a>
     </div>
   );
 };

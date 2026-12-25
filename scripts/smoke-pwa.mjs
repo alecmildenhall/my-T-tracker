@@ -11,6 +11,7 @@ import { chromium, devices } from "playwright";
 
 const DISPLAY_KEY = "hrt-shot-tracker:v1:display";
 const SHOTS_KEY = "hrt-shot-tracker:v1:shots";
+const PROFILE_KEY = "hrt-shot-tracker:v1:profile";
 const TIMEOUT = 15_000;
 
 async function openControlled(context, url) {
@@ -221,6 +222,121 @@ export async function checkLargeText(browser, url) {
     await page.getByRole("button", { name: "Trends", exact: true }).click();
     await page.getByRole("tab", { name: "History", exact: true }).click();
     await inside("History");
+    await context.close();
+  });
+  await guard("large text", problems, async () => {
+    for (const [width, size] of [[320, 130], [390, 200], [320, 200]]) {
+      const { context, page } = await openWithShots(browser, url, { width, height: 844 });
+      const at = `at ${width} wide with ${size}% text`;
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      for (const tab of ["Home", "Trends", "Settings"]) {
+        await page.locator(".tab", { hasText: tab }).click();
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (wide > width) problems.push(`large text: ${tab} is ${wide} wide ${at}`);
+        // Pinned, so running off the screen never makes the page itself wider.
+        const right = await page.locator(".tab span").last().evaluate(
+          (el) => el.getBoundingClientRect().right,
+        );
+        if (right > width) problems.push(`large text: the tab bar runs off the screen ${at}`);
+        if (tab !== "Trends") continue;
+        // Neighbors in a chart's card, by the text they really paint.
+        const over = await page.locator(".trends__card").evaluateAll((cards) => {
+          const box = (el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect();
+          };
+          return cards.flatMap((card) => {
+            const bad = [];
+            const hint = card.querySelector(".trends__hint");
+            const headline = card.querySelector(".trends__headline");
+            const plot = card.querySelector(".sitebars, .trends__chart, svg");
+            if (hint && headline && box(hint).top < box(headline).bottom - 1)
+              bad.push(`"${hint.textContent}" is over the sentence above it`);
+            if (hint && plot && box(hint).bottom > plot.getBoundingClientRect().top + 1)
+              bad.push(`"${hint.textContent}" is over the chart`);
+            const labels = [...card.querySelectorAll(".sitebars__label")];
+            for (const l of labels)
+              if (box(l).width > l.getBoundingClientRect().width + 1)
+                bad.push(`"${l.textContent}" runs past its column`);
+            return bad;
+          });
+        });
+        for (const what of over) problems.push(`large text: ${what} ${at}`);
+      }
+      await context.close();
+    }
+  });
+  return problems;
+}
+
+/** Enough logged to draw every chart, on a weekly schedule. */
+async function openWithShots(browser, url, viewport) {
+  const context = await browser.newContext({ viewport });
+  const day = (ago) =>
+    new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const offDays = ["right-after", "here-and-there", "right-before", "most-of-the-time"];
+  const shots = [35, 28, 21, 14, 7].map((ago, i) => ({
+    id: `s${i}`,
+    date: day(ago),
+    plannedFor: day(ago),
+    doseMg: 50 + i,
+    injectionSite: i % 2 ? "thigh" : "stomach",
+    injectionSitePosition: i % 2 ? "left" : "right",
+    pain: "moderate",
+    offDays: offDays[i % 4],
+  }));
+  const profile = {
+    firstRunDone: true,
+    scheduleMode: "grid",
+    shotDays: ["wednesday"],
+    intervalDays: 7,
+  };
+  await context.addInitScript(
+    (stored) => {
+      for (const [key, value] of stored) localStorage.setItem(key, value);
+    },
+    [
+      [SHOTS_KEY, JSON.stringify(shots)],
+      [PROFILE_KEY, JSON.stringify(profile)],
+    ],
+  );
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: "load" });
+  await logButton(page).waitFor({ timeout: TIMEOUT });
+  await page.evaluate(() => document.fonts.ready);
+  return { context, page };
+}
+
+/** Pressing Tab through a screen: the tab bar is pinned over the page, and must
+ *  never cover the control that has focus. */
+export async function checkKeyboard(browser, url) {
+  const problems = [];
+  await guard("keyboard", problems, async () => {
+    const { context, page } = await openWithShots(browser, url, { width: 390, height: 844 });
+    for (const tab of ["Home", "Settings"]) {
+      await page.locator(".tab", { hasText: tab }).click();
+      await page.locator(".skip-link").first().focus();
+      let stops = 0;
+      for (; stops < 100; stops++) {
+        await page.keyboard.press("Tab");
+        const at = await page.evaluate(() => {
+          const el = document.activeElement;
+          const bar = document.querySelector(".tabbar");
+          if (el === document.body || bar.contains(el)) return null;
+          // A radio or switch can be invisible, laid over what you see.
+          const shown = el.closest("label") ?? el;
+          return {
+            name: el.ariaLabel || shown.textContent || el.name,
+            under: shown.getBoundingClientRect().bottom - bar.getBoundingClientRect().top,
+          };
+        });
+        if (!at) break;
+        if (at.under > 0)
+          problems.push(`keyboard: the tab bar covers "${at.name}" on ${tab}`);
+      }
+      if (stops < 5) problems.push(`keyboard: only ${stops} stops on ${tab}`);
+    }
     await context.close();
   });
   return problems;

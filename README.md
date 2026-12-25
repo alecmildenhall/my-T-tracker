@@ -927,7 +927,7 @@ Worth knowing what this rule is suspending, since it stops being free the day so
     **The tempting fix at this slice is still the wrong one.** Don't clamp the axis or drop outliers when drawing: that hides a wrong date rather than preventing one, and the entry stays wrong in export, in CSV, and in any doctor-facing summary.
 - [ ] Improve UI layout and styling
 - ~~**Developer data viewer**~~ — **dropped (decided 2026-12-19).** A screen showing your stored data as raw JSON. The JSON backup in Settings → Your data already gives the same data as a file you can open anywhere, and a screen that puts every entry on display at once is the opposite of what a discreet app wants over a shoulder.
-- [ ] Strengthen accessibility (labels, keyboard navigation)
+- [ ] Strengthen accessibility (labels, keyboard navigation) — _audited 2026-12-25 in Chrome and WebKit, not yet with a real screen reader. Fixed: Edit, Delete and Rename say what they act on; the page title names the tab; a "Skip to content" link follows the tab bar; saved edits and deletes are spoken; charts are spoken once, not twice; the tab bar never covers the control you tabbed to; and text up to 200% fits. `npm run smoke` checks the last two. Still open, because they change how the app looks and wait for a prototype: the faint schedule circles, timing dots that differ only by color, small buttons on the storage notice, and following the phone's own text size. Also open: Windows high contrast mode hides the bar charts' bars._
 
 ### Data Durability — the constraint the storage plan has to answer
 

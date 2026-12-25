@@ -247,6 +247,7 @@ export const ManageValues: React.FC<ManageValuesProps> = ({
                       <button
                         type="button"
                         className="secondary-button manage-row__action"
+                        aria-label={`Rename ${value}`}
                         onClick={(e) =>
                           openRename(e.currentTarget, field, value, count)
                         }

@@ -31,6 +31,11 @@ const COLUMN_NO_POSITION = 47;
 /** The scale beside the boxes, and the gaps around it. */
 const SCALE = 62;
 
+/** How much larger than usual the page's text is, since a column has to hold
+ *  words at that size. */
+const textScale = () =>
+  (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+
 const longestWord = (t: string) => Math.max(0, ...t.split(/[\s-]+/).map((w) => w.length));
 /** How many columns wide a place's box is: one per side, or enough for the
  *  longest word of a typed name ("Ventrogluteal"), so it doesn't break inside
@@ -53,7 +58,7 @@ function linesOf(places: SitePlace[], width: number): SitePlace[][] {
   const column = places.some((p) => p.sites.some((s) => s.noPosition))
     ? COLUMN_NO_POSITION
     : COLUMN;
-  const fits = width ? Math.max(2, (width - SCALE) / column) : Infinity;
+  const fits = width ? Math.max(2, (width - SCALE) / (column * textScale())) : Infinity;
   const lines: SitePlace[][] = [[]];
   for (const place of places) {
     const line = lines[lines.length - 1];
