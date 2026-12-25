@@ -4895,6 +4895,32 @@ select {
   background: var(--surface-subtle);
 }
 
+/* Safari's, with its three lines and the address inside. */
+.pic-address--safari {
+  flex: 1 1 6rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: auto;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.5rem 0.15rem 0.2rem;
+}
+
+.pic-address--safari > span:not(.install-hit) {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  /* Cut short at large text sizes, as Safari does. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pic-address--safari .install-hit {
+  border-radius: 999px;
+}
+
 .pic-menu {
   display: flex;
   flex-direction: column;
@@ -4911,6 +4937,19 @@ select {
 
 .pic-menu > span:last-child {
   border-bottom: 0;
+}
+
+/* An iPhone's menus put the icon first. */
+.pic-menu--iphone > span {
+  justify-content: flex-start;
+  /* At large text sizes, the name goes under the icon rather than breaking. */
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+}
+
+.pic-menu--iphone .install-glyph {
+  width: 1.4em;
+  height: 1.4em;
 }
 
 /* The ringed row keeps its whole ring, last or not. */
@@ -4948,8 +4987,12 @@ select {
 }
 
 .pic-actions-row .install-glyph {
-  width: 1.5rem;
-  height: 1.5rem;
+  box-sizing: content-box;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0.5rem;
+  border-radius: 50%;
+  background: var(--surface-subtle);
 }
 
 .pic-actions-row > .install-hit {

@@ -375,13 +375,29 @@ describe("the steps", () => {
     renderApp();
     openSteps();
     const step = (words: string) => steps().find((s) => s.includes(words));
-    expect(step("Share button")).toMatch(/three lines .*or three dots .*next to the web address, then Share/);
+    // What the newest iPhone shows comes first, older ones after.
+    expect(step("Share button")).toMatch(
+      /^Next to the web address in Safari, tap the three lines , then Share \. If you don’t see three lines, look for the Share button or three dots instead\./,
+    );
     expect(step("View More")).toMatch(
       /^Tap View More , then Add to Home Screen \. If there’s no View More, scroll down/,
     );
     expect(step("Open as Web App")).toMatch(
       /^If you see Open as Web App, keep it turned on\. If it’s off, the icon only opens the website, and Safari can still delete your shots\. Then tap Add\./,
     );
+  });
+
+  it("draw what an iPhone shows: three lines by the address, then Share in its menu", () => {
+    on("safari");
+    renderApp();
+    openSteps();
+    const li = within(screen.getByRole("dialog"))
+      .getAllByRole("listitem")
+      .find((el) => el.textContent!.includes("three lines"))!;
+    const ringed = [...li.querySelectorAll(".install-hit")];
+    expect(ringed).toHaveLength(2);
+    expect(ringed[0].closest(".pic-address")).toHaveTextContent("my-t-tracker.com");
+    expect(ringed[1]).toHaveTextContent("Share");
   });
 
   it("on Android and a computer, use the names Google, Mozilla and Apple use", () => {
