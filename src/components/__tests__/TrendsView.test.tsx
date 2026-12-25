@@ -1146,7 +1146,7 @@ describe("TrendsView — shot sites", () => {
     expect(none(/^Stomach: moderate/)).toBeNull();
     // Per chart: the glute had pain, but no lumps.
     expect(none(/^Glute: lump/)).toHaveTextContent("None");
-    expect(none(/^Stomach: you'll be asked about lumps/)).toBeNull();
+    expect(none(/^Stomach: no answers yet/)).toBeNull();
   });
 
   it("draws no bar for a measure a site never answered", () => {
@@ -1164,9 +1164,7 @@ describe("TrendsView — shot sites", () => {
     expect(bars("Glute: moderate/severe pain 1 of 1 shot.")).toEqual([false]);
     expect(bars("Thigh: moderate/severe pain not answered.")).toEqual([true]);
     // The latest shot, so its lump question comes with the next one.
-    expect(
-      bars("Glute: you'll be asked about lumps when you log your next shot."),
-    ).toEqual([true]);
+    expect(bars("Glute: no answers yet.")).toEqual([true]);
     expect(bars("Thigh: lump 1 of 1 shot.")).toEqual([false]);
   });
 

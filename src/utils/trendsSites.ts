@@ -299,67 +299,39 @@ const headlineNoun = (m: SiteMeasure) => m.headline ?? m.noun;
 
 const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
-/** What to say for a question a site has no answers to, or null when it comes
- *  with the next shot. "Not answered" is only for one the log sheet put to you:
- *  for anything else it reads as something you missed. */
-function blankWords(
-  shots: readonly ShotEntry[],
-  key: string,
-  m: SiteMeasure,
-): string | null {
-  if (asksWhenLogged(m)) return "not answered";
-  const ordered = sortShots([...shots], "oldest");
-  let latest = false;
-  let soon = false;
-  for (const [i, s] of ordered.entries()) {
-    if (siteOf(s)?.key !== key) continue;
-    const next = ordered[i + 1];
-    if (!next) latest = true;
-    else if (previousShotQuestions(daysBetweenCivil(s.date, next.date)).lump) {
-      return "not answered";
-    } else if (next.date !== s.date) soon = true;
-  }
-  if (latest) return null;
-  // Followed a day or two later, the question showed only if the next shot was
-  // logged late, which isn't recorded, so claim neither. Followed the same day,
-  // it never shows.
-  return soon ? "no answer yet" : "not asked";
+/** Whether a question could have been answered for a shot at this site. Pain
+ *  and bleeding always could. Lumps and soreness come with the NEXT shot's form,
+ *  so not for the latest shot, nor one followed too soon to tell. */
+function couldAnswer(shots: readonly ShotEntry[], key: string, m: SiteMeasure): boolean {
+  return (
+    asksWhenLogged(m) ||
+    settlingWasAsked(
+      shots.filter((s) => siteOf(s)?.key === key),
+      shots,
+    )
+  );
 }
 
 /**
  * What tapping a site says: "Right stomach: moderate/severe pain no shots, lump
- * 1 of 2 shots." The latest shot is asked about soreness and lumps on the NEXT
- * shot's form, so a site with only that shot says so rather than "not
- * answered", which read as a lost answer to someone who had just filled in
- * those questions about the shot before (Alec, 2026-12-25).
+ * 1 of 2 shots." A question that couldn't have been answered yet is left out:
+ * "not answered" read as a lost answer, and explaining when it will be asked
+ * made the callout too long (Alec, 2026-12-25).
  */
 export function siteReadout(
   shots: readonly ShotEntry[],
   site: SiteColumn,
   among: readonly SiteMeasure[],
 ): string {
-  const parts: string[] = [];
-  const later: SiteMeasure[] = [];
-  for (const m of among) {
+  const parts = among.flatMap((m) => {
     const st = siteStats(shots, site.key, m);
     const label = m.label.toLowerCase();
-    if (st.total) {
-      parts.push(`${label} ${countOfShots(st.yes, st.total)}`);
-      continue;
-    }
-    const words = blankWords(shots, site.key, m);
-    if (words === null) later.push(m);
-    else parts.push(`${label} ${words}`);
-  }
-  const sentences = parts.length ? [`${parts.join(", ")}.`] : [];
-  if (later.length) {
-    sentences.push(
-      `${parts.length ? "You'll" : "you'll"} be asked about ${listJoin(
-        later.map((m) => m.noun),
-      )} when you log your next shot.`,
-    );
-  }
-  return `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ${sentences.join(" ")}`;
+    if (st.total) return [`${label} ${countOfShots(st.yes, st.total)}`];
+    return couldAnswer(shots, site.key, m) ? [`${label} not answered`] : [];
+  });
+  return `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ${
+    parts.join(", ") || "no answers yet"
+  }.`;
 }
 
 /** With no answers at all: the chart or charts that will appear, and what to
