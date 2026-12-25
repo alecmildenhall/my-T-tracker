@@ -134,5 +134,13 @@ describe.each([
     const { tab } = setup();
     fireEvent.pointerDown(tab, { pointerId: 1, pointerType: "mouse", button: 2 });
     expect(held(tab)).toBe(false);
+    // On a Mac, Ctrl and a click is a right click that says button 0.
+    fireEvent.pointerDown(tab, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      ctrlKey: true,
+    });
+    expect(held(tab)).toBe(false);
   });
 });

@@ -54,8 +54,10 @@ export function useHeldPress<Id>(): HeldPress<Id> {
     heldProps: (id) => ({
       "data-held": press?.id === id ? "" : undefined,
       onPointerDown: (e) => {
-        // A right click never becomes a tap.
-        if (e.button === 0) setPress({ id, pointerId: e.pointerId });
+        // A right click never becomes a tap, and nor does Ctrl and a click on a
+        // Mac. Their lift may never be reported, which would leave it lit.
+        if (e.button !== 0 || e.ctrlKey) return;
+        setPress({ id, pointerId: e.pointerId });
       },
     }),
     release,
