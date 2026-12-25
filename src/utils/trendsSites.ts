@@ -299,6 +299,63 @@ const headlineNoun = (m: SiteMeasure) => m.headline ?? m.noun;
 
 const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
+/** Why a site has no answer to a question. "unanswered" is only for one the
+ *  log sheet put to you: anything else reads as something you missed. */
+function blankReason(
+  shots: readonly ShotEntry[],
+  key: string,
+  m: SiteMeasure,
+): "unanswered" | "next shot" | "never asked" {
+  if (asksWhenLogged(m)) return "unanswered";
+  const ordered = sortShots([...shots], "oldest");
+  let reason: "next shot" | "never asked" = "never asked";
+  for (const [i, s] of ordered.entries()) {
+    if (siteOf(s)?.key !== key) continue;
+    const next = ordered[i + 1];
+    if (!next) reason = "next shot";
+    // Another shot the same day is the one shot whose sheet never asks. One a
+    // day or two later does, once enough days have passed to open and edit it.
+    else if (next.date !== s.date) return "unanswered";
+  }
+  return reason;
+}
+
+/**
+ * What tapping a site says: "Right stomach: moderate/severe pain no shots, lump
+ * 1 of 2 shots." The latest shot is asked about soreness and lumps on the NEXT
+ * shot's form, so a site with only that shot says so rather than "not
+ * answered", which read as a lost answer to someone who had just filled in
+ * those questions about the shot before (Alec, 2026-12-25).
+ */
+export function siteReadout(
+  shots: readonly ShotEntry[],
+  site: SiteColumn,
+  among: readonly SiteMeasure[],
+): string {
+  const parts: string[] = [];
+  const later: SiteMeasure[] = [];
+  for (const m of among) {
+    const st = siteStats(shots, site.key, m);
+    const label = m.label.toLowerCase();
+    if (st.total) {
+      parts.push(`${label} ${countOfShots(st.yes, st.total)}`);
+      continue;
+    }
+    const why = blankReason(shots, site.key, m);
+    if (why === "next shot") later.push(m);
+    else parts.push(`${label} ${why === "unanswered" ? "not answered" : "not asked"}`);
+  }
+  const sentences = parts.length ? [`${parts.join(", ")}.`] : [];
+  if (later.length) {
+    sentences.push(
+      `${parts.length ? "You'll" : "you'll"} be asked about ${listJoin(
+        later.map((m) => m.noun),
+      )} when you log your next shot.`,
+    );
+  }
+  return `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ${sentences.join(" ")}`;
+}
+
 /** With no answers at all: the chart or charts that will appear, and what to
  *  fill in to get them. Also said above one empty chart of the two. */
 export function siteEmptySentence(needsSite: boolean, offered: readonly SiteMeasure[]): string {
