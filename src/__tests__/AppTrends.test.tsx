@@ -195,15 +195,22 @@ describe("App — editing from a chart", () => {
     expect(screen.getByRole("spinbutton", { name: /Dose/ })).toHaveFocus();
   });
 
-  it("lands on the first answer of a question that was added", () => {
+  it.each([
+    "Injection pain at the shot site",
+    "Bleeding at the shot site",
+  ])("lands on the first answer of a question that was added: %s", (question) => {
     seedShots(shots);
     seedRolling();
     renderApp();
     const details = openSeeThisShot();
     fireEvent.click(
-      within(details).getByRole("button", { name: "Add injection pain" }),
+      within(details).getByRole("button", { name: `Add ${question.toLowerCase()}` }),
     );
-    expect(screen.getByRole("radio", { name: "None" })).toHaveFocus();
+    expect(
+      within(
+        screen.getByRole("group", { name: question }),
+      ).getByRole("radio", { name: "None" }),
+    ).toHaveFocus();
   });
 });
 

@@ -167,10 +167,7 @@ describe("theme tokens", () => {
         "--accent",
         "--danger",
         "--success",
-        "--pain-none",
-        "--pain-mild",
-        "--pain-moderate",
-        "--pain-severe",
+        "--amount-none",
       ];
       for (const t of texts) {
         for (const s of surfaces) {
@@ -213,6 +210,7 @@ describe("theme tokens", () => {
         "--bleeding-bar",
         "--cramping-bar",
         "--site-pain",
+        "--site-bled",
         "--site-lump",
         "--site-sore",
       ];
@@ -280,25 +278,72 @@ describe("theme tokens", () => {
       );
     });
 
-    it("1: keeps pain words readable on the chips and pills they sit on (4.5:1)", () => {
-      // Mild and Moderate measured 4.25:1 and 4.42:1 on an unselected chip in
-      // light mode. A chip is the subtle wash over the sheet or a card; a pill
-      // is the pain's own soft wash over a card.
-      const t = tokens(theme);
-      for (const level of ["none", "mild", "moderate", "severe"]) {
-        const ink = hex(theme, `--pain-${level}`);
-        for (const surface of ["--bg-sheet", "--bg-card"]) {
-          const under = hex(theme, surface);
-          expect(
-            contrast(ink, over(t["--surface-subtle"], under)),
-            `${level} on a chip over ${surface}`,
-          ).toBeGreaterThanOrEqual(4.5);
-        }
-        expect(
-          contrast(ink, over(t[`--pain-${level}-soft`], hex(theme, "--bg-card"))),
-          `${level} on its pill`,
-        ).toBeGreaterThanOrEqual(4.5);
+    // Every "how much" question wears one scale, the app's teal, deeper as the
+    // amount goes up, with gray for none (Alec, 2026-12-25). Read what each
+    // level really paints: its class sets the tokens, the chip rules use them.
+    const level = (n: number) => {
+      const decls = ruleWith(`.amount--${n}`, "--amount-fill");
+      const at = (prop: string) =>
+        hex(theme, decls.match(new RegExp(`${prop}:\\s*var\\((--[\\w-]+)\\)`))![1]);
+      return {
+        fill: at("--amount-fill"),
+        ink: at("--amount-ink"),
+        edge: at("--amount-edge"),
+        picked: at("--amount-picked"),
+        pickedInk: at("--amount-picked-ink"),
+      };
+    };
+    const levels = [0, 1, 2, 3];
+
+    it("1: keeps every answer readable, picked or not (4.5:1)", () => {
+      for (const n of levels) {
+        const l = level(n);
+        expect(contrast(l.ink, l.fill), `level ${n}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(l.pickedInk, l.picked), `level ${n} picked`).toBeGreaterThanOrEqual(4.5);
       }
+    });
+
+    it("1b: outlines every answer visibly, and the picked one in the text color (3:1)", () => {
+      for (const surface of ["--bg-sheet", "--bg-card"]) {
+        for (const n of levels) {
+          expect(contrast(level(n).edge, hex(theme, surface)), `level ${n} on ${surface}`)
+            .toBeGreaterThanOrEqual(3);
+        }
+      }
+      for (const chip of [".pain-chip", ".prev-shot__chip"]) {
+        expect(ruleWith(`${chip}--on`, "border-color")).toMatch(/border-color:\s*var\(--text\)/);
+        expect(ruleWith(`${chip}--on`, "font-weight")).toMatch(/font-weight:\s*700/);
+      }
+    });
+
+    it("1c: steps clearly deeper with every amount, away from the page", () => {
+      const away = (c: string) => contrast(c, hex(theme, "--bg-card"));
+      for (const state of ["fill", "picked"] as const) {
+        const [, one, two, three] = levels.map((n) => level(n)[state]);
+        expect(away(two)).toBeGreaterThan(away(one));
+        expect(away(three)).toBeGreaterThan(away(two));
+        expect(deltaE(one, two)).toBeGreaterThanOrEqual(7);
+        expect(deltaE(two, three)).toBeGreaterThanOrEqual(7);
+      }
+      // Picking an answer changes it more than the next answer along does.
+      for (const n of levels) {
+        expect(deltaE(level(n).fill, level(n).picked), `picking level ${n}`).toBeGreaterThanOrEqual(15);
+      }
+    });
+
+    it("1d: is one hue, the app's teal, with gray for none", () => {
+      const hue = (c: string) => {
+        const [, a, b] = oklab(c);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+      };
+      const chroma = (c: string) => 100 * Math.hypot(...oklab(c).slice(1));
+      for (const n of [2, 3]) {
+        for (const c of [level(n).fill, level(n).picked]) {
+          const off = Math.abs(hue(c) - hue(hex(theme, "--accent")));
+          expect(Math.min(off, 360 - off), c).toBeLessThan(20);
+        }
+      }
+      expect(chroma(level(0).picked)).toBeLessThan(3);
     });
 
     it("2: outlines every unselected chip visibly, so it reads as a button (3:1)", () => {
@@ -306,8 +351,6 @@ describe("theme tokens", () => {
       // button was not. Read the color each chip's base rule draws its border in.
       for (const sel of [
         ".suggestion-chips .chip",
-        ".pain-chip",
-        ".prev-shot__chip",
         ".off-days-row",
         ".cadence__day",
       ]) {
@@ -322,13 +365,30 @@ describe("theme tokens", () => {
       }
     });
 
-    it("3: gives soreness a color of its own, apart from bleeding (dataviz)", () => {
-      // Both were violet, on the same Trends screen, meaning two things. The
-      // site chart's three colors must also stay apart from each other.
+    it("3: keeps colors that share a chart, or a screen, apart (dataviz)", () => {
+      // The two bars in each shot site chart sit side by side.
+      for (const [x, y] of [["--site-pain", "--site-bled"], ["--site-lump", "--site-sore"], ["--bleeding-bar", "--cramping-bar"]]) {
+        expect(deltaE(hex(theme, x), hex(theme, y)), `${x} vs ${y}`).toBeGreaterThanOrEqual(15);
+      }
+      // Soreness was once violet like bleeding, on the same screen, meaning two things.
       const sore = hex(theme, "--site-sore");
-      for (const other of ["--bleeding-bar", "--cramping-bar", "--site-pain", "--site-lump"]) {
+      for (const other of ["--bleeding-bar", "--cramping-bar", "--site-pain", "--site-bled"]) {
         expect(deltaE(sore, hex(theme, other)), `--site-sore vs ${other}`).toBeGreaterThanOrEqual(15);
       }
+    });
+
+    it("draws shot site bars visibly on the shaded boxes they stand in (3:1)", () => {
+      const t = tokens(theme);
+      const box = ruleWith(".sitebars__place", "background").match(/background:\s*var\((--[\w-]+)\)/)![1];
+      for (const m of ["--site-pain", "--site-bled", "--site-lump", "--site-sore"]) {
+        expect(contrast(hex(theme, m), over(t[box], hex(theme, "--bg-card"))), m).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it("draws no bleeding in purple, which felt feminine to Alec (2026-12-25)", () => {
+      const [, a, b] = oklab(hex(theme, "--bleeding-bar"));
+      expect(b).toBeGreaterThan(0.02);
+      expect(a).toBeGreaterThan(0);
     });
 
     it("draws the mood answers' day dots visibly: hollow gray fine days, orange off days (3:1)", () => {
@@ -368,16 +428,6 @@ describe("theme tokens", () => {
       // And the unpicked answer's radio circle, which was as faint.
       const mark = tokenIn(ruleWith(".off-days-row__mark", "border"), "border");
       for (const r of rows) expect(contrast(hex(theme, mark!), r), "radio circle").toBeGreaterThanOrEqual(3);
-    });
-
-    it("tells Moderate from Severe pain apart at a glance", () => {
-      // Alec found them identical in light mode in the prototype. Luminance
-      // alone cannot carry it (both must be dark enough for text), so the hues
-      // must differ: check they are not near neighbours in RGB.
-      const [a, b] = [hex(theme, "--pain-moderate"), hex(theme, "--pain-severe")]
-        .map(hexToRgb);
-      const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      expect(dist).toBeGreaterThan(90);
     });
   });
 });

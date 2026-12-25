@@ -156,7 +156,7 @@ describe("pain, lumps and soreness by site", () => {
   ];
 
   it("counts each measure against the shots that answered it", () => {
-    const [pain, lump, sore] = SITE_MEASURES;
+    const [pain, , lump, sore] = SITE_MEASURES;
     expect(siteStats(shots, "right glute", pain)).toEqual({ yes: 2, total: 3 });
     expect(siteStats(shots, "right glute", lump)).toEqual({ yes: 0, total: 2 });
     expect(siteStats(shots, "left glute", lump)).toEqual({ yes: 2, total: 2 });
@@ -165,9 +165,19 @@ describe("pain, lumps and soreness by site", () => {
     expect(siteStats(shots, "right glute", sore)).toEqual({ yes: 2, total: 2 });
   });
 
+  it("counts more than a drop, not a drop, as bleeding", () => {
+    const bled = SITE_MEASURES[1];
+    const thigh = (siteBleed: unknown) =>
+      at("2026-11-04", "left", "thigh", { siteBleed } as Partial<ShotEntry>);
+    const some = ["none", "drop", "more", undefined, "gushing"].map(thigh);
+    // Not answered, and an answer this build can't read, are left out.
+    expect(siteStats(some, "left thigh", bled)).toEqual({ yes: 1, total: 3 });
+  });
+
   it("only counts moderate or severe pain, and soreness of several days or more", () => {
     expect(SITE_MEASURES.map((m) => m.label)).toEqual([
       "Moderate/severe pain",
+      "Bled more than a drop",
       "Lump",
       "Sore for days",
     ]);
@@ -254,12 +264,25 @@ describe("pain, lumps and soreness by site", () => {
       at("2026-11-04", "right", "glute", { afterLump: true }),
       at("2026-11-11", "left", "glute", { afterLump: true }),
     ];
-    expect(siteHeadline(tied)).toBe("No shot site stood out.");
+    expect(siteHeadline(tied)).toBe("No shot site stood out for lumps.");
     const calm = [
       at("2026-11-04", "right", "glute", { pain: "none" }),
       at("2026-11-11", "left", "glute", { pain: "mild" }),
     ];
-    expect(siteHeadline(calm)).toBe("No shot site stood out.");
+    expect(siteHeadline(calm)).toBe("No shot site stood out for pain.");
+  });
+
+  it("speaks only for the chart it sits above", () => {
+    // Pain and bleeding are one chart, lumps and soreness the other.
+    const [pain, bled, lump, sore] = SITE_MEASURES;
+    const two = [
+      at("2026-11-04", "left", "thigh", { pain: "severe", siteBleed: "none", afterLump: false, afterSoreness: "none" }),
+      at("2026-11-11", "right", "thigh", { pain: "none", siteBleed: "more", afterLump: false, afterSoreness: "none" }),
+    ];
+    expect(siteHeadline(two, [pain, bled])).toBe(
+      "Pain was most common in your left thigh, and bleeding in your right thigh.",
+    );
+    expect(siteHeadline(two, [lump, sore])).toBe("No shot site stood out for lumps or soreness.");
   });
 
   it("falls back to plain counts when there is only one site to compare", () => {
@@ -278,17 +301,21 @@ describe("pain, lumps and soreness by site", () => {
     // and their contrast are pinned in themeTokens.test.ts.
     expect(SITE_MEASURES.map((m) => m.colour)).toEqual([
       "var(--site-pain)",
+      "var(--site-bled)",
       "var(--site-lump)",
       "var(--site-sore)",
     ]);
-    // Orange means "felt off", blue "felt fine", teal is cramping: never reused.
-    for (const taken of ["var(--felt-off)", "var(--chart-fine)", "var(--cramping-bar)"]) {
+    // Orange means "felt off", blue "felt fine", teal is cramping, and
+    // brown is the opt-in bleeding: never reused.
+    for (const taken of ["var(--felt-off)", "var(--chart-fine)", "var(--cramping-bar)", "var(--bleeding-bar)"]) {
       expect(SITE_MEASURES.map((m) => m.colour)).not.toContain(taken);
     }
   });
 
   it("words each measure as a count sentence", () => {
-    const [pain, lump, sore] = SITE_MEASURES;
+    const [pain, bled, lump, sore] = SITE_MEASURES;
+    expect(measureSentence(bled, 2, 5)).toBe("2 of 5 shots bled more than a drop.");
+    expect(measureSentence(bled, 0, 5)).toBe("No shots bled more than a drop.");
     expect(measureSentence(pain, 2, 5)).toBe("2 of 5 shots had moderate or severe pain.");
     // Zero is words, whatever the total: "0 of 1 shot" was hard to read (Alec).
     expect(measureSentence(pain, 0, 1)).toBe("No shots had moderate or severe pain.");

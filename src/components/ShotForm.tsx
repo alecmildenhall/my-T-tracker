@@ -11,18 +11,23 @@ import React, {
 import {
   OFF_DAYS_PATTERNS,
   PAIN_LEVELS,
+  SITE_BLEEDS,
+  SORENESS_DURATIONS,
   isOffDaysPattern,
   isPainLevel,
+  isSiteBleed,
   isBleedingAmount,
   isCrampingLevel,
   type BleedingAmount,
   type CrampingLevel,
   type OffDaysPattern,
   type PainLevel,
+  type SiteBleed,
   type ShotEntry,
   type SorenessDuration,
 } from "../types/shot";
 import { painLabel } from "../utils/painLabel";
+import { SITE_BLEED_NAME, siteBleedLabel } from "../utils/siteBleedLabel";
 import {
   offDaysShortLabel,
   offDaysSpokenLabel,
@@ -158,6 +163,7 @@ export interface ShotDraft {
   /** The chosen level, or "" for not recorded — the draft mirrors the form,
    *  and the form's "nothing selected" is distinct from "none". */
   pain: PainLevel | "";
+  siteBleed: SiteBleed | "";
   offDays: OffDaysPattern | "";
   /** How the site settled — always about the PREVIOUS shot, when logging and
    *  when editing. `""` is "nobody answered", which `undefined` means in
@@ -214,6 +220,7 @@ function freshDraft(): ShotDraft {
     testosteroneEster: "",
     carrierOil: "",
     pain: "",
+    siteBleed: "",
     offDays: "",
     afterSoreness: "",
     afterLump: "",
@@ -507,6 +514,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             // produce. "Four chips cannot produce an invalid value" is true of
             // the chips and was never true of the seed.
             pain: isPainLevel(initial.pain) ? initial.pain : "",
+            siteBleed: isSiteBleed(initial.siteBleed) ? initial.siteBleed : "",
             // Validated, not cast: storage is lenient, so a value predating
             // the enum (or a hand-edited backup) reaches here, and seeding it
             // unchecked would put a phantom into a group where no chip matches
@@ -925,6 +933,8 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   const [pain, setPain] = useState<PainLevel | "">(start.pain);
   /** Where Clear hands focus when it removes itself — see its onClick. */
   const firstPainChipRef = useRef<HTMLInputElement>(null);
+  const [siteBleed, setSiteBleed] = useState<SiteBleed | "">(start.siteBleed);
+  const firstSiteBleedChipRef = useRef<HTMLInputElement>(null);
   const firstOffDaysChipRef = useRef<HTMLInputElement>(null);
   const [offDays, setOffDays] = useState<OffDaysPattern | "">(start.offDays);
   // Hidden after a same-day previous shot, where the window is zero days. The
@@ -996,6 +1006,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       dose: doseInputRef,
       site: siteInputRef,
       pain: firstPainChipRef,
+      siteBleed: firstSiteBleedChipRef,
       offDays: firstOffDaysChipRef,
       soreness: firstSorenessChipRef,
       lump: firstLumpChipRef,
@@ -1251,6 +1262,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     setInjectionSite("");
     setInjectionSitePosition("");
     setPain("");
+    setSiteBleed("");
     setOffDays("");
     setOptionalAnswers({ bleeding: "", cramping: "" });
     // The BASELINE, not "" — see the block that seeds these. Blanking them told
@@ -1418,6 +1430,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
       testosteroneEster: testosteroneEster || undefined,
       carrierOil: carrierOil || undefined,
       pain: pain === "" ? undefined : pain,
+      siteBleed: siteBleed === "" ? undefined : siteBleed,
       offDays: offDays || undefined,
       // Saved from the form only while switched on. While OFF a new shot gets
       // nothing (a parked draft cannot slip an answer in through a question
@@ -1553,6 +1566,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     testosteroneEster,
     carrierOil,
     pain,
+    siteBleed,
     offDays,
     afterSoreness,
     afterLump,
@@ -1945,15 +1959,16 @@ export const ShotForm: React.FC<ShotFormProps> = ({
 
                 "Injection pain", not "How the injection felt": the label has to
                 say what is being asked without the chips explaining it, and a
-                noun phrase matches every other label on this sheet. It also
-                contrasts with the after-soreness question B½ adds later. */}
+                noun phrase matches every other label on this sheet. "At the shot
+                site" matches the bleeding question under it, and sets both apart
+                from the soreness asked about the previous shot. */}
             <fieldset className="pain-field">
-              <legend>Injection pain</legend>
+              <legend>Injection pain at the shot site</legend>
               <div className="pain-chips">
-                {PAIN_LEVELS.map((level) => (
+                {PAIN_LEVELS.map((level, i) => (
                   <label
                     key={level}
-                    className={`pain-chip pain-chip--${level}${
+                    className={`pain-chip amount--${i}${
                       pain === level ? " pain-chip--on" : ""
                     }`}
                   >
@@ -1983,7 +1998,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                 // group's name is not in its accessible context — a screen
                 // reader browsing by button hears only "Clear", beside a
                 // separate "Clear form" in the same dialog.
-                aria-label="Clear injection pain"
+                aria-label="Clear injection pain at the shot site"
                 onClick={() => {
                   setPain("");
                   // This control removes ITSELF — the condition that renders it
@@ -2007,7 +2022,48 @@ export const ShotForm: React.FC<ShotFormProps> = ({
               </button>
             )}
           </div>
+        </div>
 
+        {/* Its own question, right under pain: both are about the moment of the
+            shot, and both are answered with the needle just out. */}
+        <div className="field-cell">
+          <fieldset className="pain-field">
+            <legend>{SITE_BLEED_NAME}</legend>
+            <div className="pain-chips">
+              {SITE_BLEEDS.map((level, i) => (
+                <label
+                  key={level}
+                  className={`pain-chip amount--${i}${
+                    siteBleed === level ? " pain-chip--on" : ""
+                  }`}
+                >
+                  <input
+                    ref={i === 0 ? firstSiteBleedChipRef : undefined}
+                    type="radio"
+                    name="siteBleed"
+                    value={level}
+                    checked={siteBleed === level}
+                    onChange={() => setSiteBleed(level)}
+                  />
+                  {siteBleedLabel(level)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {siteBleed !== "" && (
+            <button
+              type="button"
+              className="link-button field-clear"
+              aria-label={`Clear ${SITE_BLEED_NAME.toLowerCase()}`}
+              onClick={() => {
+                setSiteBleed("");
+                // Removes itself, so focus goes back to its own group first.
+                handOffFocus(firstSiteBleedChipRef, headingRef);
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
 
         {/* Only when the settings answer the question. With no cadence there is
@@ -2169,7 +2225,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                       {def.answers.map((a, i) => (
                         <label
                           key={a.value}
-                          className={`pain-chip pain-chip--neutral${
+                          className={`pain-chip amount--${i}${
                             value === a.value ? " pain-chip--on" : ""
                           }`}
                         >
@@ -2242,7 +2298,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                         {settledAsk.durations.map((level, i) => (
                           <label
                             key={level}
-                            className={`prev-shot__chip${
+                            // Its place among ALL the answers: fewer are offered
+                            // soon after a shot, and each keeps its color.
+                            className={`prev-shot__chip amount--${SORENESS_DURATIONS.indexOf(level)}${
                               afterSoreness === level ? " prev-shot__chip--on" : ""
                             }`}
                           >
@@ -2269,7 +2327,9 @@ export const ShotForm: React.FC<ShotFormProps> = ({
                       {(["no", "yes"] as const).map((value) => (
                         <label
                           key={value}
-                          className={`prev-shot__chip${
+                          // Yes takes the middle depth: there is no "more" to
+                          // go up to, and the deepest would read as the worst.
+                          className={`prev-shot__chip amount--${value === "no" ? 0 : 2}${
                             afterLump === value ? " prev-shot__chip--on" : ""
                           }`}
                         >

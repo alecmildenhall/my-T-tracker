@@ -1,5 +1,7 @@
 // src/components/TrendsSiteCards.tsx
-// The Trends card comparing pain, lumps and soreness site by site. Wording
+// The Trends card comparing shot sites, in two charts: pain and bleeding, then
+// lumps and soreness. Every shot site sits in the same column of both, so one
+// can be followed straight down (Alec, 2026-12-25). Wording
 // lives in utils/trendsSites.ts, settled in the prototype. The rotation grid
 // that used to sit beside it was cut to one line on Home ("Your last shot was
 // in your right glute."), to keep Trends from piling up charts.
@@ -13,6 +15,7 @@ import {
   measuresAnswered,
   measuresOffered,
   siteHeadline,
+  siteCharts,
   siteOf,
   siteStats,
   siteEmptySentence,
@@ -157,7 +160,7 @@ export const EmptySiteChart: React.FC<{
   );
 };
 
-/* ------------------------------------------- pain, lumps, soreness by site */
+/* --------------------------------- pain, bleeding, lumps, soreness by site */
 
 // Empty and partial states name the chart that will appear and what to fill in
 // when they log a shot to get it, rather than a vague "this fills in".
@@ -170,6 +173,10 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   const tapped = () => cardRef.current?.querySelector(".sitebars__group.is-selected") ?? null;
   const sited = shots.filter((s) => siteOf(s) !== null);
   const offered = measuresOffered(sited.length ? sited : shots, shots);
+  const outlines = (forShots?: readonly ShotEntry[]) =>
+    siteCharts(offered).map((chart) => (
+      <EmptySiteChart key={chart[0].id} shots={forShots} measures={chart} />
+    ));
 
   if (sited.length === 0) {
     const ms = measuresAnswered(shots);
@@ -179,7 +186,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           <p className="trends__empty">
             {siteEmptySentence(true, offered)}
           </p>
-          <EmptySiteChart measures={offered} />
+          {outlines()}
         </section>
       );
     }
@@ -194,7 +201,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           );
         })}
         <p className="trends__basis">{siteHint(true, offered, ms)}</p>
-        <EmptySiteChart measures={offered} />
+        {outlines()}
       </section>
     );
   }
@@ -206,7 +213,7 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         <p className="trends__empty">
           {siteEmptySentence(false, offered)}
         </p>
-        <EmptySiteChart shots={sited} measures={offered} />
+        {outlines(sited)}
       </section>
     );
   }
@@ -214,11 +221,11 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   const places = sitePlaces(sited);
   const sites = places.flatMap((p) => p.sites);
   const sel = sites.find((s) => s.key === picked) ?? null;
-  const statsOf = (site: SiteColumn) =>
-    ms.map((m) => ({ m, st: siteStats(sited, site.key, m) }));
-  const text = (site: SiteColumn) =>
+  const statsOf = (site: SiteColumn, among: readonly SiteMeasure[]) =>
+    among.map((m) => ({ m, st: siteStats(sited, site.key, m) }));
+  const text = (site: SiteColumn, among: readonly SiteMeasure[]) =>
     `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ` +
-    statsOf(site)
+    statsOf(site, among)
       .map(({ m, st }) =>
         st.total
           ? `${m.label.toLowerCase()} ${countOfShots(st.yes, st.total)}`
@@ -229,12 +236,30 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
 
   const lines = linesOf(places, laneW);
   const widest = Math.max(...lines.map(columnsIn));
-  const hint = siteHint(false, offered, ms);
+  const charts = siteCharts(ms);
+  // A chart nobody has answered for keeps its place, as outlines under its own
+  // sentence. The hint at the end then has nothing to add about it.
+  const blank = siteCharts(offered).filter((chart) => !chart.some((m) => ms.includes(m)));
+  const hint = siteHint(
+    false,
+    offered.filter((m) => !blank.some((chart) => chart.includes(m))),
+    ms,
+  );
+  const blankCharts = (first: boolean) =>
+    blank
+      .filter((chart) => (chart[0].id === offered[0].id) === first)
+      .map((chart) => (
+        <div key={chart[0].id} className="siteblank">
+          <p className="trends__empty">{siteEmptySentence(false, chart)}</p>
+          <EmptySiteChart shots={sited} measures={chart} />
+        </div>
+      ));
 
   return (
     <section className="trends__card trends__card--sites" ref={cardRef}>
-      <p className="trends__headline">{siteHeadline(sited)}</p>
-      <Key measures={ms} />
+      {blankCharts(true)}
+      <p className="trends__headline">{siteHeadline(sited, charts[0])}</p>
+      <Key measures={charts[0]} />
       <PinLane
         laneRef={attachLane}
         W={laneW}
@@ -242,12 +267,12 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
         hint={BAR_HINT}
         // Room for the whole callout: the boxes' names sit where a bar chart's
         // callout would drop into the space above a short bar.
-        reserve={{ texts: sites.map(text), chart: () => null }}
+        reserve={{ texts: sites.map((s) => text(s, ms)), chart: () => null }}
         pick={
           sel && {
             cx: 0,
             anchor: () => tapped()?.querySelector(".sitebars__bars") ?? null,
-            text: text(sel),
+            text: text(sel, ms),
             rest: (_left, _w, h) =>
               restAboveBoxes(
                 laneRef.current,
@@ -258,68 +283,84 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
           }
         }
       />
-      {lines.map((line) => (
-        <div key={line[0].name} className="sitebars sitebars--places">
-          <div className="sitebars__axis" aria-hidden="true">
-            <span>All shots</span>
-            <span>Half</span>
-            <span>No shots</span>
-          </div>
-          <div
-            className="sitebars__plot"
-            style={{ gridTemplateColumns: lineColumns(line, widest) }}
-          >
-            {line.map((place) => (
-              <div key={place.name} className="sitebars__place">
-                <span className="sitebars__name" aria-hidden="true">
-                  {capitalize(place.name)}
-                </span>
-                <div className="sitebars__sides">
-                  {place.sites.map((site) => {
-                    const cols = statsOf(site);
-                    const on = picked === site.key;
-                    const none =
-                      cols.some(({ st }) => st.total > 0) && cols.every(({ st }) => st.yes === 0);
-                    const label = site.noPosition ? "No position" : capitalize(site.side);
-                    return (
-                      <button
-                        key={site.key}
-                        type="button"
-                        className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
-                        aria-pressed={on}
-                        aria-label={text(site)}
-                        onClick={() => setPicked(site.key)}
-                      >
-                        <span className="sitebars__bars" aria-hidden="true">
-                          {cols.map(({ m, st }) => (
-                            <span
-                              key={m.id}
-                              className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
-                              style={
-                                {
-                                  "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
-                                  "--c": m.colour,
-                                } as React.CSSProperties
-                              }
-                            />
-                          ))}
-                          {none && <span className="sitebars__none">None</span>}
-                        </span>
-                        {label && (
-                          <span className={labelClass(label)} aria-hidden="true">
-                            {label}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+      {lines.map((line, at) => (
+        <div key={line[0].name} className="siterows">
+          {charts.map((chart, row) => (
+            <React.Fragment key={chart[0].id}>
+              {at === 0 && row > 0 && (
+                <>
+                  <p className="trends__headline siterows__headline">
+                    {siteHeadline(sited, chart)}
+                  </p>
+                  <Key measures={chart} />
+                </>
+              )}
+              <div className="sitebars sitebars--places">
+                <div className="sitebars__axis" aria-hidden="true">
+                  <span>All shots</span>
+                  <span>Half</span>
+                  <span>No shots</span>
+                </div>
+                <div
+                  className="sitebars__plot"
+                  style={{ gridTemplateColumns: lineColumns(line, widest) }}
+                >
+                  {line.map((place) => (
+                    <div key={place.name} className="sitebars__place">
+                      <span className="sitebars__name" aria-hidden="true">
+                        {capitalize(place.name)}
+                      </span>
+                      <div className="sitebars__sides">
+                        {place.sites.map((site) => {
+                          const cols = statsOf(site, chart);
+                          const on = picked === site.key;
+                          const none =
+                            cols.some(({ st }) => st.total > 0) && cols.every(({ st }) => st.yes === 0);
+                          const label = site.noPosition ? "No position" : capitalize(site.side);
+                          return (
+                            <button
+                              key={site.key}
+                              type="button"
+                              className={`sitebars__group sitebars__group--tap${on ? " is-selected" : ""}`}
+                              aria-pressed={on}
+                              // Only what this chart shows. The callout has the rest.
+                              aria-label={text(site, chart)}
+                              onClick={() => setPicked(site.key)}
+                            >
+                              <span className="sitebars__bars" aria-hidden="true">
+                                {cols.map(({ m, st }) => (
+                                  <span
+                                    key={m.id}
+                                    className={`sitebars__bar${st.total === 0 ? " is-empty" : ""}${on && st.total > 0 ? " is-selected" : ""}`}
+                                    style={
+                                      {
+                                        "--h": st.total ? `${(st.yes / st.total) * 100}%` : "0%",
+                                        "--c": m.colour,
+                                      } as React.CSSProperties
+                                    }
+                                  />
+                                ))}
+                                {none && <span className="sitebars__none">None</span>}
+                              </span>
+                              {label && (
+                                <span className={labelClass(label)} aria-hidden="true">
+                                  {label}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
+            </React.Fragment>
+          ))}
         </div>
       ))}
       {hint && <p className="trends__basis">{hint}</p>}
+      {blankCharts(false)}
     </section>
   );
 };

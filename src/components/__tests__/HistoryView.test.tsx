@@ -152,7 +152,7 @@ describe("HistoryView", () => {
   it("filters pain by band rather than a raw 0–10 range", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "severe" } });
+    fireEvent.change(screen.getByLabelText("Injection pain at the shot site"), { target: { value: "severe" } });
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
     expect(screen.getByText("quite sore")).toBeInTheDocument();
   });
@@ -171,7 +171,7 @@ describe("HistoryView", () => {
     // list looking like an inexplicably short one.
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "mild" } });
+    fireEvent.change(screen.getByLabelText("Injection pain at the shot site"), { target: { value: "mild" } });
     fireEvent.change(screen.getByLabelText("Any days your mood or energy felt off?"), {
       target: { value: "here-and-there" },
     });
@@ -197,7 +197,7 @@ describe("HistoryView", () => {
     }
   });
 
-  it("keeps the pain select showing what you picked, and tinted", () => {
+  it("keeps the pain select showing what you picked", () => {
     // `filter.pain` is the only carrier now. A `painBand` field used to mirror
     // it purely so the <select> had something to render — two carriers for one
     // meaning, kept in step only by one writer, which is the shape the style
@@ -205,22 +205,20 @@ describe("HistoryView", () => {
     // it is the test that has to hold once it is gone.
     render(<Harness />);
     openFilters();
-    const pain = screen.getByLabelText("Injection pain") as HTMLSelectElement;
+    const pain = screen.getByLabelText("Injection pain at the shot site") as HTMLSelectElement;
     fireEvent.change(pain, { target: { value: "moderate" } });
     expect(pain.value).toBe("moderate");
-    expect(pain.className).toContain("pain-select--moderate");
 
-    // And "Any" clears both the value and the tint rather than stranding one.
+    // And "Any" clears it.
     fireEvent.change(pain, { target: { value: "" } });
     expect(pain.value).toBe("");
-    expect(pain.className).not.toContain("pain-select--");
   });
 
   it("counts active facets on the toggle so a hidden filter is never silent", () => {
     render(<Harness />);
     openFilters();
     fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
-    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "mild" } });
+    fireEvent.change(screen.getByLabelText("Injection pain at the shot site"), { target: { value: "mild" } });
     // The badge shows only the number; the accessible name spells out what the
     // number means.
     const toggle = screen.getByRole("button", { name: "Filters, 2 active" });
@@ -443,7 +441,7 @@ describe("HistoryView", () => {
   it("distinguishes 'no matches' from 'nothing logged'", () => {
     render(<Harness />);
     openFilters();
-    fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "none" } });
+    fireEvent.change(screen.getByLabelText("Injection pain at the shot site"), { target: { value: "none" } });
     expect(screen.getByText(/No shots match these filters/)).toBeInTheDocument();
     expect(screen.queryByText(/No shots logged yet/)).not.toBeInTheDocument();
   });

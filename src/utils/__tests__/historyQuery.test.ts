@@ -5,6 +5,7 @@ import {
   countActiveFacets,
   emptyHistoryQuery,
   withLumpBand,
+  withSiteBleedBand,
   withSorenessBand,
 } from "../historyQuery";
 import { SORENESS_DURATIONS } from "../../types/shot";
@@ -89,6 +90,14 @@ describe("countActiveFacets", () => {
       "no",
     );
     expect(countActiveFacets(q)).toBe(3);
+  });
+
+  it("filters by shot site bleeding, counts it, and clears on anything it can't read", () => {
+    const q = withSiteBleedBand(emptyHistoryQuery, "drop");
+    expect(q.filter.siteBleed).toBe("drop");
+    expect(countActiveFacets(q)).toBe(1);
+    expect(withSiteBleedBand(q, "").filter.siteBleed).toBeUndefined();
+    expect(withSiteBleedBand(q, "gushing").filter.siteBleed).toBeUndefined();
   });
 
   it("counts nothing on an empty query", () => {

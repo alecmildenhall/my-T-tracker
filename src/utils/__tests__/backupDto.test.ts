@@ -7,7 +7,7 @@ import {
   pickProfileFields,
   hasProfileData,
 } from "../backupDto";
-import { OFF_DAYS_PATTERNS, PAIN_LEVELS, type ShotEntry } from "../../types/shot";
+import { OFF_DAYS_PATTERNS, PAIN_LEVELS, SITE_BLEEDS, type ShotEntry } from "../../types/shot";
 import type { Profile } from "../../types/profile";
 
 describe("pickShotFields", () => {
@@ -277,6 +277,29 @@ describe("pain survives a backup round-trip", () => {
       shotEntrySchema.safeParse({ id: "a", date: "2026-08-05", pain: 7 })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("shot site bleeding survives a backup round-trip", () => {
+  it("carries every answer out and back, unchanged", () => {
+    for (const siteBleed of SITE_BLEEDS) {
+      const exported = pickShotFields({ id: "a", date: "2026-08-05", siteBleed });
+      expect(exported.siteBleed).toBe(siteBleed);
+      const back = shotEntrySchema.safeParse(exported);
+      expect(back.success && back.data.siteBleed).toBe(siteBleed);
+    }
+  });
+
+  it("carries 'not answered' as absence, never as none", () => {
+    expect("siteBleed" in pickShotFields({ id: "a", date: "2026-08-05" })).toBe(false);
+  });
+
+  it("drops on export, and refuses on import, an answer the app never gives", () => {
+    for (const siteBleed of ["gushing", "", 2, true]) {
+      const junk = { id: "a", date: "2026-08-05", siteBleed } as unknown as ShotEntry;
+      expect("siteBleed" in pickShotFields(junk)).toBe(false);
+      expect(shotEntrySchema.safeParse(junk).success).toBe(false);
+    }
   });
 });
 

@@ -22,6 +22,9 @@ beforeEach(() => localStorage.clear());
 
 const BOTH: Partial<Profile> = { bleedingOn: true, crampingOn: true };
 const group = (name: RegExp) => screen.getByRole("group", { name });
+/** The opt-in question, and never "Bleeding at the shot site", which is always
+ *  on the sheet. */
+const PERIOD = /^Bleeding (?!at the shot site)/;
 const queryGroup = (name: RegExp) => screen.queryByRole("group", { name });
 const save = () =>
   fireEvent.click(screen.getByRole("button", { name: "Save shot" }));
@@ -31,9 +34,14 @@ const added = () =>
 describe("log sheet", () => {
   it("asks nothing while both fields are off", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={{}} />);
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
     expect(queryGroup(/^Cramping/)).toBeNull();
-    expect(screen.queryByText(/bleeding|cramping/i)).toBeNull();
+    // Bleeding at the shot site is a question about the shot, always asked.
+    expect(
+      screen.queryByText((text) =>
+        /bleeding|cramping/i.test(text.replace("Bleeding at the shot site", "")),
+      ),
+    ).toBeNull();
   });
 
   it("asks one field inside the since-previous section, dates in its name", () => {
@@ -43,7 +51,7 @@ describe("log sheet", () => {
         /^Cramping No earlier shot logged, so this covers the days before this one\.$/,
       ),
     ).toBeInTheDocument();
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
   });
 
   it("puts both in the one section, each legend still naming the window", () => {
@@ -79,14 +87,14 @@ describe("log sheet", () => {
         profile={{ bleedingOn: true, bleedingName: "period" } as Partial<Profile>}
       />,
     );
-    expect(group(/^Bleeding/)).toBeInTheDocument();
+    expect(group(PERIOD)).toBeInTheDocument();
     expect(queryGroup(/^Period/)).toBeNull();
   });
 
   it("saves the answers, and leaves unanswered ones undefined, not none", () => {
     const onAddShot = added();
     render(<ShotForm onAddShot={onAddShot} profile={BOTH} />);
-    fireEvent.click(within(group(/^Bleeding/)).getByRole("radio", { name: "Spotting" }));
+    fireEvent.click(within(group(PERIOD)).getByRole("radio", { name: "Spotting" }));
     save();
     const shot = onAddShot.mock.calls[0][0];
     expect(shot.bleeding).toBe("spotting");
@@ -110,13 +118,20 @@ describe("log sheet", () => {
     expect(onAddShot.mock.calls[0][0].cramping).toBeUndefined();
   });
 
-  it("chips are neutral, never the pain ramp", () => {
+  it("chips deepen with the amount in the app's own teal, never a warning color", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={BOTH} />);
-    const heavy = within(group(/^Bleeding/))
-      .getByRole("radio", { name: "Heavy" })
-      .closest("label")!;
-    expect(heavy).toHaveClass("pain-chip--neutral");
-    expect(heavy.className).not.toMatch(/pain-chip--(severe|moderate|mild)/);
+    // The colors behind the classes are pinned in themeTokens.test.ts.
+    for (const [question, answers] of [
+      [PERIOD, ["None", "Spotting", "Light", "Heavy"]],
+      [/^Cramping/, ["None", "Mild", "Moderate", "Severe"]],
+    ] as const) {
+      answers.forEach((name, i) =>
+        expect(
+          within(group(question)).getByRole("radio", { name }).closest("label"),
+          name,
+        ).toHaveClass(`amount--${i}`),
+      );
+    }
   });
 
   it("is not asked after a same-day previous shot, and a pick is cleared", () => {
@@ -131,17 +146,17 @@ describe("log sheet", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-19" },
     });
-    fireEvent.click(within(group(/^Bleeding/)).getByRole("radio", { name: "Light" }));
+    fireEvent.click(within(group(PERIOD)).getByRole("radio", { name: "Light" }));
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-12" },
     });
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
     // Back to a real window: the old pick does not reappear.
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-19" },
     });
     expect(
-      within(group(/^Bleeding/)).getByRole("radio", { name: "Light" }),
+      within(group(PERIOD)).getByRole("radio", { name: "Light" }),
     ).not.toBeChecked();
     save();
     expect(onAddShot.mock.calls[0][0].bleeding).toBeUndefined();
@@ -166,7 +181,7 @@ describe("log sheet", () => {
         }}
       />,
     );
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
     fireEvent.change(screen.getByLabelText("Notes"), {
       target: { value: "typo fixed" },
     });
@@ -195,6 +210,7 @@ describe("log sheet", () => {
           testosteroneEster: "",
           carrierOil: "",
           pain: "",
+          siteBleed: "",
           offDays: "",
           afterSoreness: "",
           afterLump: "",

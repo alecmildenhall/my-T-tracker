@@ -159,6 +159,17 @@ describe("filterShots", () => {
     ]);
   });
 
+  it("matches shot site bleeding exactly, and never a shot that didn't answer", () => {
+    const shots = [
+      shot({ siteBleed: "none" }),
+      shot({ siteBleed: "more" }),
+      shot({ siteBleed: undefined }),
+    ];
+    expect(filterShots(shots, { siteBleed: "none" }).map((s) => s.siteBleed)).toEqual(["none"]);
+    expect(filterShots(shots, { siteBleed: "drop" })).toHaveLength(0);
+    expect(filterShots(shots, {})).toHaveLength(3);
+  });
+
   it("treats an absent pain facet as no constraint", () => {
     // This replaces a pair of tests about NaN bounds. The old facet was a
     // min/max pair bound to Number(input), which went NaN on a blank field —

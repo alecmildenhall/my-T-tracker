@@ -490,10 +490,10 @@ describe("pain on a row", () => {
     );
     renderApp();
     expect(screen.getByText("Pain: Moderate")).toHaveClass(
-      "shot-list-item__pill--moderate",
+      "amount--2",
     );
     expect(screen.getByText("Pain: Severe")).toHaveClass(
-      "shot-list-item__pill--severe",
+      "amount--3",
     );
   });
 });

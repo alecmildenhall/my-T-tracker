@@ -24,9 +24,10 @@ const view = (shots: ShotEntry[], profile: Partial<Profile> = {}) =>
     />,
   );
 
-/** The empty chart in the card whose sentence matches. */
-const chartFor = (sentence: RegExp) =>
-  within(screen.getByText(sentence).closest("section")!).getByTestId("empty-chart");
+/** The empty charts in the card whose sentence matches, and the first. */
+const chartsFor = (sentence: RegExp) =>
+  within(screen.getByText(sentence).closest("section")!).getAllByTestId("empty-chart");
+const chartFor = (sentence: RegExp) => chartsFor(sentence)[0];
 
 describe("Trends charts with nothing to draw", () => {
   it("draws an empty chart in every card when shots have only a date", () => {
@@ -34,7 +35,9 @@ describe("Trends charts with nothing to draw", () => {
     const cards = container.querySelectorAll(".trends__card");
     expect(cards).toHaveLength(5);
     for (const card of cards) {
-      expect(within(card as HTMLElement).getAllByTestId("empty-chart")).toHaveLength(1);
+      // The shot site card has two: pain and bleeding, then lumps and soreness.
+      const charts = /each shot site/.test(card.textContent!) ? 2 : 1;
+      expect(within(card as HTMLElement).getAllByTestId("empty-chart")).toHaveLength(charts);
     }
   });
 
@@ -42,7 +45,7 @@ describe("Trends charts with nothing to draw", () => {
     [/^A chart of which shots were early or late/, ["Planned", "later", "earlier", "Nov"]],
     [/^A chart of when your mood or energy/, ["Right after", "Here and there", "Right before", "Most days"]],
     [/^A chart of your bleeding/, ["Bleeding before each shot", "Spotting", "Heavy", "Nov"]],
-    [/^A chart comparing pain/, ["Moderate/severe pain", "Lump", "Shot site 1", "All shots"]],
+    [/^Charts comparing pain/, ["Moderate/severe pain", "Bled more than a drop", "Shot site 1", "All shots"]],
     [/^A chart of your dose/, ["Higher", "Lower", "Nov"]],
   ])("labels the empty chart under %s", (sentence, labels) => {
     view(dateOnly, { bleedingOn: true });
@@ -76,10 +79,14 @@ describe("Trends charts with nothing to draw", () => {
       { id: "a", date: "2026-12-02", injectionSite: "glute", injectionSitePosition: "left" },
       { id: "b", date: "2026-12-09", injectionSite: "glute", injectionSitePosition: "right" },
     ]);
-    const chart = chartFor(/^A chart comparing pain/);
-    expect(within(chart).getByText("Glute")).toBeInTheDocument();
-    expect(within(chart).getByText("Left")).toBeInTheDocument();
-    expect(within(chart).queryByText(/Shot site/)).toBeNull();
+    const charts = chartsFor(/^Charts comparing pain/);
+    expect(charts).toHaveLength(2);
+    for (const chart of charts) {
+      expect(within(chart).getByText("Glute")).toBeInTheDocument();
+      expect(within(chart).getByText("Left")).toBeInTheDocument();
+      expect(within(chart).queryByText(/Shot site/)).toBeNull();
+    }
+    expect(within(charts[1]).getByText("Sore for days")).toBeInTheDocument();
   });
 
   it("draws it under the counts too, when pain and lumps are answered but no site is", () => {

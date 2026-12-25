@@ -3,7 +3,7 @@
 // went (the last site, shown on Home), how each site settled (pain, lumps, soreness), and dose.
 // Pure and unit-tested, like utils/trends.ts, so the wording is pinned.
 import type { ShotEntry } from "../types/shot";
-import { isPainLevel, isSorenessDuration } from "../types/shot";
+import { isPainLevel, isSiteBleed, isSorenessDuration } from "../types/shot";
 import { formatDateForDisplay } from "./datetime";
 import { daysBetweenCivil } from "./milestones";
 import { previousShotQuestions } from "./soreness";
@@ -112,10 +112,10 @@ export function lastShotSentence(
     : `Your last shot was on ${date}.`;
 }
 
-/* --------------------------------------------- pain, lumps, soreness by site */
+/* ----------------------------------- pain, bleeding, lumps, soreness by site */
 
 export interface SiteMeasure {
-  id: "pain" | "lump" | "sore";
+  id: "pain" | "bled" | "lump" | "sore";
   /** The key's label, and the bar's accessible name. */
   label: string;
   /** "the most pain" — the noun in the headline. */
@@ -135,9 +135,10 @@ export interface SiteMeasure {
 
 /** In a fixed order. Each colour is a theme token (--site-*), with its own
  *  step for light and dark, validated as a set on each theme's card (dataviz
- *  validator, all pairs, 2026-12-20). None reuses a colour that
- *  means something else in Trends: orange is "felt off", blue "felt fine",
- *  teal cramping. */
+ *  validator, all pairs, 2026-12-20; bleeding red and lump moss added
+ *  2026-12-25). None reuses a colour that means something else in Trends:
+ *  orange is "felt off", blue "felt fine", teal cramping, brown the opt-in
+ *  bleeding. */
 export const SITE_MEASURES: readonly SiteMeasure[] = [
   {
     id: "pain",
@@ -149,6 +150,18 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     answered: (s) => isPainLevel(s.pain),
     counts: (s) => s.pain === "moderate" || s.pain === "severe",
     verb: () => "had moderate or severe pain",
+  },
+  {
+    id: "bled",
+    label: "Bled more than a drop",
+    noun: "bleeding",
+    plural: false,
+    question: "shot site bleeding",
+    colour: "var(--site-bled)",
+    answered: (s) => isSiteBleed(s.siteBleed),
+    // A drop is ordinary, so only more than that is worth comparing.
+    counts: (s) => s.siteBleed === "more",
+    verb: () => "bled more than a drop",
   },
   {
     id: "lump",
@@ -174,6 +187,23 @@ export const SITE_MEASURES: readonly SiteMeasure[] = [
     verb: (plural) => (plural ? "were sore for days" : "was sore for days"),
   },
 ];
+
+/**
+ * The card's two charts, top to bottom: how the injection went, then how the
+ * shot site settled. Two bars a side stay readable on a phone where four don't,
+ * and the pairs are asked at the same time as each other (Alec, 2026-12-25).
+ */
+const SITE_CHARTS: readonly (readonly SiteMeasure["id"][])[] = [
+  ["pain", "bled"],
+  ["lump", "sore"],
+];
+
+/** These measures, split into the charts that draw them. */
+export function siteCharts(ms: readonly SiteMeasure[]): SiteMeasure[][] {
+  return SITE_CHARTS.map((ids) => ms.filter((m) => ids.includes(m.id))).filter(
+    (chart) => chart.length > 0,
+  );
+}
 
 export interface SiteStat {
   yes: number;
@@ -224,6 +254,9 @@ function settlingWasAsked(
   });
 }
 
+/** Asked about the shot being logged, so even a first shot can answer it. */
+const asksWhenLogged = (m: SiteMeasure) => m.id === "pain" || m.id === "bled";
+
 /** The measures the card may name or ask for: any with an answer, and any the
  *  log sheet has had the chance to ask about. A hint for a question nobody has
  *  been shown reads as something you missed (Alec, 2026-12-24). `about` is the
@@ -233,37 +266,40 @@ export function measuresOffered(
   shots: readonly ShotEntry[],
 ): SiteMeasure[] {
   const settling = settlingWasAsked(about, shots);
-  return SITE_MEASURES.filter((m) => m.id === "pain" || settling || about.some(m.answered));
+  return SITE_MEASURES.filter((m) => asksWhenLogged(m) || settling || about.some(m.answered));
 }
 
-const listJoin = (a: string[]) =>
-  a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+const listJoin = (a: string[], word = "and") =>
+  a.length > 1 ? `${a.slice(0, -1).join(", ")} ${word} ${a[a.length - 1]}` : a[0];
 
 const questions = (ms: readonly SiteMeasure[]) =>
   `${listJoin(ms.map((m) => m.question))} ${ms.length > 1 ? "questions" : "question"}`;
 
+/** "a chart comparing pain and bleeding at each shot site", or "charts" when
+ *  the measures are split over both. */
 const comparison = (ms: readonly SiteMeasure[]) =>
-  `chart comparing ${listJoin(ms.map((m) => m.noun))} at each shot site`;
+  `${siteCharts(ms).length > 1 ? "charts" : "a chart"} comparing ${listJoin(
+    ms.map((m) => m.noun),
+  )} at each shot site`;
 
-/** With no answers at all: the chart that will appear, and what to fill in to
- *  get it. With nothing answered, `offered` is either pain alone or all three. */
+const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+
+/** With no answers at all: the chart or charts that will appear, and what to
+ *  fill in to get them. Also said above one empty chart of the two. */
 export function siteEmptySentence(needsSite: boolean, offered: readonly SiteMeasure[]): string {
-  const all = offered.length > 1;
-  const ask = all
-    ? needsSite
-      ? "answer those questions"
-      : "answer the injection pain, soreness or lump questions"
-    : `answer the ${questions(offered)}`;
-  return `A ${comparison(offered)} appears here once you ${
-    needsSite ? "add the shot site and " : ""
-  }${ask} when you log a shot.`;
+  const ask = needsSite
+    ? "answer those questions"
+    : `answer the ${listJoin(offered.map((m) => m.question), "or")} questions`;
+  return `${capitalize(comparison(offered))} ${
+    siteCharts(offered).length > 1 ? "appear" : "appears"
+  } here once you ${needsSite ? "add the shot site and " : ""}${ask} when you log a shot.`;
 }
 
 /**
  * The hint under the site card, worded like every other hint: what to do when
  * you log a shot, then what you get. Null when nothing is missing.
  * "Add the shot site and answer the soreness question when you log a shot to
- * see a chart comparing pain, lumps and soreness at each shot site."
+ * see charts comparing pain, bleeding, lumps and soreness at each shot site."
  * "Answer the injection pain question when you log a shot to see pain at each
  * shot site too."
  */
@@ -276,10 +312,10 @@ export function siteHint(
   const ask = missing.length ? `answer the ${questions(missing)}` : null;
   if (needsSite) {
     const todo = ask ? `Add the shot site and ${ask}` : "Add the shot site";
-    return `${todo} when you log a shot to see a ${comparison(offered)}.`;
+    return `${todo} when you log a shot to see ${comparison(offered)}.`;
   }
   if (!ask) return null;
-  return `${ask.charAt(0).toUpperCase()}${ask.slice(1)} when you log a shot to see ${listJoin(
+  return `${capitalize(ask)} when you log a shot to see ${listJoin(
     missing.map((m) => m.noun),
   )} at each shot site too.`;
 }
@@ -289,7 +325,7 @@ export function measureSentence(m: SiteMeasure, yes: number, total: number): str
   const count = countOfShots(yes, total);
   // "No shots were", even out of one.
   const plural = yes === 0 || total !== 1;
-  return `${count.charAt(0).toUpperCase()}${count.slice(1)} ${m.verb(plural)}.`;
+  return `${capitalize(count)} ${m.verb(plural)}.`;
 }
 
 /**
@@ -299,11 +335,15 @@ export function measureSentence(m: SiteMeasure, yes: number, total: number): str
  * highest share, and only when that share is above zero. With a single site
  * there is nothing to compare, so it says the counts instead. Shots with no
  * position, beside ones that have one, are "stomach shots with no position".
+ * `among` is the chart it sits above, which is all it speaks for.
  */
-export function siteHeadline(shots: readonly ShotEntry[]): string {
+export function siteHeadline(
+  shots: readonly ShotEntry[],
+  among: readonly SiteMeasure[] = SITE_MEASURES,
+): string {
   const used = sitePlaces(shots).flatMap((p) => p.sites);
   const sited = shots.filter((s) => siteOf(s) !== null);
-  const ms = measuresAnswered(sited);
+  const ms = measuresAnswered(sited).filter((m) => among.includes(m));
   if (used.length < 2) {
     return ms
       .map((m) => {
@@ -325,7 +365,9 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
     const key = top[0].u.key;
     winners.set(key, [...(winners.get(key) ?? []), m]);
   }
-  if (winners.size === 0) return "No shot site stood out.";
+  if (winners.size === 0) {
+    return `No shot site stood out for ${listJoin(ms.map((m) => m.noun), "or")}.`;
+  }
   // Measure first: "Pain was most common in your left thigh, and lumps and
   // soreness in your right glute." Groups follow the fixed measure order.
   const clauses = [...winners.entries()].map(([key, led], i) => {
@@ -334,7 +376,7 @@ export function siteHeadline(shots: readonly ShotEntry[]): string {
     const subject = listJoin(led.map((m) => m.noun));
     if (i > 0) return `${subject} in ${where}`;
     const verb = led.length > 1 || led[0].plural ? "were" : "was";
-    return `${subject[0].toUpperCase()}${subject.slice(1)} ${verb} most common in ${where}`;
+    return `${capitalize(subject)} ${verb} most common in ${where}`;
   });
   const last = clauses.pop()!;
   return clauses.length ? `${clauses.join(", ")}, and ${last}.` : `${last}.`;

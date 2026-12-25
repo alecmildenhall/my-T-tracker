@@ -13,6 +13,7 @@ import {
   isCrampingLevel,
   isOffDaysPattern,
   isPainLevel,
+  isSiteBleed,
   isSorenessDuration,
   type ShotEntry,
 } from "../types/shot";
@@ -55,6 +56,7 @@ export function pickShotFields(s: ShotEntry): ShotEntry {
   // Backup export is the only recovery path in this product's durability model,
   // so a file that cannot be restored is the worst thing it can produce.
   if (isPainLevel(s.pain)) shot.pain = s.pain;
+  if (isSiteBleed(s.siteBleed)) shot.siteBleed = s.siteBleed;
   if (isOffDaysPattern(s.offDays)) shot.offDays = s.offDays;
   // Guarded like pain and off days, and on the allowlist for the reason
   // plannedFor is: a field missing here does not fail loudly, it silently does
