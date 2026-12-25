@@ -174,6 +174,43 @@ export async function checkIPhone(browser, url) {
   return problems;
 }
 
+/** A very small phone with text at double size: nothing on a shot's card may
+ *  run past its edge, on Home or in History. Delete and the pain label did. */
+export async function checkLargeText(browser, url) {
+  const problems = [];
+  await guard("large text", problems, async () => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const shot = { id: "a", date: "2026-01-07", time: "09:00", pain: "moderate" };
+    await context.addInitScript(
+      ([key, value]) => localStorage.setItem(key, value),
+      [SHOTS_KEY, JSON.stringify([shot])],
+    );
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "load" });
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.evaluate(() => document.fonts.ready);
+
+    const inside = async (where) => {
+      const card = page.locator(".shot-list-item");
+      await card.getByRole("button", { name: "Delete" }).waitFor({ timeout: TIMEOUT });
+      const past = await card.evaluate((el) => {
+        const edge = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);
+        return [...el.querySelectorAll("*")]
+          .filter((c) => c.getBoundingClientRect().right > edge + 0.5)
+          .map((c) => c.textContent);
+      });
+      for (const text of past)
+        problems.push(`large text: "${text}" runs past the shot's card in ${where}`);
+    };
+    await inside("Home");
+    await page.getByRole("button", { name: "Trends", exact: true }).click();
+    await page.getByRole("tab", { name: "History", exact: true }).click();
+    await inside("History");
+    await context.close();
+  });
+  return problems;
+}
+
 /**
  * Turning an iPhone sideways and back could leave the tab bar as wide as the
  * sideways screen, with Trends and Settings off the edge (seen 2026-12-24). The
