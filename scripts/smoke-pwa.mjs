@@ -310,7 +310,11 @@ export async function checkRotation(browser, url) {
       window.late = 0;
       window.painted = 0;
       const afterPaint = new MessageChannel();
+      let frameWidth = 0;
       afterPaint.port1.onmessage = () => {
+        // The window turned after that frame was drawn. Nothing has been
+        // painted at the new width yet, so there is nothing to judge.
+        if (window.innerWidth !== frameWidth) return;
         for (const svg of document.querySelectorAll(".trends__card svg")) {
           window.painted++;
           const over =
@@ -320,6 +324,7 @@ export async function checkRotation(browser, url) {
         }
       };
       const frame = () => {
+        frameWidth = window.innerWidth;
         afterPaint.port2.postMessage(0);
         requestAnimationFrame(frame);
       };
