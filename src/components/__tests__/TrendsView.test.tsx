@@ -1282,6 +1282,41 @@ describe("TrendsView — shot sites", () => {
     }
   });
 
+  // Four places split three and one left the last looking like a mistake
+  // (Alec, 2026-12-25).
+  it.each([
+    [2, 300, [2]],
+    [3, 300, [3]],
+    [4, 300, [2, 2]],
+    [5, 300, [3, 2]],
+    [7, 300, [3, 2, 2]],
+    [4, 700, [4]],
+    [3, 260, [2, 1]],
+  ])("splits %i places evenly over the lines a %ipx card needs", (count, width, expected) => {
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    onTestFinished(() => spy.mockRestore());
+    const names = ["arm", "deltoid", "glute", "hip", "leg", "stomach", "thigh"].slice(0, count);
+    const { container } = render(
+      <Harness
+        shots={names.flatMap((injectionSite, i) =>
+          ["left", "right"].map((injectionSitePosition, j) => ({
+            id: `${i}${j}`,
+            date: `2026-11-${10 + i * 2 + j}`,
+            injectionSite,
+            injectionSitePosition,
+            pain: "severe" as const,
+            afterLump: true,
+          })),
+        )}
+      />,
+    );
+    const lines = [...container.querySelectorAll('[data-chart="pain-bled"]')].map((l) =>
+      [...l.querySelectorAll(".sitebars__name")].map((n) => n.textContent!.toLowerCase()),
+    );
+    expect(lines.map((l) => l.length)).toEqual(expected);
+    expect(lines.flat()).toEqual(names);
+  });
+
   it("has no site hint when every site question has an answer", () => {
     render(<Harness shots={sited} />);
     expect(screen.queryByText(/at each shot site too/)).toBeNull();
