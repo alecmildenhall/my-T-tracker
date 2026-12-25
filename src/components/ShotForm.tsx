@@ -2209,8 +2209,10 @@ export const ShotForm: React.FC<ShotFormProps> = ({
               return (
                 <div className="field-cell optional-field" key={def.id}>
                   <fieldset className="pain-field">
+                    {/* Says since when as well as which kind: on a phone the
+                        section's heading has scrolled away by here. */}
                     <legend>
-                      {name}{" "}
+                      {`Any ${name.toLowerCase()} since your previous shot?`}{" "}
                       <span className="visually-hidden">{offDaysSpan}</span>
                     </legend>
                     <div className="pain-chips">

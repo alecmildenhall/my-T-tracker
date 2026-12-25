@@ -50,8 +50,8 @@ describe("logging a shot", () => {
     expect(within(s).getAllByText(line(daysAgo(9), todayLocalISO()), shown)).toHaveLength(1);
     for (const name of [
       /^Any days your mood or energy felt off\?/,
-      /^Bleeding/,
-      /^Cramping/,
+      /^Any menstrual bleeding/,
+      /^Any pelvic cramping/,
       /^How long was your previous shot sore\?/,
       /^Any lump from it that hasn’t absorbed\?$/,
     ]) {
@@ -67,7 +67,7 @@ describe("logging a shot", () => {
   it("keeps the dates in each question's name for screen readers", () => {
     render(<ShotForm onAddShot={vi.fn()} shots={[prev]} profile={BOTH} />);
     const dates = line(daysAgo(9), todayLocalISO());
-    for (const q of ["Any days your mood or energy felt off?", "Bleeding", "Cramping"]) {
+    for (const q of ["Any days your mood or energy felt off?", "Any menstrual bleeding since your previous shot?", "Any pelvic cramping since your previous shot?"]) {
       expect(
         screen.getByRole("group", { name: `${q} ${dates}` }),
       ).toBeInTheDocument();

@@ -57,9 +57,9 @@ describe("the two fields are one shape", () => {
 });
 
 describe("names", () => {
-  it("are fixed: Bleeding and Cramping", () => {
-    expect(bleeding.name).toBe("Bleeding");
-    expect(cramping.name).toBe("Cramping");
+  it("say which kind, and are fixed", () => {
+    expect(bleeding.name).toBe("Menstrual bleeding");
+    expect(cramping.name).toBe("Pelvic cramping");
   });
 });
 

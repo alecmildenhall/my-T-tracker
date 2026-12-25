@@ -120,7 +120,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(strip(timing(), "cramping")).toBeNull();
     expect(
-      screen.getByText("Answer the cramping question when you log a shot to see cramping here."),
+      screen.getByText("Answer the pelvic cramping question when you log a shot to see cramping here."),
     ).toBeInTheDocument();
   });
 
@@ -129,7 +129,7 @@ describe("Trends — bleeding and cramping strips under the timing dots", () => 
     render(<Harness list={list} profile={{ ...rolling, ...both }} />);
     expect(
       screen.getByText(
-        "Answer the bleeding and cramping questions when you log a shot to see spotting or menstrual bleeding and cramping here.",
+        "Answer the menstrual bleeding and pelvic cramping questions when you log a shot to see spotting or menstrual bleeding and cramping here.",
       ),
     ).toBeInTheDocument();
   });
@@ -379,7 +379,7 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     expect(screen.queryByRole("slider", { name: /bleeding and cramping/i })).toBeNull();
     expect(
       screen.getByText(
-        "A chart of your cramping before each shot appears here once you answer the cramping question when you log a shot.",
+        "A chart of your cramping before each shot appears here once you answer the pelvic cramping question when you log a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -389,7 +389,7 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     render(<Harness list={list} profile={{ ...none, ...both }} />);
     expect(
       screen.getByText(
-        "A chart of your spotting or menstrual bleeding and cramping before each shot appears here once you answer the bleeding and cramping questions when you log a shot.",
+        "A chart of your spotting or menstrual bleeding and cramping before each shot appears here once you answer the menstrual bleeding and pelvic cramping questions when you log a shot.",
       ),
     ).toBeInTheDocument();
   });

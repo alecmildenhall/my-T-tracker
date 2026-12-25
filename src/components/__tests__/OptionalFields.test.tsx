@@ -24,7 +24,7 @@ const BOTH: Partial<Profile> = { bleedingOn: true, crampingOn: true };
 const group = (name: RegExp) => screen.getByRole("group", { name });
 /** The opt-in question, and never "Bleeding at the shot site", which is always
  *  on the sheet. */
-const PERIOD = /^Bleeding (?!at the shot site)/;
+const PERIOD = /^Any menstrual bleeding since your previous shot\? /;
 const queryGroup = (name: RegExp) => screen.queryByRole("group", { name });
 const save = () =>
   fireEvent.click(screen.getByRole("button", { name: "Save shot" }));
@@ -35,7 +35,7 @@ describe("log sheet", () => {
   it("asks nothing while both fields are off", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={{}} />);
     expect(queryGroup(PERIOD)).toBeNull();
-    expect(queryGroup(/^Cramping/)).toBeNull();
+    expect(queryGroup(/^Any pelvic cramping/)).toBeNull();
     // Bleeding at the shot site is a question about the shot, always asked.
     expect(
       screen.queryByText((text) =>
@@ -48,7 +48,7 @@ describe("log sheet", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={{ crampingOn: true }} />);
     expect(
       group(
-        /^Cramping No earlier shot logged, so this covers the days before this one\.$/,
+        /^Any pelvic cramping since your previous shot\? No earlier shot logged, so this covers the days before this one\.$/,
       ),
     ).toBeInTheDocument();
     expect(queryGroup(PERIOD)).toBeNull();
@@ -72,14 +72,14 @@ describe("log sheet", () => {
       screen.getAllByRole("heading", { name: "Since your previous shot" }),
     ).toHaveLength(1);
     expect(
-      within(section).getByRole("group", { name: /^Bleeding From your previous shot/ }),
+      within(section).getByRole("group", { name: /^Any menstrual bleeding since your previous shot\? From your previous shot/ }),
     ).toBeInTheDocument();
     expect(
-      within(section).getByRole("group", { name: /^Cramping From your previous shot/ }),
+      within(section).getByRole("group", { name: /^Any pelvic cramping since your previous shot\? From your previous shot/ }),
     ).toBeInTheDocument();
   });
 
-  it("always calls it Bleeding, even if an older build stored a custom name", () => {
+  it("always calls it Menstrual bleeding, even if an older build stored a custom name", () => {
     // Renaming was removed: the fields have fixed names.
     render(
       <ShotForm
@@ -105,14 +105,14 @@ describe("log sheet", () => {
   it("Clear returns to unanswered and hands focus back to its group", () => {
     const onAddShot = added();
     render(<ShotForm onAddShot={onAddShot} profile={BOTH} />);
-    const cramping = group(/^Cramping/);
+    const cramping = group(/^Any pelvic cramping/);
     fireEvent.click(within(cramping).getByRole("radio", { name: "Severe" }));
-    const clear = screen.getByRole("button", { name: "Clear cramping" });
+    const clear = screen.getByRole("button", { name: "Clear pelvic cramping" });
     clear.focus();
-    withFocusGuard("Clear cramping", () => fireEvent.click(clear));
-    expect(screen.queryByRole("button", { name: "Clear cramping" })).toBeNull();
+    withFocusGuard("Clear pelvic cramping", () => fireEvent.click(clear));
+    expect(screen.queryByRole("button", { name: "Clear pelvic cramping" })).toBeNull();
     expect(document.activeElement).toBe(
-      within(group(/^Cramping/)).getByRole("radio", { name: "None" }),
+      within(group(/^Any pelvic cramping/)).getByRole("radio", { name: "None" }),
     );
     save();
     expect(onAddShot.mock.calls[0][0].cramping).toBeUndefined();
@@ -123,7 +123,7 @@ describe("log sheet", () => {
     // The colors behind the classes are pinned in themeTokens.test.ts.
     for (const [question, answers] of [
       [PERIOD, ["None", "Spotting", "Light", "Heavy"]],
-      [/^Cramping/, ["None", "Mild", "Moderate", "Severe"]],
+      [/^Any pelvic cramping/, ["None", "Mild", "Moderate", "Severe"]],
     ] as const) {
       answers.forEach((name, i) =>
         expect(
@@ -233,7 +233,7 @@ describe("log sheet", () => {
       <ShotForm onAddShot={vi.fn()} profile={BOTH} liveDraftRef={live} />,
     );
     expect(live.current).toBeNull();
-    fireEvent.click(within(group(/^Cramping/)).getByRole("radio", { name: "Mild" }));
+    fireEvent.click(within(group(/^Any pelvic cramping/)).getByRole("radio", { name: "Mild" }));
     expect(live.current?.cramping).toBe("mild");
   });
 });
@@ -292,16 +292,16 @@ describe("History", () => {
   it("offers a filter only for fields that are on", () => {
     const { rerender } = render(<Harness profile={{}} />);
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    expect(screen.queryByLabelText("Bleeding")).toBeNull();
+    expect(screen.queryByLabelText("Menstrual bleeding")).toBeNull();
     rerender(<Harness profile={{ bleedingOn: true }} />);
-    expect(screen.getByLabelText("Bleeding")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Cramping")).toBeNull();
+    expect(screen.getByLabelText("Menstrual bleeding")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Pelvic cramping")).toBeNull();
   });
 
   it("a filter set before the field was switched off stops narrowing the list", () => {
     const { rerender } = render(<Harness profile={{ bleedingOn: true }} />);
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    fireEvent.change(screen.getByLabelText("Bleeding"), {
+    fireEvent.change(screen.getByLabelText("Menstrual bleeding"), {
       target: { value: "heavy" },
     });
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();
