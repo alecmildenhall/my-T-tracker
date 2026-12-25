@@ -1418,8 +1418,9 @@ select {
   gap: 0.55rem;
   /* Everything below is about the days before this shot, not the shot itself,
      so the break is a thick, clear line with room on both sides (picked by
-     Alec 2026-12-25; the thin one was 1.2:1 against the sheet). */
-  margin-top: 14px;
+     Alec 2026-12-25; the thin one was 1.2:1 against the sheet). Room below
+     too, so Notes doesn't read as one of these questions. */
+  margin-block: 14px;
   padding-top: 22px;
   border-top: 2px solid var(--border-control);
 }
