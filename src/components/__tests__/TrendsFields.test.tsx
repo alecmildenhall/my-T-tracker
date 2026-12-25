@@ -168,7 +168,7 @@ describe("Trends — the timing card's readout and key", () => {
     // nothing to a screen reader, so the slider's spoken value says them too.
     expect(timing()).toHaveAttribute(
       "aria-valuetext",
-      `${text} Heavy bleeding and severe cramping.`,
+      `${text} Heavy menstrual bleeding and severe cramping.`,
     );
 
     // Nothing steps aside: the headline and the key both stay.
@@ -333,7 +333,7 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
   it("shows the picked shot in a callout above the chart, date in bold, and opens it", () => {
     render(<Harness profile={{ ...none, ...both }} />);
     fireEvent.keyDown(card(), { key: "End" });
-    const text = `${fmt("2026-12-13")}: heavy bleeding and severe cramping.`;
+    const text = `${fmt("2026-12-13")}: heavy menstrual bleeding and severe cramping.`;
     const callout = screen.getByTestId("fields-callout");
     expect(callout).toHaveTextContent(text);
     expect(within(callout).getByText(`${fmt("2026-12-13")}:`).tagName).toBe("STRONG");
@@ -364,7 +364,7 @@ describe("Trends — bleeding and cramping without a rhythm", () => {
     fireEvent.keyDown(card(), { key: "End" });
     expect(card()).toHaveAttribute(
       "aria-valuetext",
-      `${fmt("2026-12-13")}: heavy bleeding and severe cramping.`,
+      `${fmt("2026-12-13")}: heavy menstrual bleeding and severe cramping.`,
     );
   });
 
