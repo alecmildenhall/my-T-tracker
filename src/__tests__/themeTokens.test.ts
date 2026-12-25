@@ -89,7 +89,8 @@ function deltaE(a: string, b: string): number {
 // The declarations of the rule whose selector list names exactly `sel` and
 // sets `prop` (the base rule, not a state).
 function ruleWith(sel: string, prop: string): string {
-  const hit = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
+  // `[^{}]` in the body, so a rule inside an @media block is found too.
+  const hit = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(
     (m) =>
       m[1].split(",").some((x) => x.trim() === sel) &&
       new RegExp(`(^|[;\\s])${prop}\\s*:`).test(m[2]),
@@ -416,6 +417,10 @@ describe("review fixes in the stylesheet", () => {
     expect(ruleWith(".manage-row__actions", "flex")).toMatch(/flex:\s*\d+\s+0\s/);
   });
 
+  it("moves Clear all under Filters when large text leaves no room beside it", () => {
+    expect(ruleWith(".history__filter-bar", "display")).toMatch(/flex-wrap:\s*wrap/);
+  });
+
   it("keeps How to download inside its row at large text sizes", () => {
     expect(ruleWith(".install-row__how", "flex")).toMatch(/max-width:\s*100%/);
   });
@@ -427,5 +432,56 @@ describe.each(THEMES)("a secondary button in %s mode", (theme) => {
     expect(token).toBeDefined();
     const t = tokens(theme);
     expect(contrast(t[token!], t["--bg-card"])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+// What is selected has to show at a glance: the old selected tab was a fill 1.1
+// to 1 against its bar and nothing else, and a filter that was on changed only
+// a character on its button. Both are now drawn: a pencil edge, a fill and
+// bolder text.
+describe.each(THEMES)("a selected tab and a filter that is on, in %s mode", (theme) => {
+  const t = tokens(theme);
+  const drawn = [
+    ['.segments__tab[aria-selected="true"]', '.segments__tab[aria-selected="true"]::before'],
+    [".secondary-button.filters-on", ".secondary-button.filters-on::before"],
+  ] as const;
+  const token = (decls: string, prop: string) => {
+    const name = decls.match(new RegExp(`(?:^|[;\\s])${prop}:[^;]*var\\((--[\\w-]+)\\)`))?.[1];
+    expect(name, `${prop} in ${decls}`).toBeDefined();
+    return t[name!];
+  };
+
+  it.each(drawn)("%s has an edge you can see on the page (WCAG 1.4.11, 3:1)", (_, edge) => {
+    const decls = ruleWith(edge, "border");
+    expect(contrast(token(decls, "border"), t["--bg"])).toBeGreaterThanOrEqual(3);
+    // And against its own fill, or the drawn line sinks into it.
+    expect(contrast(token(decls, "border"), token(decls, "background"))).toBeGreaterThanOrEqual(3);
+    // Drawn by hand like the box around it, never a neat outline inside it.
+    expect(decls).toMatch(/filter:\s*url\(#rough\)/);
+  });
+
+  it.each(drawn)("%s keeps its words readable and bolder than the rest", (own, edge) => {
+    const fill = token(ruleWith(edge, "background"), "background");
+    const decls = ruleWith(own, "color");
+    expect(contrast(token(decls, "color"), fill)).toBeGreaterThanOrEqual(4.5);
+    expect(Number(decls.match(/font-weight:\s*(\d+)/)?.[1])).toBeGreaterThanOrEqual(600);
+  });
+
+  // The drawn fill covers the button's own hover and press colors, so without
+  // these a tap showed nothing at all with reduced motion on.
+  it.each([":hover", ":active"])("still answers %s, on the edge that is on screen", (state) => {
+    const rest = ruleWith(".secondary-button.filters-on::before", "border");
+    const pressed = ruleWith(`.secondary-button.filters-on${state}::before`, "border-color");
+    const edge = token(pressed, "border-color");
+    expect(edge).not.toBe(token(rest, "border"));
+    expect(contrast(edge, t["--bg"])).toBeGreaterThanOrEqual(3);
+  });
+
+  it("shows the number of filters in a circle you can see", () => {
+    const decls = ruleWith(".filter-count::before", "border");
+    const fill = token(decls, "background");
+    expect(contrast(token(decls, "border"), fill)).toBeGreaterThanOrEqual(3);
+    const number = token(ruleWith(".filter-count", "color"), "color");
+    expect(contrast(number, fill)).toBeGreaterThanOrEqual(4.5);
   });
 });

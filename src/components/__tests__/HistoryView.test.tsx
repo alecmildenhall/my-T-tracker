@@ -221,11 +221,23 @@ describe("HistoryView", () => {
     openFilters();
     fireEvent.change(screen.getByLabelText("Injection site"), { target: { value: "thigh" } });
     fireEvent.change(screen.getByLabelText("Injection pain"), { target: { value: "mild" } });
-    // The visible badge reads "Filters · 2"; the accessible name spells out what
-    // the number means.
-    expect(
-      screen.getByRole("button", { name: "Filters, 2 active" })
-    ).toBeInTheDocument();
+    // The badge shows only the number; the accessible name spells out what the
+    // number means.
+    const toggle = screen.getByRole("button", { name: "Filters, 2 active" });
+    expect(toggle.querySelector(".filter-count")).toHaveTextContent(/^2$/);
+  });
+
+  it("changes how the Filters button looks only while a filter is on", () => {
+    render(<Harness />);
+    const toggle = screen.getByRole("button", { name: "Filters" });
+    // Open is not on: the panel under it already shows that it is open.
+    openFilters();
+    expect(toggle).not.toHaveClass("filters-on");
+    const site = screen.getByLabelText("Injection site");
+    fireEvent.change(site, { target: { value: "thigh" } });
+    expect(toggle).toHaveClass("filters-on");
+    fireEvent.change(site, { target: { value: "" } });
+    expect(toggle).not.toHaveClass("filters-on");
   });
 
   it("treats the 'Any' option as no constraint", () => {
@@ -474,7 +486,7 @@ describe("HistoryView", () => {
     // A voice-control user says what they see ("Filters"), so the visible word
     // must be part of the accessible name, not replaced by an aria-label.
     const toggle = screen.getByRole("button", { name: /^Filters/ });
-    expect(toggle).toHaveTextContent("Filters · 1");
+    expect(toggle).toHaveTextContent(/^Filters1/);
     expect(toggle).toHaveAccessibleName("Filters, 1 active");
   });
 

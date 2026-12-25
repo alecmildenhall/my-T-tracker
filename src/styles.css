@@ -101,6 +101,8 @@
   --offer: #f9e3b4;
   --offer-title: #2b2622;
   --offer-button: #fffdf8;
+  /* The fill of a selected tab, and of Filters while a filter is on. */
+  --selected: #fffdf9;
 }
 
 :root[data-theme="dark"] {
@@ -165,6 +167,9 @@
   --offer: #302b27;
   --offer-title: #f2cf87;
   --offer-button: #302b27;
+  /* The cards' background, slightly lighter. Not exactly theirs: the pencil
+     filter draws --bg-card with a purple tint. */
+  --selected: #2e2a26;
 }
 
 *,
@@ -2395,6 +2400,8 @@ select {
 
 .history__filter-bar {
   display: flex;
+  /* Large text sizes put Clear all on its own line, not off the screen. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
@@ -2402,9 +2409,41 @@ select {
 /* The active-facet count. Filters collapse out of sight, so this badge is what
    keeps a narrowed list from looking like an empty one. */
 .filter-count {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  /* Pulled in so the circle never makes the button taller. */
+  margin: -0.3rem 0 -0.3rem 0.15rem;
+  padding: 0 0.3rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
-  font-weight: 650;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.filter-count::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1.5px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--bg);
+  filter: url(#rough);
+}
+
+/* While a filter is on. Its own border is clear even on hover and press,
+   because the drawn edge below replaces it. */
+.secondary-button.filters-on {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 600;
 }
 
 .history__filters {
@@ -3337,26 +3376,27 @@ select {
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--bg-card-soft);
-  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  padding: 3px;
 }
 
 .segments__tab {
+  /* Its own layer, so the fill behind the words stays above the box. */
+  position: relative;
+  isolation: isolate;
   border: 0;
   background: none;
-  border-radius: 9px;
-  min-height: 44px;
+  border-radius: 12px;
+  min-height: 52px;
   font: inherit;
   font-size: 0.95rem;
   color: var(--text-muted);
   cursor: pointer;
 }
 
+/* Its fill and pencil edge are with the other drawn edges, further down. */
 .segments__tab[aria-selected="true"] {
-  background: var(--bg-card);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .segments__tab:focus-visible {
@@ -4242,6 +4282,38 @@ select {
   border-radius: inherit;
   filter: url(#rough);
   pointer-events: none;
+}
+
+/* What is selected: a fill with the same pencil edge as the box it sits in. It
+   fills its end of that box, so there is never a neat shape inside a drawn
+   one. The bold text and the edge carry it as well as the fill, which is
+   faint on its own. */
+.segments__tab[aria-selected="true"]::before,
+.secondary-button.filters-on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1.7px solid var(--border-control);
+  border-radius: inherit;
+  background: var(--selected);
+  filter: url(#rough);
+  pointer-events: none;
+}
+
+/* Over the clear border the button keeps for its size. */
+.secondary-button.filters-on::before {
+  inset: -1px;
+}
+
+/* Hover and press turn the edge teal, like every other neutral button. */
+@media (hover: hover) {
+  .secondary-button.filters-on:hover::before {
+    border-color: var(--accent);
+  }
+}
+.secondary-button.filters-on:active::before {
+  border-color: var(--accent);
 }
 
 /* Recent shots on Home: the rows are the cards, with no box around them. */
