@@ -253,7 +253,9 @@ function startViewportTracking(): void {
     const zoomed = vv.scale > 1.01;
     const page = document.documentElement.clientHeight;
     // Without the zoom, so the start of a pinch doesn't look like a keyboard.
-    const height = vv.height * vv.scale;
+    // Below 1 is a page shown smaller to fit, like Android's "Desktop site",
+    // where the height is already right.
+    const height = vv.height * Math.max(1, vv.scale);
     const top = zoomed
       ? Math.min(slid, Math.max(0, page - height))
       : vv.offsetTop;

@@ -811,6 +811,15 @@ describe("Modal", () => {
       expect(root.getPropertyValue("--sheet-h")).toBe("800px");
       expect(root.getPropertyValue("--sheet-top")).toBe("0px");
     });
+
+    it("fills the screen when a phone shows the whole page zoomed out", () => {
+      // Android's "Desktop site" lays the page out wide and shrinks it to fit,
+      // so its scale sits below 1 without anyone pinching.
+      show();
+      Object.assign(fakeViewport, { height: 2176, offsetTop: 0, scale: 0.42 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
+    });
   });
 
   it("starts the sheet off-screen so it has somewhere to animate from", () => {
