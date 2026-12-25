@@ -252,7 +252,8 @@ function startViewportTracking(): void {
     // was, moving only if a keyboard opens or closes meanwhile.
     const zoomed = vv.scale > 1.01;
     const page = document.documentElement.clientHeight;
-    const height = zoomed ? vv.height * vv.scale : vv.height;
+    // Without the zoom, so the start of a pinch doesn't look like a keyboard.
+    const height = vv.height * vv.scale;
     const top = zoomed
       ? Math.min(slid, Math.max(0, page - height))
       : vv.offsetTop;

@@ -167,6 +167,14 @@ function scrollsByItself({ full, above }) {
   reset("Dose");
   still("while pinching to zoom", () => window.setVisible(full / 3, 0, 3));
 
+  // The first moment of a pinch, with Dose half behind the Save bar.
+  reset("Dose");
+  const half = field("Dose").getBoundingClientRect();
+  window.setVisible(half.top + half.height / 2 + full - area.getBoundingClientRect().bottom, 0);
+  area.scrollTop = 0;
+  const small = window.visualViewport.height;
+  still("as a pinch began", () => window.setVisible(small / 1.008, 0, 1.008));
+
   // Away from Dose, but not so far that a taller form can't stay there.
   const away = area.scrollHeight - full;
   reset("Dose");
