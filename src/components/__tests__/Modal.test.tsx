@@ -738,6 +738,7 @@ describe("Modal", () => {
     const fakeViewport = {
       height: 800,
       width: 390,
+      scale: 1,
       offsetTop: 0,
       addEventListener: (type: string, fn: () => void) => {
         listeners[type] = fn;
@@ -769,6 +770,7 @@ describe("Modal", () => {
     const listeners: Record<string, () => void> = {};
     const fakeViewport = {
       width: 390,
+      scale: 1,
       height: 800,
       offsetTop: 0,
       addEventListener: (type: string, fn: () => void) => {
@@ -781,7 +783,7 @@ describe("Modal", () => {
     const root = document.documentElement.style;
     const show = (page = 390) => {
       vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(page);
-      Object.assign(fakeViewport, { width: page, height: 800, offsetTop: 0 });
+      Object.assign(fakeViewport, { width: page, height: 800, offsetTop: 0, scale: 1 });
       vi.stubGlobal("visualViewport", fakeViewport);
       return render(
         <Modal labelledBy="v" onClose={vi.fn()} variant="sheet">
@@ -807,21 +809,29 @@ describe("Modal", () => {
       // Zoomed in, the visible part is a window onto the sheet. Following it
       // would shrink the sheet and drag it along under the finger.
       show();
-      Object.assign(fakeViewport, { width: 195, height: 400, offsetTop: 120 });
+      Object.assign(fakeViewport, { width: 195, height: 400, offsetTop: 120, scale: 2 });
       act(() => listeners.resize?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("800px");
       expect(root.getPropertyValue("--sheet-top")).toBe("0px");
+    });
+
+    it("doesn't take a page width left over from a turn for a pinch", () => {
+      // After turning sideways and back an iPhone can keep the sideways width.
+      show(844);
+      Object.assign(fakeViewport, { width: 390, height: 844 });
+      act(() => listeners.resize?.());
+      expect(root.getPropertyValue("--sheet-h")).toBe("844px");
     });
 
     it("tells a page shown small to fit from one you pinched", () => {
       // Android's "Desktop site" lays the page out 980 wide and shows it all, so
       // its scale rests at 0.42, and pinching to 0.84 is still below 1.
       show(980);
-      Object.assign(fakeViewport, { width: 980, height: 2176 });
+      Object.assign(fakeViewport, { width: 980, height: 2176, scale: 0.42 });
       act(() => listeners.resize?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("2176px");
 
-      Object.assign(fakeViewport, { width: 490, height: 1088, offsetTop: 500 });
+      Object.assign(fakeViewport, { width: 490, height: 1088, offsetTop: 500, scale: 0.84 });
       act(() => listeners.resize?.());
       act(() => listeners.scroll?.());
       expect(root.getPropertyValue("--sheet-h")).toBe("2176px");

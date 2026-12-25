@@ -252,10 +252,13 @@ function startViewportTracking(): void {
     // has, and `offsetTop` is where you are looking. So the sheet stays where it
     // was, moving only if a keyboard opens or closes meanwhile.
     //
-    // Zoom is how much of the page's width is showing. Not `vv.scale`: Android's
-    // "Desktop site" shows the whole page small, so it rests well below 1.
+    // Zoom is how much of the page's width is showing. Not `vv.scale` itself:
+    // Android's "Desktop site" shows the whole page small, so it rests well
+    // below 1. But a scale of 1 is never a pinch, whatever the width says: an
+    // iPhone can keep its sideways width for a while after a turn.
     const { clientWidth, clientHeight: page } = document.documentElement;
-    const zoom = Math.max(1, clientWidth / vv.width);
+    const zoom =
+      Math.abs(vv.scale - 1) < 0.001 ? 1 : Math.max(1, clientWidth / vv.width);
     zoomed = zoom > 1.01;
     // Without the zoom, so the start of a pinch doesn't look like a keyboard.
     const height = vv.height * zoom;
