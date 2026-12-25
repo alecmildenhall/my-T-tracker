@@ -291,7 +291,9 @@ export async function checkRotation(browser, url) {
     }
 
     // The charts are drawn at a measured width. Measured a step late, they are
-    // painted once at the sideways width, and the page jumps.
+    // painted once at the width from before the turn, and the page jumps. Never
+    // measured again, they stay that width. Both leave a chart that does not
+    // fill the box it is drawn in.
     await page.evaluate((shots) => localStorage.setItem(...shots), [
       SHOTS_KEY,
       JSON.stringify(
@@ -312,18 +314,25 @@ export async function checkRotation(browser, url) {
     // can arrive in between, and the script then sees a width that was never
     // painted. That failed about 1 run in 50 (2026-12-25).
     await page.evaluate(() => {
-      window.late = 0;
+      window.off = 0;
       window.paintedAt = null;
       const frame = () => {
         const pairs = [...document.querySelectorAll(".trends__card svg")].map(
-          (svg) => [svg, svg.closest(".trends__card")],
+          (svg) => [svg, svg.parentElement],
         );
         const observer = new IntersectionObserver((entries) => {
           observer.disconnect();
-          const box = new Map(entries.map((e) => [e.target, e.boundingClientRect]));
-          for (const [svg, card] of pairs) {
-            const over = box.get(svg).right - box.get(card).right;
-            if (over > 1) window.late = Math.max(window.late, over);
+          // A busy machine can deliver a later frame's sizes along with these.
+          // Mixing the two would compare a chart with its box before the turn.
+          const frameTime = entries[0].time;
+          const box = new Map(
+            entries
+              .filter((e) => e.time === frameTime)
+              .map((e) => [e.target, e.boundingClientRect]),
+          );
+          for (const [svg, parent] of pairs) {
+            const off = Math.abs(box.get(svg).width - box.get(parent).width);
+            if (off > 1) window.off = Math.max(window.off, off);
           }
           window.paintedAt = entries[0].rootBounds.width;
         });
@@ -339,9 +348,9 @@ export async function checkRotation(browser, url) {
         timeout: TIMEOUT,
       });
     }
-    const late = await page.evaluate(() => window.late);
-    if (late)
-      problems.push(`rotation: a chart was painted ${Math.round(late)}px too wide`);
+    const off = await page.evaluate(() => window.off);
+    if (off)
+      problems.push(`rotation: a chart was painted ${Math.round(off)}px off its width`);
     await page.locator(".tab", { hasText: "Home" }).click();
 
     await page.addStyleTag({
