@@ -27,6 +27,7 @@ import {
   HomeScreen,
   InstallDialog,
   SafariBar,
+  SafariMenu,
   ShareButtons,
   ShareMenu,
 } from "./InstallPictures";
@@ -266,24 +267,28 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   </li>
                 )}
                 <li>
-                  At the bottom of Safari, tap the Share button{" "}
-                  <span className="install-nowrap">
+                  Next to the web address in Safari, tap the three lines{" "}
+                  <span className="nowrap">
+                    <Glyph name="lines" />,
+                  </span>{" "}
+                  then <b>Share</b>{" "}
+                  <span className="nowrap">
                     <Glyph name="share" />.
                   </span>{" "}
-                  If you don’t see it, tap the three lines <Glyph name="lines" /> or three dots{" "}
-                  <Glyph name="moreAcross" /> next to the web address, then{" "}
-                  <b>Share</b>. On an iPad, it’s at the top. In another browser,
-                  look for it near the web address or in the menu.
+                  If you don’t see three lines, look for the Share button or
+                  three dots <Glyph name="moreAcross" /> instead. In another
+                  browser, look for Share near the web address or in the menu.
                   <SafariBar />
+                  <SafariMenu />
                 </li>
                 <li>
-                  Tap{" "}
-                  <span className="install-nowrap">
-                    <b>View More</b> <Glyph name="chevronDown" />,
+                  Tap <b>View More</b>{" "}
+                  <span className="nowrap">
+                    <Glyph name="chevronDown" />,
                   </span>{" "}
-                  then{" "}
-                  <span className="install-nowrap">
-                    <b>Add to Home Screen</b> <Glyph name="add" />.
+                  then <b>Add to Home Screen</b>{" "}
+                  <span className="nowrap">
+                    <Glyph name="add" />.
                   </span>{" "}
                   If there’s no <b>View More</b>, scroll down the list.
                   <ShareButtons />
