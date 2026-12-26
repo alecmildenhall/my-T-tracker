@@ -67,6 +67,17 @@ function fakeKeyboard(slideFirst) {
   };
 }
 
+/** The part of the form nothing covers. It runs on under the bars at both ends,
+ *  which you can see through, so its own size says nothing about that. */
+function measureRoom() {
+  window.formRoom = () => {
+    const bar = (end) =>
+      document.querySelector(`.shot-form__bar--${end}`).getBoundingClientRect();
+    const [top, bottom] = [bar("top").bottom, bar("bottom").top];
+    return { top, bottom, height: bottom - top };
+  };
+}
+
 /** Everything wrong with where the open form is, measured against what can be
  *  seen. `enough` is how much of the box being typed in has to show. */
 function outOfPlace({ sheet, phone, enough }) {
@@ -117,7 +128,7 @@ function outOfPlace({ sheet, phone, enough }) {
   if (!field.matches("input, textarea")) return [...wrong, "nothing is being typed in"];
   const scroller = overlay.querySelector(".shot-form__scroll");
   if (scroller) {
-    const room = scroller.getBoundingClientRect();
+    const room = window.formRoom();
     const f = field.getBoundingClientRect();
     const seen = Math.min(f.bottom, room.bottom) - Math.max(f.top, room.top);
     if (seen < Math.min(f.height, room.height, enough) - 1)
@@ -150,7 +161,9 @@ function outOfPlaceOnPage() {
   for (const el of document.querySelectorAll("body *")) {
     if (getComputedStyle(el).position !== "fixed") continue;
     const r = el.getBoundingClientRect();
-    if (r.height && r.bottom > top + 1 && r.bottom < bottom - 1)
+    // The tabs always float a little above the bottom. No higher than that.
+    const rests = el.matches(".tabbar") ? parseFloat(getComputedStyle(el).bottom) : 0;
+    if (r.height && r.bottom > top + 1 && r.bottom < bottom - rests - 1)
       wrong.push(`${el.className} floats ${px(bottom - r.bottom)} above the keyboard`);
   }
   return wrong;
@@ -181,7 +194,7 @@ function scrollsByItself({ full, above }) {
   // The first moment of a pinch, with Dose half behind the Save bar.
   reset("Dose");
   const half = field("Dose").getBoundingClientRect();
-  window.setVisible(half.top + half.height / 2 + full - area.getBoundingClientRect().bottom, 0);
+  window.setVisible(half.top + half.height / 2 + full - window.formRoom().bottom, 0);
   area.scrollTop = 0;
   const small = window.visualViewport.height;
   still("as a pinch began", () => window.setVisible(small / 1.008, 0, 1.008));
@@ -189,7 +202,7 @@ function scrollsByItself({ full, above }) {
   // Away from Dose, but not so far that a taller form can't stay there.
   // Just past it: a box only partly out of view is right to come back.
   reset("Dose");
-  const past = field("Dose").getBoundingClientRect().bottom - area.getBoundingClientRect().top + 20;
+  const past = field("Dose").getBoundingClientRect().bottom - window.formRoom().top + 20;
   const away = Math.min(past, area.scrollHeight - area.clientHeight);
   if (away < past - 19) wrong.push("Dose can't be scrolled out of view, so this checks nothing");
   window.setVisible(above, 0);
@@ -202,7 +215,7 @@ function scrollsByItself({ full, above }) {
   reset("Notes");
   window.setVisible(150 + above / 20, 0);
   const notes = field("Notes").getBoundingClientRect();
-  const room = area.getBoundingClientRect();
+  const room = window.formRoom();
   if (notes.height <= room.height) wrong.push("Notes fits, so this checks nothing");
   area.scrollTop += notes.bottom - room.bottom - 10;
   still("while typing low down in Notes", () => window.setVisible(145 + above / 20, 0));
@@ -226,10 +239,10 @@ function scrollsByItself({ full, above }) {
   reset("Dose");
   window.setVisible(full / 1.5, 40, 1.5);
   const dose = field("Dose");
-  area.scrollTop += dose.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom;
+  area.scrollTop += dose.getBoundingClientRect().bottom - window.formRoom().bottom;
   window.setVisible(above / 1.5, 40, 1.5);
   const box = dose.getBoundingClientRect();
-  const space = area.getBoundingClientRect();
+  const space = window.formRoom();
   // On its side a phone can have less space than the box is tall.
   const hidden = box.bottom - space.bottom - Math.max(0, box.height - space.height);
   if (hidden > 1)
@@ -289,6 +302,7 @@ async function movesSmoothly(browser, url, { name, width, height, above, device 
     CSS.supports = (...of) => /touch-callout/.test(of.join()) || supports(...of);
   }, apple);
   await context.addInitScript(fakeKeyboard);
+  await context.addInitScript(measureRoom);
   await context.addInitScript(
     ([full, above]) => {
       let still = false;
@@ -359,7 +373,7 @@ async function movesSmoothly(browser, url, { name, width, height, above, device 
   const box = (label) => page.getByLabel(label).first();
   const inView = async (label) => {
     const hidden = await box(label).evaluate((el) => {
-      const room = document.querySelector(".shot-form__scroll").getBoundingClientRect();
+      const room = window.formRoom();
       const { top, bottom } = el.getBoundingClientRect();
       return top < room.top - 1 || bottom > room.bottom + 1;
     });
@@ -503,7 +517,7 @@ async function movesSmoothly(browser, url, { name, width, height, above, device 
     );
     await page.waitForTimeout(400);
     const y = await box("Notes").evaluate((el) => {
-      const room = document.querySelector(".shot-form__scroll").getBoundingClientRect();
+      const room = window.formRoom();
       const { top, bottom } = el.getBoundingClientRect();
       return Math.min(bottom, room.bottom) - 20 - top;
     });
@@ -516,7 +530,7 @@ async function movesSmoothly(browser, url, { name, width, height, above, device 
       await watch(() => box("Notes").evaluate((el) => el.focus()));
     } else await watch(() => box("Notes").tap({ position: { x: 60, y } }));
     const seen = await box("Notes").evaluate((el, line) => {
-      const room = document.querySelector(".shot-form__scroll").getBoundingClientRect();
+      const room = window.formRoom();
       const top = el.getBoundingClientRect().top + 10 + line * 24;
       return top > room.top - 1 && top + 24 < room.bottom + 1;
     }, line);
@@ -549,6 +563,7 @@ async function typeEverywhere(browser, url, screen) {
       [`${PREFIX}shots`, JSON.stringify(shots)],
     );
     if (fake) await context.addInitScript(fakeKeyboard, screen.slideFirst);
+    await context.addInitScript(measureRoom);
     const opened = await context.newPage();
     const cdp = await context.newCDPSession(opened);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", {

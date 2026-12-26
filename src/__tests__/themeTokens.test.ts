@@ -66,6 +66,21 @@ function over(top: string, under: string): string {
       .join("")
   );
 }
+// What a backdrop filter turns a plain color into. Blurring one changes nothing.
+function filtered(filter: string, color: string): string {
+  let c = hexToRgb(color).map((v) => v / 255);
+  for (const [, name, raw, percent] of filter.matchAll(/([a-z]+)\(([\d.]+)(%|px)?\)/g)) {
+    const n = percent === "%" ? Number(raw) / 100 : Number(raw);
+    if (name === "saturate") {
+      const gray = 0.213 * c[0] + 0.715 * c[1] + 0.072 * c[2];
+      c = c.map((v) => gray + (v - gray) * n);
+    } else if (name === "contrast") c = c.map((v) => (v - 0.5) * n + 0.5);
+    else if (name === "brightness") c = c.map((v) => v * n);
+    else if (name !== "blur") throw new Error(`can't work out ${name}()`);
+    c = c.map((v) => Math.min(1, Math.max(0, v)));
+  }
+  return "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+}
 // OKLab distance x100, the dataviz skill's "normal-vision" measure: under 15
 // and two colors read as the same one even with full color vision.
 function oklab(hex: string): [number, number, number] {
@@ -205,6 +220,43 @@ describe("theme tokens", () => {
           `${text} on ${surface}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
+    });
+
+    // Glass has no color of its own: it is whatever scrolls behind it, put
+    // through the filter and tinted. So work out what each app color turns into
+    // under the glass, the way a browser does, and hold the words to that.
+    it("keeps words on glass readable over every color that scrolls behind it (4.5:1)", () => {
+      const t = tokens(theme);
+      const behind = Object.entries(t).filter(
+        ([name, v]) => /^#[0-9a-f]{6}$/i.test(v) && !/^--(preview|glass)/.test(name),
+      );
+      expect(behind.length).toBeGreaterThan(40);
+      const pieces = [
+        { what: "a tab or time range", filter: "--glass-filter", fills: ["--glass"], ink: "--text" },
+        { what: "the selected one", filter: "--glass-filter", fills: ["--glass", "--glass-selected"], ink: "--glass-on" },
+        { what: "Save", filter: "--glass-save-filter", fills: ["--glass-save"], ink: "--glass-save-on" },
+        { what: "a sheet's title", filter: "--glass-veil-filter", fills: ["--glass-veil"], ink: "--text" },
+      ];
+      for (const { what, filter, fills, ink } of pieces) {
+        for (const [name, color] of behind) {
+          let seen = filtered(t[filter], color);
+          for (const fill of fills) seen = over(t[fill], seen);
+          expect(
+            contrast(hex(theme, ink), seen),
+            `${what} over ${name}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+
+    it("lets the page show through the glass, Save most of all", () => {
+      // Alec: see-through enough that Save can't be taken for the form's end.
+      const t = tokens(theme);
+      const tint = (name: string) => Number(t[name].match(/([\d.]+)\s*\)$/)?.[1]);
+      for (const name of ["--glass", "--glass-save", "--glass-veil"])
+        expect(tint(name), name).toBeLessThanOrEqual(0.5);
+      const blur = (name: string) => Number(t[name].match(/blur\(([\d.]+)px\)/)?.[1]);
+      expect(blur("--glass-save-filter")).toBeLessThan(blur("--glass-filter"));
     });
 
     it("keeps text on the primary button readable", () => {
