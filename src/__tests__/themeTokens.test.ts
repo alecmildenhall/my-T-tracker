@@ -283,6 +283,15 @@ describe("theme tokens", () => {
       expect(radius, `${card} radius`).toBeDefined();
       const edge = tokens(theme)[token(`${card}::before`, "border-image")!];
       expect(edge).toBe(`url("./edges/${theme}-${radius}.png")`);
+      // Stretched along each side, never repeated. An iPhone can leave a bright
+      // white line where one repeat meets the next, right across whatever is
+      // inside the card: Alec saw it through the empty start date box. No
+      // browser we can run here does it, so this checks for repeats instead.
+      const drawn = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter((m) => m[1].split(",").some((sel) => sel.trim() === `${card}::before`))
+        .flatMap((m) => m[2].match(/border-image[\w-]*:[^;]*/g) ?? []);
+      expect(drawn).not.toHaveLength(0);
+      for (const rule of drawn) expect(rule).toMatch(/ stretch$/);
       // Pixels, not an SVG: Safari draws an SVG again for every repeat of a
       // side, which made Trends about three times as slow to appear and to turn.
       const png = readFileSync(`${process.cwd()}/src/edges/${theme}-${radius}.png`);

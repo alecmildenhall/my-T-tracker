@@ -8,19 +8,23 @@
 // stutter. And it is pixels and not an SVG because Safari draws an SVG again for
 // every repeat of a side, which made Trends slow to turn and slow to open
 // (measured in WebKit, 2026-12-24). The browser cuts the picture into corners
-// and sides (border-image in styles.css) and repeats the sides, so the line is
-// still where a slice ends.
+// and sides (border-image in styles.css) and stretches the sides to fit, so the
+// line is still where a slice ends. It doesn't repeat them, because an iPhone can
+// leave a white line where two repeats meet (seen by Alec, 2026-12-25).
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { chromium } from "playwright";
 
 const PAD = 3; // room for the line to wander outside the card
-const RADII = [18, 10]; // --radius-lg and --radius-md
+// Each corner radius, and how long its sides are drawn: about as long as they
+// are on a phone, so stretching them barely changes the bumps.
+const EDGES = [
+  { radius: 18, side: 300 }, // --radius-lg: cards
+  { radius: 10, side: 180 }, // --radius-md: shot rows, which are shorter
+];
 const CORNER = 33; // PAD + 30: past the rounded part
-const SIDE = 180; // the length that repeats
 const INSET = PAD + 0.85; // the middle of a 1.7px line
-const SIZE = 2 * CORNER + SIDE;
 const SCALE = 3; // one picture pixel per pixel of a 3x phone screen
 
 // Fixed bumps per side, so every run draws the same edge.
@@ -29,7 +33,7 @@ const wander = (seed) => (d) =>
   0.22 * Math.sin(0.17 * d + seed * 2.7) +
   0.08 * Math.sin(0.45 * d + seed * 4.1);
 
-function pointAt(d, radius, straight, quarter) {
+function pointAt(d, size, radius, straight, quarter) {
   const side = Math.min(3, Math.floor(d / (straight + quarter)));
   const along = d - side * (straight + quarter);
   let x, y, nx, ny; // for the top side, then turned into place
@@ -44,7 +48,7 @@ function pointAt(d, radius, straight, quarter) {
     ];
   }
   // Settle onto the straight line where a slice starts or ends.
-  const cuts = [CORNER, SIZE - CORNER];
+  const cuts = [CORNER, size - CORNER];
   const calm = Math.min(
     1,
     ...cuts.map((c) => (along <= straight ? Math.abs(x - c) / 12 : 1)),
@@ -55,18 +59,18 @@ function pointAt(d, radius, straight, quarter) {
   const off = wander(side * 1.9 + 0.7)(along) * ease * seam;
   x += nx * off;
   y += ny * off;
-  for (let i = 0; i < side; i++) [x, y] = [SIZE - y, x];
+  for (let i = 0; i < side; i++) [x, y] = [size - y, x];
   return [x, y];
 }
 
-function draw(radius) {
-  const straight = SIZE - 2 * (INSET + radius);
+function draw(size, radius) {
+  const straight = size - 2 * (INSET + radius);
   const quarter = (Math.PI * radius) / 2;
   const points = [];
   const side = straight + quarter;
   // Closer together round the corners, which would show flat stretches.
   for (let d = 0; d < 4 * side; d += d % side < straight - 2 ? 5 : 1.7)
-    points.push(pointAt(d, radius, straight, quarter));
+    points.push(pointAt(d, size, radius, straight, quarter));
   return `M${points.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}Z`;
 }
 
@@ -104,7 +108,7 @@ function png(size, strengths, color) {
 const browser = await chromium.launch();
 const page = await browser.newPage();
 /** How strongly the line covers each pixel, 0 to 255. */
-const strengthsOf = (path) =>
+const strengthsOf = (path, size) =>
   page.evaluate(
     ({ path, size, scale }) => {
       const canvas = new OffscreenCanvas(size, size);
@@ -116,7 +120,7 @@ const strengthsOf = (path) =>
       const { data } = ctx.getImageData(0, 0, size, size);
       return Array.from({ length: size * size }, (_, i) => data[i * 4 + 3]);
     },
-    { path, size: SIZE * SCALE, scale: SCALE },
+    { path, size, scale: SCALE },
   );
 
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
@@ -125,10 +129,13 @@ mkdirSync(dir, { recursive: true });
 for (const theme of ["light", "dark"]) {
   const block = css.split(`:root[data-theme="${theme}"] {`)[1].split("}")[0];
   const color = block.match(/--border-control:\s*(#\w+)/)[1];
-  for (const radius of RADII)
+  for (const { radius, side } of EDGES) {
+    const size = 2 * CORNER + side;
+    const strengths = await strengthsOf(draw(size, radius), size * SCALE);
     writeFileSync(
       new URL(`${theme}-${radius}.png`, dir),
-      png(SIZE * SCALE, await strengthsOf(draw(radius)), color),
+      png(size * SCALE, strengths, color),
     );
+  }
 }
 await browser.close();

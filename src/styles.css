@@ -4319,9 +4319,11 @@ select {
 /* A picture cut into corners and sides, never the #rough filter: that is worked
    out again for every pixel of a card that changes size, which held the page
    back when a phone was turned. And a PNG, never an SVG: Safari draws an SVG
-   again for every repeat of a side, which was slower still. The numbers match
-   scripts/draw-card-edge.mjs: 33px corners in a picture drawn 3 times as large,
-   3px of it outside the card. */
+   again for every repeat of a side, which was slower still. The sides stretch and
+   never repeat (`round`): an iPhone can leave a white line where two repeats
+   meet, right across the card. The numbers match scripts/draw-card-edge.mjs:
+   33px corners in a picture drawn 3 times as large, 3px of it outside the
+   card. */
 .first-shot-card::before,
 .settings-section::before,
 .trends__card::before,
@@ -4332,12 +4334,12 @@ select {
   inset: 0;
   pointer-events: none;
   border: 1.7px solid transparent;
-  border-image: var(--card-edge) 99 / 33px / 3px round;
+  border-image: var(--card-edge) 99 / 33px / 3px stretch;
 }
 
 /* Shot rows have tighter corners, so their own drawing. */
 .shot-list-item::before {
-  border-image: var(--row-edge) 99 / 33px / 3px round;
+  border-image: var(--row-edge) 99 / 33px / 3px stretch;
 }
 
 /* Small enough for the filter (defined in index.html), which draws this and
@@ -4858,6 +4860,32 @@ select {
   background: var(--surface-subtle);
 }
 
+/* Safari's, with its three lines and the address inside. */
+.pic-address--safari {
+  flex: 1 1 6rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: auto;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.5rem 0.15rem 0.2rem;
+}
+
+.pic-address--safari > span:not(.install-hit) {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  /* Cut short at large text sizes, as Safari does. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pic-address--safari .install-hit {
+  border-radius: 999px;
+}
+
 .pic-menu {
   display: flex;
   flex-direction: column;
@@ -4874,6 +4902,19 @@ select {
 
 .pic-menu > span:last-child {
   border-bottom: 0;
+}
+
+/* An iPhone's menus put the icon first. */
+.pic-menu--iphone > span {
+  justify-content: flex-start;
+  /* At large text sizes, the name goes under the icon rather than breaking. */
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+}
+
+.pic-menu--iphone .install-glyph {
+  width: 1.4em;
+  height: 1.4em;
 }
 
 /* The ringed row keeps its whole ring, last or not. */
@@ -4911,8 +4952,12 @@ select {
 }
 
 .pic-actions-row .install-glyph {
-  width: 1.5rem;
-  height: 1.5rem;
+  box-sizing: content-box;
+  width: 1.3rem;
+  height: 1.3rem;
+  padding: 0.5rem;
+  border-radius: 50%;
+  background: var(--surface-subtle);
 }
 
 .pic-actions-row > .install-hit {
