@@ -1752,3 +1752,34 @@ describe("marks on the timing chart", () => {
     }
   });
 });
+
+describe("several charts in one card, by keyboard", () => {
+  const shot = (id: string, date: string, more: Partial<ShotEntry> = {}): ShotEntry => ({
+    id, date, plannedFor: date, bleeding: "light", ...more,
+  });
+  const profile = { ...weekly, bleedingOn: true };
+  const bleeding = () => screen.getByRole("slider", { name: /bleeding by shot/i });
+
+  it("starts on the shot already marked, so you can look it up in the next chart", () => {
+    render(
+      <Harness
+        shots={[shot("a", "2026-11-25"), shot("b", "2026-12-02"), shot("c", "2026-12-09"), shot("d", "2026-12-16")]}
+        profile={profile}
+      />,
+    );
+    fireEvent.keyDown(slider(), { key: "End" });
+    fireEvent.keyDown(slider(), { key: "ArrowLeft" });
+    fireEvent.keyDown(slider(), { key: "ArrowLeft" });
+    fireEvent.keyDown(bleeding(), { key: "ArrowLeft" });
+    expect(bleeding()).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.keyDown(bleeding(), { key: "ArrowLeft" });
+    expect(bleeding()).toHaveAttribute("aria-valuenow", "1");
+    // And back up, from the shot marked down there.
+    fireEvent.keyDown(slider(), { key: "ArrowRight" });
+    expect(slider()).toHaveAttribute("aria-valuenow", "1");
+    slider().focus();
+    fireEvent.keyDown(slider(), { key: "Escape" });
+    fireEvent.keyDown(bleeding(), { key: "ArrowLeft" });
+    expect(bleeding()).toHaveAttribute("aria-valuenow", "4");
+  });
+});

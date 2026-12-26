@@ -375,6 +375,7 @@ const TimingCard: React.FC<{
   const { index, props: scrubProps, select } = useScrub(
     pointShots.map((s) => s.id),
     pick.of("timing"),
+    pick.id,
   );
   const cardRef = useRef<HTMLElement | null>(null);
   useDismiss(cardRef, pick.id !== null, pick.clear);
@@ -769,7 +770,7 @@ const FieldChart: React.FC<{
   /** A card's headline, or the smaller line above a chart further down one. */
   summaryClass: "trends__headline" | "trends__part";
 }> = ({ field, shots, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
-  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held);
+  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held, markedId);
   const selected = index >= 0 ? shots[index] : null;
   const marked = shots.findIndex((s) => s.id === markedId);
   const callout = (s: ShotEntry) => fieldsCallout(s, [field], today);
