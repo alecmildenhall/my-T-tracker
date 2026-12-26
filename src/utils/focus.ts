@@ -112,26 +112,29 @@ function tryFocus(el: FocusableElement, options?: FocusOptions): boolean {
   return document.activeElement === el;
 }
 
-/** Where an element is on the screen, to compare in {@link handBackFocus}. */
-export const topOf = (target: FocusTarget): number | null =>
-  resolve(target)?.getBoundingClientRect().top ?? null;
+/** Whether the middle of an element can be seen, with nothing over it. jsdom has
+ *  no `elementFromPoint`, and there the answer is no. */
+function inPlainSight(el: FocusableElement): boolean {
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2);
+  return !!hit && el.contains(hit);
+}
 
 /**
  * Give focus back to the control that had it before a dialog opened, else to
  * `fallback`.
  *
- * `topBefore` is where the control was then. If it is still there, the page
- * stays put: the person was just looking at it. Without this, the page moved a
- * little on closing the log form, to bring a button that was already on screen
- * clear of the tab bar (`scroll-padding-bottom` in styles.css).
+ * The page stays put if the control is already in plain sight. Without this, the
+ * page moved a little on closing the log form, to bring a button that was
+ * already on screen clear of the tab bar (`scroll-padding-bottom` in
+ * styles.css). One that is off screen or behind the bar still scrolls into view.
  */
 export function handBackFocus(
   target: FocusTarget,
-  topBefore: number | null,
   fallback: FocusTarget,
 ): FocusableElement | null {
   const el = resolve(target);
-  if (isPlausible(el) && tryFocus(el, { preventScroll: topOf(el) === topBefore }))
+  if (isPlausible(el) && tryFocus(el, { preventScroll: inPlainSight(el) }))
     return el;
   return handOffFocus(fallback);
 }

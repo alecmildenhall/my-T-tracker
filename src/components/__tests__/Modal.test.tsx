@@ -919,20 +919,22 @@ describe("Modal", () => {
   });
 
   it.each([
-    ["leaves the page where it is when the opener hasn't moved", 700, true],
-    ["brings the opener into view when it moved while the dialog was open", 1900, false],
-  ])("%s", (_, topAtClose, still) => {
-    // jsdom doesn't scroll, so this checks what the browser is asked for.
+    ["leaves the page where it is when the opener is in plain sight", false, true],
+    ["brings the opener into view when something covers it, like the tab bar", true, false],
+  ])("%s", (_, covered, still) => {
+    // jsdom has no layout, so this checks what the browser is asked for.
     // scripts/smoke-sheet.mjs checks that the page stays still.
     render(<ModalToggle />);
     const opener = screen.getByRole("button", { name: "Open" });
-    const top = vi.spyOn(opener, "getBoundingClientRect");
-    top.mockReturnValue({ top: 700 } as DOMRect);
     opener.focus();
     fireEvent.click(opener);
     const focus = vi.spyOn(opener, "focus");
-    top.mockReturnValue({ top: topAtClose } as DOMRect);
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    document.elementFromPoint = () => (covered ? document.body : opener);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
     expect(opener).toHaveFocus();
     expect(focus).toHaveBeenCalledWith({ preventScroll: still });
   });
