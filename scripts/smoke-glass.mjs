@@ -51,7 +51,13 @@ export async function checkGlass(browser, url) {
 async function checkSize(browser, url, viewport) {
   const problems = [];
   const say = (what) => problems.push(`glass (${viewport.width} wide): ${what}`);
-  const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const context = await browser.newContext({
+    viewport,
+    reducedMotion: "reduce",
+    // The two narrow ones are phones.
+    hasTouch: viewport.width < 440,
+    isMobile: viewport.width < 440,
+  });
   await context.addInitScript(
     ([prefix, shots]) => {
       localStorage.setItem(`${prefix}shots`, shots);
@@ -103,6 +109,41 @@ async function checkSize(browser, url, viewport) {
   };
 
   await solidWhenAsked(".tabbar", ".app-root");
+
+  // The tabs reach past the cards, and the page fades out before the gap under
+  // them, so no piece of a card sticks out there.
+  const tabs = await page.locator(".tabbar").boundingBox();
+  const under = tabs.y + tabs.height;
+  /** How much of the page shows at a point: 0 none, 1 all. */
+  const shows = async (x, y, behind = ".app-root") => {
+    const light = async (color) => {
+      const style = await page.addStyleTag({
+        content: `${behind} { position: relative } ${behind}::after { content: ""; position: absolute; inset: 0 auto auto calc(50% - 50vw); width: 100vw; height: 9999px; background: ${color} }`,
+      });
+      const shot = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
+      await style.evaluate((el) => el.remove());
+      return page.evaluate(async (png) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${png}`;
+        await img.decode();
+        const canvas = document.createElement("canvas").getContext("2d");
+        canvas.drawImage(img, 0, 0);
+        return canvas.getImageData(0, 0, 1, 1).data[0];
+      }, shot.toString("base64"));
+    };
+    return ((await light("#fff")) - (await light("#000"))) / 255;
+  };
+  const middle = tabs.x + tabs.width / 2;
+  if ((await shows(middle, under + 4)) > 0) say("the page sticks out under the tabs");
+  if ((await shows(2, tabs.y + 8)) < 0.9) say("the page fades beside the tabs, not just under them");
+  const card = await page.locator(".recent-shots li").first().boundingBox();
+  if (viewport.width < 440 && tabs.x > card.x - 10) say("the tabs are no wider than the cards");
+  const cut = await page.evaluate(() => {
+    const root = document.documentElement;
+    const { right } = document.querySelector(".tabbar").getBoundingClientRect();
+    return right > innerWidth - 4 || root.scrollWidth > innerWidth;
+  });
+  if (cut) say("the tabs run off the side");
 
   // Trends: only the time range floats. The switch above it scrolls away.
   await page.locator(".tab", { hasText: "Trends" }).click();
@@ -162,7 +203,10 @@ async function checkSize(browser, url, viewport) {
         const bar = (end) => document.querySelector(`.shot-form__bar--${end}`).getBoundingClientRect();
         const room = bar("bottom").top - bar("top").bottom;
         const seen = Math.min(at.bottom, bar("bottom").top) - Math.max(at.top, bar("top").bottom);
-        return seen < Math.min(at.height, room) - 1 && (el.labels?.[0]?.textContent || el.type);
+        // A browser brings out the line you type on, not the whole of a tall box.
+        const line = el.matches("textarea") ? parseFloat(getComputedStyle(el).lineHeight) || 24 : at.height;
+        const need = Math.min(line + (at.height - el.clientHeight) / 2 + 8, at.height, room);
+        return seen < need - 1 && (el.labels?.[0]?.textContent || el.type);
       });
       if (hidden) say(`${hidden} is behind a bar ${when}`);
     }
@@ -171,6 +215,16 @@ async function checkSize(browser, url, viewport) {
   await page.evaluate(() => (document.querySelector(".shot-form__scroll").scrollTop = 150));
   await solidWhenAsked(".shot-form__save", ".shot-form__scroll > :first-child");
   await solidWhenAsked(".shot-form__bar--top", ".shot-form__scroll > :first-child");
+
+  // Save is the tabs' twin: same place, same size (give or take the
+  // sheet's own 1px border), same empty gap under it.
+  const save = await page.locator(".shot-form__save").boundingBox();
+  const { x, y, width, height } = save;
+  const same = ["x", "y", "width", "height"].every((k) => Math.abs(save[k] - tabs[k]) <= 2);
+  if (viewport.width < 440 && !same)
+    say(`Save is ${width}x${height} at ${x},${y}, and the tabs ${tabs.width}x${tabs.height} at ${tabs.x},${tabs.y}`);
+  if ((await shows(x + width / 2, y + height + 4, ".shot-form__scroll > :first-child")) > 0)
+    say("the form sticks out under Save");
 
   // The message for a failed save makes the bottom bar much taller.
   await page.evaluate(() => (window.storageFull = true));

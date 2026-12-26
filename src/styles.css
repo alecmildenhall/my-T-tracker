@@ -308,6 +308,14 @@ html {
   --safe-top: max(var(--safe-top-now), var(--safe-top-seen, 0px));
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* The floating tabs, and the button at the bottom of a sheet, which is the same
+     size in the same place (Alec, 2026-12-26). 12px past the cards on each side,
+     so they read as a layer on top and not as another card. Pixels, so large
+     text gets more room. */
+  --float-edge: 8px;
+  --float-width: 420px;
+  --float-height: 62px;
+  --float-below: max(14px, var(--safe-bottom));
   --safe-left: env(safe-area-inset-left, 0px);
   /* So a section scrolled to the top stops below the clock. */
   scroll-padding-top: var(--safe-top);
@@ -2252,8 +2260,7 @@ select {
    what floats is glass: Trends / History, the cards and the charts are part of
    the page and stay solid. */
 .tabbar {
-  /* Pixels, so large text gets more room and not less. */
-  --tabs-width: min(calc(100vw - 40px), 400px);
+  --tabs-width: min(calc(100vw - 2 * var(--float-edge)), var(--float-width));
   position: fixed;
   /* Centered by hand, with no `right` or auto margins. After an iPhone is turned
      sideways and back, Safari can still size a fixed element for the sideways
@@ -2261,8 +2268,7 @@ select {
      `100vw` follows the turn. */
   left: calc((100vw - var(--tabs-width)) / 2);
   width: var(--tabs-width);
-  /* The tabs themselves end right above the home bar, 5px inside this edge. */
-  bottom: max(14px, calc(var(--safe-bottom) - 5px));
+  bottom: var(--float-below);
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2274,6 +2280,30 @@ select {
   background-clip: padding-box;
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-shadow);
+}
+
+/* With a mouse, `100vw` can have a scrollbar in it, which would cover the end of
+   the wider tabs in a narrow window. */
+@media (hover: hover) and (pointer: fine) {
+  .tabbar {
+    --float-edge: 20px;
+  }
+}
+
+/* The page fades into its own color behind the lower edge of the tabs, so no
+   piece of a card shows in the gap under them. No higher: the tabs have to stay
+   as see-through as Save (Alec, 2026-12-26). */
+.app-root::before {
+  content: "";
+  position: fixed;
+  /* `100vw` and no `right`, as on .tabbar. */
+  left: 0;
+  width: 100vw;
+  bottom: 0;
+  height: calc(var(--float-below) + 26px);
+  z-index: 9;
+  pointer-events: none;
+  background-image: linear-gradient(to top, var(--bg) var(--float-below), transparent);
 }
 
 .tab {
@@ -2644,9 +2674,20 @@ select {
   /* So the save-failure message can take a line of its own above Save. */
   flex-wrap: wrap;
   /* Clear of the home indicator on a gesture-nav phone. */
-  padding: 0 24px var(--below-save);
+  padding: 0 var(--float-edge) var(--below-save);
+  justify-content: center;
   /* Nothing here but Save and its messages: the fields beside them can be used. */
   pointer-events: none;
+}
+
+/* No piece of the form shows in the gap under the button, as under the tabs. */
+.shot-form__bar--bottom::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--below-save) + 26px);
+  z-index: -1;
+  background-image: linear-gradient(to top, var(--bg-sheet) var(--below-save), transparent);
 }
 
 /* Except while the sheet closes, when nothing in it takes a tap. */
@@ -2752,14 +2793,12 @@ select {
   backdrop-filter: var(--glass-save-filter);
   box-shadow: var(--glass-shadow);
   color: var(--glass-save-on);
+  font-size: 1.05rem;
   font-weight: 700;
-}
-
-.shot-form__save {
   width: 100%;
-  min-height: 50px;
+  max-width: var(--float-width);
+  min-height: var(--float-height);
   margin-top: 0;
-  font-size: 1rem;
 }
 
 /* On a phone the sheet fills the screen: a long form inside a small centred box
@@ -4027,10 +4066,6 @@ select {
 .shot-details__add {
   padding: 0.35rem 0.4rem;
   font-size: 0.88rem;
-}
-
-.shot-details__edit {
-  width: 100%;
 }
 
 /* ---- Trends, second set: pain/lumps/soreness by site, dose */
