@@ -795,6 +795,9 @@ const FieldChart: React.FC<{
   };
   const marked = shots.findIndex((s) => s.id === markedId);
   const callout = (s: ShotEntry) => fieldsCallout(s, [field], today);
+  // A day's shots share the date too, so by ear they need telling apart.
+  const readout = (s: ShotEntry, group: (typeof groups)[number]) =>
+    group ? groupReadout(group, s.id) : callout(s);
   const H = unlabelledStripHeight();
   return (
     <div className="fieldchart">
@@ -830,7 +833,7 @@ const FieldChart: React.FC<{
         aria-valuemin={1}
         aria-valuemax={shots.length}
         aria-valuenow={selected ? index + 1 : shots.length}
-        aria-valuetext={selected ? callout(selected) : "No shot selected"}
+        aria-valuetext={selected ? readout(selected, groups[index]) : "No shot selected"}
       >
         <StripRows
           fields={[field]}

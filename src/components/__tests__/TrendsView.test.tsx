@@ -804,8 +804,23 @@ describe("TrendsView — two shots on one spot", () => {
     for (const clientY of [105, 160]) {
       fireEvent.pointerDown(s, { clientX: x, clientY, pointerId: 1 });
       expect(s).toHaveAttribute("aria-valuenow", "2");
-      expect(s.getAttribute("aria-valuetext")).toBe(`${day}: light menstrual bleeding.`);
+      expect(s.getAttribute("aria-valuetext")).toBe(`${day}: 2 shots. ${formatTimeForDisplay("09:00")}: light menstrual bleeding.`);
     }
+  });
+
+  it.each([
+    ["by time", {}, {}, formatTimeForDisplay("09:00"), formatTimeForDisplay("21:00")],
+    ["by order, without times", { time: undefined }, { time: undefined }, "First shot", "Second shot"],
+  ])("says which of a day's two shots is picked on the bleeding chart, %s", (_, one, two, first, second) => {
+    const answers = pair({ ...one, bleeding: "light" }, { ...two, bleeding: "light" });
+    render(<Harness shots={answers} profile={{ ...weekly, bleedingOn: true }} />);
+    const s = screen.getByRole("slider", { name: /bleeding by shot/i });
+    for (const [key, name] of [["End", second], ["ArrowLeft", first]]) {
+      fireEvent.keyDown(s, { key });
+      expect(s).toHaveAttribute("aria-valuetext", `${day}: 2 shots. ${name}: light menstrual bleeding.`);
+    }
+    fireEvent.keyDown(s, { key: "ArrowLeft" });
+    expect(s.getAttribute("aria-valuetext")).not.toContain("2 shots");
   });
 
   // The day's two bars are drawn on one spot, so a tap has to answer for the
@@ -827,7 +842,7 @@ describe("TrendsView — two shots on one spot", () => {
     });
     fireEvent.pointerDown(s, { clientX: width, clientY: 40, pointerId: 1 });
     expect(s).toHaveAttribute("aria-valuenow", now);
-    expect(s).toHaveAttribute("aria-valuetext", `${day}: ${says}`);
+    expect(s).toHaveAttribute("aria-valuetext", `${day}: 2 shots. ${formatTimeForDisplay(now === "2" ? "09:00" : "21:00")}: ${says}`);
   });
 
   it.each(charts)("%s: opening a row picks that shot, so an edit comes back to it", (id, chart) => {
