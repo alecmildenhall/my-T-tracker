@@ -282,6 +282,30 @@ export async function checkLargeText(browser, url) {
           });
         });
         for (const what of over) problems.push(`large text: ${what} ${at}`);
+        // Columns on a second line, picked at full height: the callout rests above
+        // the bar and has to fit under the names on the line before.
+        const answers = page.locator(".sitebars--answers .sitebars__group");
+        await answers.locator(".sitebars__bar").evaluateAll((bars) =>
+          bars.forEach((b) => b.style.setProperty("--h", "100%")),
+        );
+        if (!(await answers.count())) problems.push(`large text: found no mood chart ${at}`);
+        for (const answer of await answers.all()) {
+          await answer.click();
+          const hidden = await answer.evaluate((el) => {
+            const pin = document.querySelector(".pin .pin__box").getBoundingClientRect();
+            const line = el.getBoundingClientRect().top;
+            return [...document.querySelectorAll(".sitebars--answers .sitebars__label")]
+              .filter((l) => {
+                const range = document.createRange();
+                range.selectNodeContents(l);
+                const { top, bottom } = range.getBoundingClientRect();
+                return top < line && bottom > pin.top + 1;
+              })
+              .map((l) => l.textContent);
+          });
+          for (const name of hidden)
+            problems.push(`large text: a callout covers "${name}" ${at}`);
+        }
       }
       await context.close();
     }
