@@ -5,6 +5,7 @@ import { HistorySegments, type HistorySegment } from "../../components/HistorySe
 import { InstallSheet } from "../../components/InstallSheet";
 import { TabBar } from "../../components/TabBar";
 import { withFocusGuard } from "../../test/focus";
+import { NO_CLICK_MS } from "../useHeldPress";
 import type { View } from "../../types/view";
 
 const Bar = () => {
@@ -160,31 +161,55 @@ describe.each([
       clientY,
     });
 
+    /** The wait for a tap that is not coming. */
+    const wait = (ms = NO_CLICK_MS) => act(() => void vi.advanceTimersByTime(ms));
+
     it("switches when the finger lifts on the tab, without going blank", () => {
       const { tab, lit } = setup();
       place(tab);
       fireEvent.pointerDown(tab, at(150, 720));
-      expect(selected(tab)).toBe(false);
       fireEvent.pointerUp(tab, at(162, 735));
+      wait();
       expect(selected(tab)).toBe(true);
       expect(held(tab)).toBe(false);
       expect(lit).not.toContain(false);
-      // The tap that usually follows changes nothing.
-      fireEvent.click(tab);
-      expect(selected(tab)).toBe(true);
     });
 
     it("switches however long the finger rested", () => {
       const { tab } = setup();
       place(tab);
       fireEvent.pointerDown(tab, at(150, 720));
-      act(() => void vi.advanceTimersByTime(2000));
+      wait(2000);
       fireEvent.pointerUp(tab, at(150, 720));
+      wait();
       expect(selected(tab)).toBe(true);
     });
 
-    // Switching can take away the field you were typing in, and with no tap to
-    // follow nothing else would move focus off it.
+    // The tap presses whatever is under the finger when it arrives, so the page
+    // must not have moved by then.
+    it("changes nothing before the tap has had time to arrive", () => {
+      const { tab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      wait(NO_CLICK_MS - 1);
+      expect(selected(tab)).toBe(false);
+      expect(held(tab)).toBe(true);
+    });
+
+    it("does not switch back after a tap and then another tab", () => {
+      const { tab, otherTab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      fireEvent.click(tab);
+      fireEvent.click(otherTab);
+      wait();
+      expect(selected(otherTab)).toBe(true);
+    });
+
+    // Switching can take away the field you were typing in, and with no tap
+    // nothing else would move focus off it.
     it("puts focus on the tab, not nowhere", () => {
       const { tab } = setup();
       place(tab);
@@ -195,24 +220,10 @@ describe.each([
       withFocusGuard("lifting on a tab", () => {
         fireEvent.pointerDown(tab, at(150, 720));
         fireEvent.pointerUp(tab, at(150, 720));
+        wait();
         field.remove();
-        act(() => void vi.advanceTimersByTime(300));
       });
       expect(document.activeElement).toBe(tab);
-    });
-
-    it("leaves focus alone when it is still somewhere", () => {
-      const { tab } = setup();
-      place(tab);
-      const field = document.createElement("input");
-      // Beside the tab: an open dialog takes focus back from outside it.
-      tab.parentElement!.append(field);
-      field.focus();
-      fireEvent.pointerDown(tab, at(150, 720));
-      fireEvent.pointerUp(tab, at(150, 720));
-      act(() => void vi.advanceTimersByTime(300));
-      expect(document.activeElement).toBe(field);
-      field.remove();
     });
 
     it("does not switch when the finger slid off the tab to change its mind", () => {
@@ -220,6 +231,7 @@ describe.each([
       place(tab);
       fireEvent.pointerDown(tab, at(150, 720));
       fireEvent.pointerUp(tab, at(150, 690));
+      wait();
       expect(selected(tab)).toBe(false);
     });
 
@@ -228,6 +240,7 @@ describe.each([
       place(tab);
       fireEvent.pointerDown(tab, at(110, 720));
       fireEvent.pointerUp(tab, at(190, 720));
+      wait();
       expect(selected(tab)).toBe(false);
     });
 
@@ -236,9 +249,11 @@ describe.each([
       place(tab);
       fireEvent.pointerDown(tab, at(150, 720));
       fireEvent.pointerUp(tab, { ...at(150, 720), pointerId: 2 });
+      wait();
       expect(selected(tab)).toBe(false);
       fireEvent.pointerCancel(tab, at(150, 720));
       fireEvent.pointerUp(tab, at(150, 720));
+      wait();
       expect(selected(tab)).toBe(false);
     });
 
@@ -247,6 +262,7 @@ describe.each([
       place(tab);
       fireEvent.pointerDown(tab, { ...at(150, 720), pointerType: "mouse" });
       fireEvent.pointerUp(tab, { ...at(150, 720), pointerType: "mouse" });
+      wait();
       expect(selected(tab)).toBe(false);
       fireEvent.click(tab);
       expect(selected(tab)).toBe(true);

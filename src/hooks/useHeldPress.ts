@@ -6,9 +6,11 @@
 // and an iPhone drops it when the finger slides a little, rests too long, or
 // lands while the page is still settling. Tabs used to light up on the first and
 // switch on the second, so sometimes one lit up and nothing happened (seen on an
-// iPhone, 2026-12-26). So the lift switches, and the click, when it comes, asks
-// for the same tab again. It stays because a mouse, a keyboard and a screen
-// reader have only that.
+// iPhone, 2026-12-26). So when no click follows the lift, the lift switches.
+//
+// It waits for the click rather than going first, because the click is aimed at
+// whatever is under the finger by then: switching moves the page, and the same
+// tap would press something on the new screen, such as Delete.
 //
 // Until then the press is held in state (`data-held`, styled exactly like the
 // selected tab), because `:active` ends 30 to 50 ms before the click arrives. It
@@ -21,8 +23,12 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { handOffFocus } from "../utils/focus";
 import { MIN_SWIPE_PX } from "./useSwipeBack";
 
-/** How long after the finger lifts to wait for a tap that may not come. */
-const NO_CLICK_MS = 300;
+/** How long after the finger lifts on a tab to wait for its click. An iPhone
+ *  takes 30 to 50 ms. */
+export const NO_CLICK_MS = 150;
+
+/** How long a tab stays lit after a lift that chose nothing. */
+const LET_GO_MS = 300;
 
 interface Press<Id> {
   id: Id;
@@ -47,8 +53,7 @@ function choosesTab(press: Press<unknown>, e: PointerEvent): boolean {
   );
 }
 
-/** Returns the props to spread on each tab's button. `onSelect` can be called
- *  twice for one tap, so it must be safe to repeat. */
+/** Returns the props to spread on each tab's button. */
 export function useHeldPress<Id>(onSelect: (id: Id) => void) {
   // A new object for every press, so a second press of the same tab restarts
   // the effect and drops the first one's timer.
@@ -69,18 +74,16 @@ export function useHeldPress<Id>(onSelect: (id: Id) => void) {
     const letGo = () => setPress(null);
     const onUp = (e: PointerEvent) => {
       if (e.pointerId !== press.pointerId) return;
-      if (choosesTab(press, e)) {
-        // Switching can take away the field that has focus. The click moves
-        // focus to the tab, so step in only if it never comes: focusing the tab
-        // from here draws the keyboard's focus ring, which a tap should not.
-        if (document.activeElement !== document.body)
-          setTimeout(() => {
-            if (document.activeElement === document.body) handOffFocus(press.tab);
-          }, NO_CLICK_MS);
-        return select(press.id);
-      }
       clearTimeout(timer);
-      timer = setTimeout(letGo, NO_CLICK_MS);
+      timer = choosesTab(press, e)
+        ? setTimeout(() => {
+            // Switching can take away the field that has focus, and with no
+            // click, nothing else moves it to the tab first.
+            if (document.activeElement !== document.body)
+              handOffFocus(press.tab);
+            select(press.id);
+          }, NO_CLICK_MS)
+        : setTimeout(letGo, LET_GO_MS);
     };
     const onCancel = (e: PointerEvent) => {
       if (e.pointerId === press.pointerId) letGo();
