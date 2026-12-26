@@ -40,7 +40,8 @@ export function answeredFields(
 }
 
 /**
- * "light bleeding and mild cramping", "spotting", "no bleeding or cramping".
+ * "light menstrual bleeding and mild cramping", "spotting", "no spotting,
+ * menstrual bleeding or cramping".
  * Only the fields passed in: a switched-off field is not mentioned even when
  * it holds an answer. `null` when none of them was answered.
  */
@@ -48,20 +49,26 @@ export function loggedPhrase(
   shot: ShotEntry,
   defs: readonly OptionalFieldDef[],
 ): string | null {
-  const items: { none: boolean; text: string; noun: string }[] = [];
+  const items: { none: boolean; text: string; def: OptionalFieldDef }[] = [];
   for (const d of defs) {
     const level = fieldLevel(shot, d);
     if (level === null) continue;
-    const noun = d.name.toLowerCase();
     const value = String(shot[d.shotKey]);
-    if (level === 0) items.push({ none: true, text: `no ${noun}`, noun });
+    if (level === 0) items.push({ none: true, text: `no ${d.chartName.toLowerCase()}`, def: d });
     // "spotting bleeding" says the same thing twice.
-    else if (value === "spotting") items.push({ none: false, text: "spotting", noun });
-    else items.push({ none: false, text: `${value} ${noun}`, noun });
+    else if (value === "spotting") items.push({ none: false, text: "spotting", def: d });
+    else items.push({ none: false, text: `${value} ${d.chartNoun}`, def: d });
   }
   if (items.length === 0) return null;
-  if (items.every((i) => i.none)) return `no ${items.map((i) => i.noun).join(" or ")}`;
-  return items.map((i) => i.text).join(" and ");
+  if (items.every((i) => i.none)) {
+    const kinds = items.flatMap((i) => i.def.chartName.toLowerCase().split(" or "));
+    return `no ${kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} or ${kinds.at(-1)}` : kinds[0]}`;
+  }
+  // What happened comes first: "no spotting or menstrual bleeding and mild
+  // cramping" can be read as no cramping either.
+  return [...items.filter((i) => !i.none), ...items.filter((i) => i.none)]
+    .map((i) => i.text)
+    .join(" and ");
 }
 
 const shotsWord = (n: number) => (n === 1 ? "shot" : "shots");
@@ -88,7 +95,7 @@ export function timingCallout(point: TimingPoint, today: string): string {
 
 /**
  * A picked shot on the bleeding and cramping card (no rhythm): "Dec 13: light
- * bleeding and mild cramping." Names the fields that went unanswered rather
+ * menstrual bleeding and mild cramping." Names the fields that went unanswered rather
  * than leaving a blank.
  */
 export function fieldsCallout(
@@ -99,16 +106,16 @@ export function fieldsCallout(
   return `${formatDateForDisplay(shot.date, today)}: ${fieldsClause(shot, defs)}`;
 }
 
-/** "light bleeding and mild cramping." / "bleeding and cramping weren't answered." */
+/** "light menstrual bleeding and mild cramping." / "cramping wasn't answered." */
 function fieldsClause(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
   const logged = loggedPhrase(shot, defs);
   if (logged !== null) return `${logged}.`;
-  const names = defs.map((d) => d.name.toLowerCase()).join(" and ");
+  const names = charted(defs);
   return `${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
 }
 
 /**
- * The same as a sentence on its own: "Light bleeding and mild cramping." The
+ * The same as a sentence on its own: "Light menstrual bleeding and mild cramping." The
  * timing slider speaks it after its callout, because the strips under the
  * dots draw it and SVG bars say nothing to a screen reader. The visible
  * callout leaves it out, since the strips show it.
@@ -120,7 +127,8 @@ export function fieldsSentence(shot: ShotEntry, defs: readonly OptionalFieldDef[
 
 /**
  * The sentence above a strip, leading with the field (Alec, 2026-12-20: never
- * "You logged"): "Bleeding logged before 14 of 26 shots, mostly spotting."
+ * "You logged"): "Spotting or menstrual bleeding logged before 14 of 26 shots,
+ * mostly spotting."
  * Counts only the shots that answered it; names the most common answer only
  * when one answer leads. `null` when nobody answered it.
  */
@@ -136,14 +144,14 @@ export function fieldSummary(
   const logged = levels.filter((l) => l > 0);
   if (logged.length === 0) {
     const of = n === 1 ? "1 shot" : `any of ${n} shots`;
-    return `No ${def.name.toLowerCase()} logged before ${of}.`;
+    return `No ${def.chartName.toLowerCase()} logged before ${of}.`;
   }
   const counts = [1, 2, 3].map((lv) => logged.filter((l) => l === lv).length);
   const most = Math.max(...counts);
   const leaders = counts.flatMap((c, i) => (c === most ? [i + 1] : []));
   const mostly =
     leaders.length === 1 ? `, mostly ${def.answers[leaders[0]].label.toLowerCase()}` : "";
-  return `${def.name} logged before ${logged.length} of ${n} ${shotsWord(n)}${mostly}.`;
+  return `${def.chartName} logged before ${logged.length} of ${n} ${shotsWord(n)}${mostly}.`;
 }
 
 export type SegmentTone = "top" | "rest";
@@ -191,31 +199,32 @@ export function offDaysSegments(tally: OffDaysTally): OffDaysSegment[] {
   return segs;
 }
 
-/**
- * A strip's name. Under the timing dots a shot is picked, so "this shot" is
- * clear (Alec kept it); on the card without a rhythm there is no picked shot
- * to point at, so each bar is "each shot".
- */
+/** A strip's name, on the card without a rhythm. The headline above it already
+ *  says "before", and there is no room for that here on a phone. */
 export function stripLabel(def: OptionalFieldDef): string {
-  return `${def.name} before each shot`;
+  return def.chartName;
 }
 
 const andList = (a: string[]) =>
   a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
 
+/** The questions as the log sheet words them, and what the charts call them. */
+const asked = (defs: readonly OptionalFieldDef[]) =>
+  andList(defs.map((d) => d.name.toLowerCase()));
+const charted = (defs: readonly OptionalFieldDef[]) =>
+  andList(defs.map((d) => d.chartName.toLowerCase()));
+
 /** "Answer the cramping question when you log a shot to see cramping here." —
  *  under a chart, for a field that is on but has no answer in view. Worded
  *  like every other hint: what to do when you log a shot, then what you get. */
 export function waitingLine(defs: readonly OptionalFieldDef[]): string {
-  const names = andList(defs.map((d) => d.name.toLowerCase()));
   const q = defs.length > 1 ? "questions" : "question";
-  return `Answer the ${names} ${q} when you log a shot to see ${names} here.`;
+  return `Answer the ${asked(defs)} ${q} when you log a shot to see ${charted(defs)} here.`;
 }
 
 /** The fields card with nothing to draw: names the chart, like the other
  *  empty cards. */
 export function emptyFieldsLine(defs: readonly OptionalFieldDef[]): string {
-  const names = andList(defs.map((d) => d.name.toLowerCase()));
   const q = defs.length > 1 ? "questions" : "question";
-  return `A chart of your ${names} before each shot appears here once you answer the ${names} ${q} when you log a shot.`;
+  return `A chart of your ${charted(defs)} before each shot appears here once you answer the ${asked(defs)} ${q} when you log a shot.`;
 }

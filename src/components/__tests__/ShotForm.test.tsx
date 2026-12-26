@@ -1,7 +1,7 @@
 import React from "react";
 import { readFileSync } from "node:fs";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { ShotForm, type ShotDraft } from "../ShotForm";
 import { OFF_DAYS_PATTERNS, type ShotEntry } from "../../types/shot";
 import type { SaveOutcome } from "../ShotForm";
@@ -250,6 +250,7 @@ describe("ShotForm field mapping", () => {
     fireEvent.change(byLabel("Type of T"), { target: { value: "enanthate" } });
     fireEvent.change(byLabel("Carrier oil"), { target: { value: "sesame" } });
     fireEvent.click(screen.getByRole("radio", { name: "Moderate" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A drop" }));
     fireEvent.click(screen.getByRole("radio", { name: /^Right before/ }));
     fireEvent.change(byLabel("Notes"), { target: { value: "smooth one" } });
 
@@ -266,6 +267,7 @@ describe("ShotForm field mapping", () => {
       testosteroneEster: "enanthate",
       carrierOil: "sesame",
       pain: "moderate",
+      siteBleed: "drop",
       offDays: "right-before",
       notes: "smooth one",
     });
@@ -395,6 +397,7 @@ describe("ShotForm field mapping", () => {
           testosteroneEster: "",
           carrierOil: "",
           pain: "",
+          siteBleed: "",
           offDays: "",
           afterSoreness: "",
           afterLump: "",
@@ -928,6 +931,7 @@ describe("ShotForm draft publishing", () => {
     testosteroneEster: "",
     carrierOil: "",
     pain: "",
+    siteBleed: "",
     offDays: "",
     afterSoreness: "",
     afterLump: "",
@@ -1720,6 +1724,7 @@ const planned = () =>
       testosteroneEster: "",
       carrierOil: "",
       pain: "",
+      siteBleed: "",
       offDays: "",
       afterSoreness: "",
       afterLump: "",
@@ -1846,6 +1851,7 @@ const planned = () =>
           testosteroneEster: "",
           carrierOil: "",
           pain: "",
+          siteBleed: "",
           offDays: "",
           afterSoreness: "",
           afterLump: "",
@@ -1931,6 +1937,7 @@ const planned = () =>
       testosteroneEster: "",
       carrierOil: "",
       pain: "",
+      siteBleed: "",
       offDays: "",
       afterSoreness: "",
       afterLump: "",
@@ -2040,15 +2047,16 @@ describe("ShotForm required/optional marking", () => {
 });
 
 describe("ShotForm — injection pain", () => {
-  const chip = (name: string | RegExp) => screen.getByRole("radio", { name });
+  const pain = () =>
+    screen.getByRole("group", { name: "Injection pain at the shot site" });
+  const chip = (name: string | RegExp) =>
+    within(pain()).getByRole("radio", { name });
 
   it("names the field so you can tell what is being asked", () => {
     // "How the injection felt" was the roadmap's wording and never says pain,
     // so the chips had to explain the label rather than the other way round.
     render(<ShotForm onAddShot={vi.fn()} />);
-    expect(
-      screen.getByRole("group", { name: "Injection pain" }),
-    ).toBeInTheDocument();
+    expect(pain()).toBeInTheDocument();
   });
 
   it("stores the level, not a number", () => {
@@ -2092,18 +2100,18 @@ describe("ShotForm — injection pain", () => {
 
     // Nothing chosen yet: no way to clear, because there is nothing to clear.
     expect(
-      screen.queryByRole("button", { name: "Clear injection pain" }),
+      screen.queryByRole("button", { name: "Clear injection pain at the shot site" }),
     ).toBeNull();
 
     fireEvent.click(chip("Moderate"));
     expect(chip("Moderate")).toBeChecked();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Clear injection pain" }),
+      screen.getByRole("button", { name: "Clear injection pain at the shot site" }),
     );
     screen.getAllByRole("radio").forEach((c) => expect(c).not.toBeChecked());
     expect(
-      screen.queryByRole("button", { name: "Clear injection pain" }),
+      screen.queryByRole("button", { name: "Clear injection pain at the shot site" }),
     ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Save shot" }));
@@ -2150,7 +2158,7 @@ describe("ShotForm — Clear removes itself, so it hands focus on", () => {
     render(<ShotForm onAddShot={vi.fn()} />);
     fireEvent.click(screen.getByRole("radio", { name: "Moderate" }));
 
-    const clear = screen.getByRole("button", { name: "Clear injection pain" });
+    const clear = screen.getByRole("button", { name: "Clear injection pain at the shot site" });
     clear.focus();
     expect(document.activeElement).toBe(clear);
 
@@ -2174,7 +2182,9 @@ describe("ShotForm — Clear removes itself, so it hands focus on", () => {
     expect(document.activeElement?.closest(".pain-chip")).not.toBeNull();
     // Back to the group it belongs to: you are still answering this question.
     expect(document.activeElement).toBe(
-      screen.getByRole("radio", { name: "None" }),
+      within(
+        screen.getByRole("group", { name: "Injection pain at the shot site" }),
+      ).getByRole("radio", { name: "None" }),
     );
   });
 });
@@ -3409,6 +3419,7 @@ describe("how the previous shot settled", () => {
       testosteroneEster: "",
       carrierOil: "",
       pain: "",
+      siteBleed: "",
       offDays: "",
       afterSoreness: "",
       afterLump: "",
@@ -3515,6 +3526,7 @@ describe("how the previous shot settled", () => {
       testosteroneEster: "",
       carrierOil: "",
       pain: "",
+      siteBleed: "",
       offDays: "",
       afterSoreness: "",
       afterLump: "",
@@ -3567,6 +3579,7 @@ describe("how the previous shot settled", () => {
       testosteroneEster: "",
       carrierOil: "",
       pain: "",
+      siteBleed: "",
       offDays: "",
       afterSoreness: "several-days",
       afterLump: "",

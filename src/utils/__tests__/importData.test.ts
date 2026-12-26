@@ -79,6 +79,13 @@ describe("a backup from the build before mood was retired", () => {
     expect(r.skipped[0].reason).not.toBe("some of it couldn’t be read");
   });
 
+  it("names shot site bleeding as the reason, rather than shrugging", () => {
+    const real = JSON.parse(toJson([{ id: "a", date: "2026-07-01" }, { id: "b", date: "2026-07-08" }]));
+    real.shots[0].siteBleed = "gushing";
+    const r = parseBackup(JSON.stringify(real));
+    expect(r.ok && r.skipped[0].reason).toBe("its shot site bleeding answer couldn’t be read");
+  });
+
   it("names the settled answers as the reason, rather than shrugging", () => {
     // Same class as `pain` and `offDays` above: an unrecognised enum value is a
     // NAMEABLE failure, and the report is the only account of what a restore

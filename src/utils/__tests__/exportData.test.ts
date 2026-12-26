@@ -170,7 +170,7 @@ describe("toCsv", () => {
     // through. `plannedFor` sits beside the date it belongs to.
     expect(csv.slice(1).split("\r\n")[0]).toBe(
       "date,plannedFor,time,doseMg,injectionSite,injectionSitePosition," +
-        "testosteroneEster,carrierOil,pain,offDays,afterSoreness,afterLump," +
+        "testosteroneEster,carrierOil,pain,siteBleed,offDays,afterSoreness,afterLump," +
         "notes",
     );
   });
@@ -186,7 +186,7 @@ describe("toCsv", () => {
     // HEADER, so deleting either `format` left the whole suite green while the
     // file a provider reads said "several-days" and "true".
     const csv = toCsv([shot({ afterSoreness: "several-days", afterLump: true })]);
-    expect(dataRow(csv)).toBe("2026-07-12,,,,,,,,,,Sore for several days,yes,");
+    expect(dataRow(csv)).toBe("2026-07-12,,,,,,,,,,,Sore for several days,yes,");
   });
 
   it("writes 'no' for a lump answered no, which is not the same as unanswered", () => {
@@ -194,7 +194,7 @@ describe("toCsv", () => {
     // this path turns "I checked, there was none" into "nobody asked", and the
     // empty column beside it is what that failure would look like.
     expect(dataRow(toCsv([shot({ afterLump: false })]))).toBe(
-      "2026-07-12,,,,,,,,,,,no,",
+      "2026-07-12,,,,,,,,,,,,no,",
     );
   });
 
@@ -205,7 +205,18 @@ describe("toCsv", () => {
     const csv = toCsv([
       shot({ afterSoreness: "ages" as never, afterLump: "yes" as never }),
     ]);
-    expect(dataRow(csv)).toBe("2026-07-12,,,,,,,,,,,,");
+    expect(dataRow(csv)).toBe("2026-07-12,,,,,,,,,,,,,");
+  });
+
+  it("writes shot site bleeding so the cell reads on its own", () => {
+    // "drop" and "more" are fragments: more than what is only on screen.
+    const cell = (siteBleed: unknown) =>
+      dataRow(toCsv([shot({ siteBleed } as Partial<ShotEntry>)])).split(",")[9];
+    expect(cell("none")).toBe("No bleeding");
+    expect(cell("drop")).toBe("A drop");
+    expect(cell("more")).toBe("More than a drop");
+    expect(cell(undefined)).toBe("");
+    expect(cell("gushing")).toBe("");
   });
 
   it("leaves out a planned date the JSON backup would drop", () => {

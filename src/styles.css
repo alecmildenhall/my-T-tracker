@@ -63,17 +63,18 @@
   --on-success: #ffffff;
   --success-wash: rgba(17, 112, 42, 0.14);
   --success-line: rgba(17, 112, 42, 0.35);
-  /* Injection pain. "None" is neutral, never green: no pain is an absence,
-     not a success. Moderate is orange and Severe magenta, far enough apart in
-     hue to tell at a glance (Alec found the old pair identical in light). */
-  --pain-none: #5f6670;
-  --pain-mild: #686200;
-  --pain-moderate: #a83800;
-  --pain-severe: #b0127a;
-  --pain-none-soft: rgba(95, 102, 112, 0.1);
-  --pain-mild-soft: rgba(104, 98, 0, 0.1);
-  --pain-moderate-soft: rgba(168, 56, 0, 0.1);
-  --pain-severe-soft: rgba(176, 18, 122, 0.1);
+  /* "How much" answers: one scale for every amount question, the accent teal
+     mixed further from the paper as the amount goes up. None is gray, never
+     green: no pain is an absence, not a success. -on is the picked answer. */
+  --amount-none: #5f6670;
+  --amount-0: #f1efed;
+  --amount-1: #ecf0ec;
+  --amount-2: #cddbd7;
+  --amount-3: #a8c1bd;
+  --amount-1-on: #9bb9b4;
+  --amount-2-on: #2f6f6a;
+  --amount-3-on: #204b48;
+  --on-amount: #ffffff;
   --surface-subtle: rgba(139, 132, 125, 0.12);
   /* Off days on the mood answers' strips: the Trends "felt off" orange,
      a step darker so it holds 3:1 on the answer rows. */
@@ -88,10 +89,11 @@
   --felt-off: #e0601f;
   --not-answered: #7f858d;
   --chart-rest: #7f858d;
-  --bleeding-bar: #7158e2;
+  --bleeding-bar: #875f00;
   --cramping-bar: #00977a;
   --site-pain: #d6407e;
-  --site-lump: #b77800;
+  --site-bled: #8c1f1f;
+  --site-lump: #66791c;
   --site-sore: #005f8f;
   --chart-baseline: #8b847d;
   --chart-grid: rgba(43, 38, 34, 0.1);
@@ -139,14 +141,15 @@
   --on-success: #10201a;
   --success-wash: rgba(111, 211, 138, 0.16);
   --success-line: rgba(111, 211, 138, 0.3);
-  --pain-none: #a3abb5;
-  --pain-mild: #c9d24f;
-  --pain-moderate: #ff8a3d;
-  --pain-severe: #f77bdc;
-  --pain-none-soft: rgba(163, 171, 181, 0.14);
-  --pain-mild-soft: rgba(201, 210, 79, 0.14);
-  --pain-moderate-soft: rgba(255, 138, 61, 0.14);
-  --pain-severe-soft: rgba(247, 123, 220, 0.14);
+  --amount-none: #a3abb5;
+  --amount-0: #2e2c2a;
+  --amount-1: #292e2a;
+  --amount-2: #344742;
+  --amount-3: #3e5e58;
+  --amount-1-on: #3e5e58;
+  --amount-2-on: #5da39a;
+  --amount-3-on: #91d3ca;
+  --on-amount: #171513;
   --surface-subtle: rgba(169, 159, 148, 0.1);
   --strip-off: #e76624;
   --overlay: rgba(0, 0, 0, 0.6);
@@ -158,10 +161,11 @@
   --felt-off: #e76624;
   --not-answered: #7c858f;
   --chart-rest: #7c858f;
-  --bleeding-bar: #8473e6;
+  --bleeding-bar: #c9a27a;
   --cramping-bar: #00a888;
   --site-pain: #e24d8b;
-  --site-lump: #d28e05;
+  --site-bled: #cc5a10;
+  --site-lump: #8ea33c;
   --site-sore: #48c8ec;
   --chart-baseline: #7f776f;
   --chart-grid: rgba(241, 236, 229, 0.08);
@@ -898,8 +902,6 @@ select {
 }
 
 .shot-list-item__pill {
-  background: var(--accent-soft);
-  color: var(--text);
   border-radius: 999px;
   padding: 0.2rem 0.6rem;
   font-size: 0.75rem;
@@ -975,36 +977,6 @@ select {
   font-size: 0.8rem;
   color: var(--text);
   font-weight: 600;
-}
-
-/* The History pain facet, tinted to match the log sheet's chips so a level reads
-   the same wherever you meet it. The SELECT only — the <option>s deliberately
-   carry NO colour, and that is a contrast decision rather than the platform
-   one it started as.
-
-   These tokens are built for the app's dark surface, where they run 6.45:1 to
-   12.38:1. We do not control what the open list is painted on: several engines
-   draw it as a native popup on a SYSTEM background. Measured against white,
-   every token fails — Moderate at 2.26:1 and Mild at 1.44:1, which is barely
-   visible — so an engine honouring author `color` there produces unreadable
-   options (WCAG 1.4.3).
-
-   Pairing a `background` does not fix it and adds a worse case: an engine that
-   honours the background but not the colour gives dark-on-dark. There is no
-   colour that clears 4.5:1 on both grounds at this hue, so the option list goes
-   uncoloured. The closed select is what you see nearly always, it keeps its
-   tint, and the words carry the meaning either way (WCAG 1.4.1). */
-.pain-select--none {
-  color: var(--pain-none);
-}
-.pain-select--mild {
-  color: var(--pain-mild);
-}
-.pain-select--moderate {
-  color: var(--pain-moderate);
-}
-.pain-select--severe {
-  color: var(--pain-severe);
 }
 
 /* Longhand `transition-duration`, deliberately, not the shorthand: it is the
@@ -1269,6 +1241,42 @@ select {
   color: var(--text-muted);
 }
 
+/* ---- "How much" answers --------------------------------------------------
+   One scale for every amount question (pain, both kinds of bleeding, cramping,
+   soreness, a lump) and for the pain pill on a row, so the depth of the color
+   says the amount before the word is read. The app's own teal and not a warning
+   color: some people bleed regularly on T and that is their normal, and a color
+   per question made the form too busy (Alec, 2026-12-25). Mood and energy has
+   no scale, because its answers are a pattern, not an amount. */
+.amount--0 {
+  --amount-edge: var(--amount-none);
+  --amount-fill: var(--amount-0);
+  --amount-ink: var(--amount-none);
+  --amount-picked: var(--amount-none);
+  --amount-picked-ink: var(--on-amount);
+}
+.amount--1 {
+  --amount-edge: var(--accent);
+  --amount-fill: var(--amount-1);
+  --amount-ink: var(--text);
+  --amount-picked: var(--amount-1-on);
+  --amount-picked-ink: var(--text);
+}
+.amount--2 {
+  --amount-edge: var(--accent);
+  --amount-fill: var(--amount-2);
+  --amount-ink: var(--text);
+  --amount-picked: var(--amount-2-on);
+  --amount-picked-ink: var(--on-amount);
+}
+.amount--3 {
+  --amount-edge: var(--accent);
+  --amount-fill: var(--amount-3);
+  --amount-ink: var(--text);
+  --amount-picked: var(--amount-3-on);
+  --amount-picked-ink: var(--on-amount);
+}
+
 /* ---- Injection pain chips ------------------------------------------------ */
 
 .pain-field {
@@ -1309,7 +1317,6 @@ select {
 }
 
 .pain-chip {
-  --pain: var(--pain-none);
   position: relative;
   flex: 0 0 auto;
   min-height: 44px;
@@ -1322,9 +1329,9 @@ select {
   justify-content: center;
   padding: 0 0.45rem;
   border-radius: 999px;
-  border: 1px solid var(--border-control);
-  background: var(--surface-subtle);
-  color: var(--pain);
+  border: 1px solid var(--amount-edge);
+  background: var(--amount-fill);
+  color: var(--amount-ink);
   font-size: 0.8rem;
   /* Stated, because the global `label` rule sets 600 and the selected state
      below also asked for 600 — so the weight signal the comment there claims
@@ -1349,37 +1356,15 @@ select {
   cursor: pointer;
 }
 
-.pain-chip--none {
-  --pain: var(--pain-none);
-}
-.pain-chip--mild {
-  --pain: var(--pain-mild);
-}
-.pain-chip--moderate {
-  --pain: var(--pain-moderate);
-}
-.pain-chip--severe {
-  --pain: var(--pain-severe);
-}
-
-/* Selection is carried by fill, border AND weight — never hue alone, so it
-   still reads for someone who cannot separate amber from orange. A class from
-   React rather than `:has(input:checked)`: it works, and it is free to avoid. */
+/* Selection is carried by fill, outline AND weight, never the fill alone: a
+   picked Mild and an unpicked Severe are both a mid teal. A class from React
+   rather than `:has(input:checked)`: it works, and it is free to avoid. */
 .pain-chip--on {
-  border-color: var(--pain);
-  font-weight: 600;
-}
-.pain-chip--none.pain-chip--on {
-  background: var(--pain-none-soft);
-}
-.pain-chip--mild.pain-chip--on {
-  background: var(--pain-mild-soft);
-}
-.pain-chip--moderate.pain-chip--on {
-  background: var(--pain-moderate-soft);
-}
-.pain-chip--severe.pain-chip--on {
-  background: var(--pain-severe-soft);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+  background: var(--amount-picked);
+  color: var(--amount-picked-ink);
+  font-weight: 700;
 }
 
 /* The ring goes on the LABEL, because the input it belongs to is transparent
@@ -1415,19 +1400,6 @@ select {
 }
 
 
-/* Neutral chips: the opt-in questions (bleeding, cramping) and their name
-   choice in Settings. Pain's colour ramp says "more is worse", which is true of
-   pain and is not something the app gets to say about bleeding: some people
-   bleed regularly on T and that is their normal. So no ramp, and the selected
-   chip takes the app's ordinary accent, never a warning colour. */
-.pain-chip--neutral {
-  --pain: var(--text);
-}
-.pain-chip--neutral.pain-chip--on {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
 /* ---- "Any days you felt off?" ------------------------------------------
    Structurally the pain group, and deliberately NOT its colour ramp. Pain rises
    none → severe, so colour rising with it says something true. These four are a
@@ -1444,8 +1416,13 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border-subtle);
+  /* Everything below is about the days before this shot, not the shot itself,
+     so the break is a thick, clear line with room on both sides (picked by
+     Alec 2026-12-25; the thin one was 1.2:1 against the sheet). Room below
+     too, so Notes doesn't read as one of these questions. */
+  margin-block: 14px;
+  padding-top: 22px;
+  border-top: 2px solid var(--border-control);
 }
 
 /* The Clear control sits closer to the question it clears than the questions do
@@ -1466,11 +1443,11 @@ select {
    8px bottom margin that the section's flex `gap` then added to, so the title
    sat 17px off its own sub-line where every other pair here sits ~9px.
 
-   0.95rem keeps it BELOW the sheet's title in the hierarchy: this names a
-   section inside the form, not the form. */
+   1.05rem makes it stand out from the questions under it (picked by Alec
+   2026-12-25). The gap below still comes only from the section. */
 .dialog .prev-shot__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
 }
 
 /* The window the question covers, inside the <legend> — the same shape as
@@ -1544,9 +1521,9 @@ select {
   min-height: 44px; /* Apple HIG, same as every other chip here */
   padding: 0.3rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid var(--border-control);
-  background: var(--surface-subtle);
-  color: var(--text);
+  border: 1px solid var(--amount-edge);
+  background: var(--amount-fill);
+  color: var(--amount-ink);
   font-size: 0.8rem;
   font-weight: 500;
   line-height: 1.2;
@@ -1566,12 +1543,13 @@ select {
   cursor: pointer;
 }
 
-/* Fill, border AND weight — never hue alone (WCAG 1.4.1). */
+/* Fill, outline AND weight — never the fill alone (WCAG 1.4.1). */
 .prev-shot__chip--on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-  font-weight: 600;
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+  background: var(--amount-picked);
+  color: var(--amount-picked-ink);
+  font-weight: 700;
 }
 
 /* The ring goes on the LABEL: the input is transparent and stretched over the
@@ -4448,29 +4426,14 @@ select {
   width: fit-content;
 }
 
-/* The pain pill on a row says the level in its own color, with a matching
-   outline, so Moderate and Severe read apart at a glance (WCAG 1.4.1: the
-   word still carries it). */
+/* The pain pill on a row wears its answer's color from the log sheet, unpicked,
+   so Moderate and Severe read apart at a glance (WCAG 1.4.1: the word still
+   carries it) without shouting down a whole list. */
 .shot-list-item__pill {
-  background: transparent;
-  border: 1px solid currentColor;
+  background: var(--amount-fill);
+  border: 1px solid var(--amount-edge);
+  color: var(--amount-ink);
   font-weight: 700;
-}
-
-.shot-list-item__pill--none {
-  color: var(--pain-none);
-}
-
-.shot-list-item__pill--mild {
-  color: var(--pain-mild);
-}
-
-.shot-list-item__pill--moderate {
-  color: var(--pain-moderate);
-}
-
-.shot-list-item__pill--severe {
-  color: var(--pain-severe);
 }
 
 /* Settings → Appearance: three choice cards per row, each a native radio
@@ -5258,4 +5221,25 @@ select {
 .trends__action + .trends__empty,
 .trends__empty + .trends__empty {
   margin-top: 0.6rem;
+}
+
+/* The shot site card's two charts. When a phone splits the places over lines,
+   both charts come for the first places, then both for the rest, so a shot site
+   is always right under itself. */
+.siterows + .siterows {
+  margin-top: 1.3rem;
+}
+
+.trends__card--sites .siterows__headline + .trends__key,
+.trends__emptychart + .trends__emptychart {
+  margin-top: 0.85rem;
+}
+
+/* A chart with no answers yet, above or below the one that has some. */
+.siteblank:first-child {
+  margin-bottom: 1.3rem;
+}
+
+.siteblank:not(:first-child) {
+  margin-top: 1.3rem;
 }

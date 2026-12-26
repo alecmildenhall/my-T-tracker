@@ -195,15 +195,22 @@ describe("App — editing from a chart", () => {
     expect(screen.getByRole("spinbutton", { name: /Dose/ })).toHaveFocus();
   });
 
-  it("lands on the first answer of a question that was added", () => {
+  it.each([
+    "Injection pain at the shot site",
+    "Bleeding at the shot site",
+  ])("lands on the first answer of a question that was added: %s", (question) => {
     seedShots(shots);
     seedRolling();
     renderApp();
     const details = openSeeThisShot();
     fireEvent.click(
-      within(details).getByRole("button", { name: "Add injection pain" }),
+      within(details).getByRole("button", { name: `Add ${question.toLowerCase()}` }),
     );
-    expect(screen.getByRole("radio", { name: "None" })).toHaveFocus();
+    expect(
+      within(
+        screen.getByRole("group", { name: question }),
+      ).getByRole("radio", { name: "None" }),
+    ).toHaveFocus();
   });
 });
 
@@ -323,8 +330,8 @@ describe("App — the opt-in fields on See this shot", () => {
     const d = openLatest();
     const row = (term: string) =>
       within(d).getByText(term, { selector: "dt" }).parentElement!;
-    expect(within(row("Bleeding")).getByText("Light")).toBeInTheDocument();
-    expect(within(row("Cramping")).getByText("Not answered")).toBeInTheDocument();
+    expect(within(row("Menstrual bleeding")).getByText("Light")).toBeInTheDocument();
+    expect(within(row("Pelvic cramping")).getByText("Not answered")).toBeInTheDocument();
   });
 
   it("shows nothing for a field that is off, even with an answer stored", () => {
@@ -332,9 +339,9 @@ describe("App — the opt-in fields on See this shot", () => {
     seedProfile({});
     renderApp();
     const d = openLatest();
-    expect(within(d).queryByText("Bleeding")).toBeNull();
+    expect(within(d).queryByText("Menstrual bleeding")).toBeNull();
     expect(within(d).queryByText("Light")).toBeNull();
-    expect(within(d).queryByText("Cramping")).toBeNull();
+    expect(within(d).queryByText("Pelvic cramping")).toBeNull();
   });
 
   it("lands on the field's first answer when it is added", () => {
@@ -342,9 +349,9 @@ describe("App — the opt-in fields on See this shot", () => {
     seedProfile({ crampingOn: true });
     renderApp();
     const d = openLatest();
-    fireEvent.click(within(d).getByRole("button", { name: "Add cramping" }));
+    fireEvent.click(within(d).getByRole("button", { name: "Add pelvic cramping" }));
     const sheet = screen.getByRole("dialog", { name: "Edit shot" });
-    const cramping = within(sheet).getByRole("group", { name: /^Cramping/ });
+    const cramping = within(sheet).getByRole("group", { name: /^Any pelvic cramping/ });
     expect(within(cramping).getByRole("radio", { name: "None" })).toHaveFocus();
   });
 

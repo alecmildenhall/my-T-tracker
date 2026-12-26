@@ -187,8 +187,11 @@ function scrollsByItself({ full, above }) {
   still("as a pinch began", () => window.setVisible(small / 1.008, 0, 1.008));
 
   // Away from Dose, but not so far that a taller form can't stay there.
-  const away = area.scrollHeight - full;
+  // Just past it: a box only partly out of view is right to come back.
   reset("Dose");
+  const past = field("Dose").getBoundingClientRect().bottom - area.getBoundingClientRect().top + 20;
+  const away = Math.min(past, area.scrollHeight - area.clientHeight);
+  if (away < past - 19) wrong.push("Dose can't be scrolled out of view, so this checks nothing");
   window.setVisible(above, 0);
   area.scrollTop = away;
   still("when the keyboard closed", () => window.setVisible(full, 0));

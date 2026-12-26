@@ -15,6 +15,7 @@ import {
   CRAMPING_LEVELS,
   OFF_DAYS_PATTERNS,
   PAIN_LEVELS,
+  SITE_BLEEDS,
   SORENESS_DURATIONS,
 } from "../types/shot";
 
@@ -55,6 +56,7 @@ export const shotEntrySchema = z.strictObject({
   testosteroneEster: z.string().min(1).optional(),
   carrierOil: z.string().min(1).optional(),
   pain: z.enum(PAIN_LEVELS).optional(),
+  siteBleed: z.enum(SITE_BLEEDS).optional(),
   offDays: z.enum(OFF_DAYS_PATTERNS).optional(),
   // How this shot's own site settled, answered at the NEXT shot. Enumerated
   // like pain and off days, so a hand-edited file cannot smuggle a value the

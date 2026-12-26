@@ -47,6 +47,21 @@ describe("ShotListItem — the detail line's separators", () => {
     expect(meta()).toBeNull();
   });
 
+  it("says how the shot site bled, always naming the shot site", () => {
+    // Never a bare "Bleeding": that is the opt-in period question's name.
+    for (const [siteBleed, text] of [
+      ["none", "No bleeding at the shot site."],
+      ["drop", "Bled a drop at the shot site."],
+      ["more", "Bled more than a drop at the shot site."],
+    ] as const) {
+      const { unmount } = row({ siteBleed });
+      expect(meta()!.textContent).toBe(text);
+      unmount();
+    }
+    row({ siteBleed: "gushing" } as unknown as Partial<ShotEntry>);
+    expect(meta()).toBeNull();
+  });
+
   it("ignores an off-days value the enum does not contain", () => {
     // Storage is lenient, so a legacy value reaches here; an unchecked lookup
     // would render "Off days: " with nothing after it, as pain once did.
