@@ -14,21 +14,22 @@ export const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/** Bleeding and cramping strips: a label row, the plot, a month row. */
+/** Bleeding and cramping strips: a label row, the plot, a month row. Only an
+ *  empty chart has the label row; a drawn one is led by its sentence. */
 export const STRIP_LABEL = 24;
 export const STRIP_PLOT = 42;
 export const STRIP_AXIS = 18;
 export const STRIP_GAP = 10;
 
-/** Height of `n` strips, labels and month rows included. */
 /** Room above an unlabelled strip, whose name is a sentence above the SVG. */
 export const STRIP_TOP_UNLABELLED = 6;
 
-/** One strip with no label row: the timing card's, led by its sentence. */
+/** One strip with no label row. */
 export function unlabelledStripHeight(): number {
   return STRIP_TOP_UNLABELLED + STRIP_PLOT + STRIP_AXIS + 2;
 }
 
+/** Height of `n` strips, labels and month rows included. */
 export function stripsHeight(n: number): number {
   if (n <= 0) return 0;
   return n * (STRIP_LABEL + STRIP_PLOT + STRIP_AXIS) + (n - 1) * STRIP_GAP + 2;
@@ -166,6 +167,31 @@ export function pickNearestDot(
   return sameDay[nearestIndex(sameDay.map((i) => ys[i]), py)];
 }
 
+/** A chart's picked shot, and how to change it, when the card holds it. */
+export type HeldPick = [string | null, (id: string | null) => void];
+
+/**
+ * For a card with several charts, which of them was tapped and the shot picked
+ * in it. One pick for the whole card, so one callout is open at a time, and the
+ * other charts can mark the same shot.
+ *
+ * `drawn` names the charts on the card now. A pick in one that a new range has
+ * taken away reads as no pick, like a shot the range no longer shows.
+ */
+export function useCardPick(drawn: readonly string[]) {
+  const [pick, setPick] = useState<{ chart: string; id: string } | null>(null);
+  const shown = pick && drawn.includes(pick.chart) ? pick : null;
+  return {
+    id: shown?.id ?? null,
+    clear: () => setPick(null),
+    /** One chart's share of it, for `useScrub`. */
+    of: (chart: string): HeldPick => [
+      shown?.chart === chart ? shown.id : null,
+      (id) => setPick(id === null ? null : { chart, id }),
+    ],
+  };
+}
+
 /**
  * One value — which shot — moved along an axis: a slider. Gives arrow keys,
  * Home and End a meaning assistive tech already announces, and lets a finger
@@ -178,9 +204,12 @@ export function pickNearestDot(
  *
  * A selection the range no longer shows is simply not found in `ids`, so it
  * reads as no selection without any state to clear.
+ *
+ * `held` is the pick when the card keeps it for several charts (`useCardPick`).
  */
-export function useScrub(ids: readonly string[]) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+export function useScrub(ids: readonly string[], held?: HeldPick) {
+  const own = useState<string | null>(null);
+  const [selectedId, setSelectedId] = held ?? own;
   const dragging = useRef(false);
   const index = selectedId === null ? -1 : ids.indexOf(selectedId);
 

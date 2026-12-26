@@ -60,8 +60,8 @@ export const StripRows: React.FC<{
   ticks: readonly { x: number; label: string }[];
   cursorX: number | null;
   selectedId: string | null;
-  /** On its own card, each strip is labelled with its name.
-   *  Under the timing dots it isn't: a sentence above the strip names it. */
+  /** An empty chart labels each strip with its name. A drawn one doesn't: a
+   *  sentence above the strip names it. */
   labelled: boolean;
 }> = ({ fields, shots, xs, width, gutter, padRight, ticks, cursorX, selectedId, labelled }) => {
   const gap = xs.length > 1 ? (xs[xs.length - 1] - xs[0]) / (xs.length - 1) : 20;

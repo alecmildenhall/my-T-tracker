@@ -281,7 +281,7 @@ describe("TrendsView — timing", () => {
 });
 
 describe("TrendsView — callouts", () => {
-  const TIMING_HINT = "Tap or drag along the chart to see a particular shot.";
+  const TIMING_HINT = "Tap or drag to see a particular shot.";
   const timingCard = () => slider().closest("section") as HTMLElement;
 
   it("has one headline on the timing card, and a hint saying what dragging shows", () => {
@@ -355,9 +355,9 @@ describe("TrendsView — callouts", () => {
     fireEvent.click(group);
     fireEvent.pointerDown(within(card).getAllByText("Left")[1]); // in the lower chart
     fireEvent.pointerDown(card.querySelector(".sitebars__plot")!);
-    expect(within(card).getByTestId("site-callout").querySelector(".pin")).not.toBeNull();
+    expect(within(card).getByTestId("pain-bled-callout").querySelector(".pin")).not.toBeNull();
     fireEvent.pointerDown(within(card).getByText("Moderate/severe pain"));
-    expect(within(card).getByTestId("site-callout").querySelector(".pin")).toBeNull();
+    expect(card.querySelector(".pin")).toBeNull();
     expect(group).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -381,94 +381,14 @@ describe("TrendsView — callouts", () => {
     const top = (testId: string) =>
       screen.getByTestId(testId).querySelector<HTMLElement>(".pin")!.style.top;
     fireEvent.click(screen.getAllByRole("button", { name: /^Right glute:/ })[0]);
-    expect(top("site-callout")).toBe("90px"); // 10px clear of the boxes
+    expect(top("pain-bled-callout")).toBe("90px"); // 10px clear of the boxes
     fireEvent.click(screen.getByRole("button", { name: /^Most days:/ }));
     expect(top("offdays-callout")).toBe("92px"); // 8px clear of the bar
   });
 
-  // Above the first line it could be off the top of a phone's screen.
-  it("rests a shot site callout above the line of boxes it is about", () => {
-    configure({ reactStrictMode: false });
-    onTestFinished(() => {
-      configure({ reactStrictMode: true });
-      vi.restoreAllMocks();
-    });
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        const line = this.closest(".sitebars");
-        const top = line ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(line) : 0;
-        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
-      },
-    );
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
-    const places = ["stomach", "thigh", "glute"].flatMap((injectionSite, i) =>
-      ["left", "right"].map((injectionSitePosition, j) => ({
-        id: `${i}${j}`,
-        date: `2026-11-1${2 * i + j}`,
-        injectionSite,
-        injectionSitePosition,
-        pain: "severe" as const,
-      })),
-    );
-    render(<Harness shots={places} />);
-    expect(document.querySelectorAll(".sitebars--places").length).toBe(3);
-    const last = document.querySelectorAll(".sitebars--places")[2];
-    fireEvent.click(last.querySelector("button")!);
-    expect(
-      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
-    ).toBe("490px"); // 10px clear of the third line, at 500
-  });
-
-  // The other chart can be scrolled off the screen, so the callout goes to the
-  // one that was tapped, and moves when the same site is tapped in the other.
-  it("rests a shot site callout above whichever of the two charts was tapped", () => {
-    configure({ reactStrictMode: false });
-    onTestFinished(() => {
-      configure({ reactStrictMode: true });
-      vi.restoreAllMocks();
-    });
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        const chart = this.closest(".sitebars");
-        const top = chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0;
-        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
-      },
-    );
-    render(
-      <Harness
-        shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
-      />,
-    );
-    const charts = [...document.querySelectorAll(".sitebars--places")];
-    expect(charts.length).toBe(2);
-    const tap = (chart: Element) => {
-      fireEvent.click(within(chart as HTMLElement).getByRole("button", { name: /^Right glute:/ }));
-      return screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top;
-    };
-    expect(tap(charts[1])).toBe("290px"); // 10px clear of the lower chart, at 300
-    expect(tap(charts[0])).toBe("90px");
-    expect(tap(charts[1])).toBe("290px");
-  });
-
-  it("rests a wrapped line's callout just above that line", () => {
-    configure({ reactStrictMode: false });
-    onTestFinished(() => {
-      configure({ reactStrictMode: true });
-      vi.restoreAllMocks();
-    });
-    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        const at = (y: number, h: number) =>
-          ({ top: y, bottom: y + h, height: h, left: 0, right: 300, width: 300 }) as DOMRect;
-        const chart = this.closest(".sitebars");
-        return at(
-          chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0,
-          50,
-        );
-      },
-    );
-    const places = ["deltoid", "glute", "stomach", "thigh"].flatMap((injectionSite, i) =>
+  /** Severe pain and a lump on both sides of `n` places. */
+  const placesOf = (n: number): ShotEntry[] =>
+    ["deltoid", "glute", "stomach", "thigh"].slice(0, n).flatMap((injectionSite, i) =>
       ["left", "right"].map((injectionSitePosition, j) => ({
         id: `${i}${j}`,
         date: `2026-11-${10 + i * 2 + j}`,
@@ -478,112 +398,78 @@ describe("TrendsView — callouts", () => {
         afterLump: true,
       })),
     );
-    render(<Harness shots={places} />);
-    const charts = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
-    expect(charts).toHaveLength(4);
-    fireEvent.click(within(charts[3]).getByRole("button", { name: /^Right thigh:/ }));
-    expect(
-      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
-    ).toBe("690px"); // 10px clear of that line, at 700
+  /** The callout, which is always the only one, and what comes just after its
+   *  room: the line of boxes it is about. */
+  const openPin = () => {
+    const pins = [...document.querySelectorAll<HTMLElement>(".pin")];
+    expect(pins).toHaveLength(1);
+    const lane = pins[0].closest<HTMLElement>(".pin__lane")!;
+    return { pin: pins[0], lane, line: lane.nextElementSibling as HTMLElement };
+  };
+
+  // Alec, 2026-12-25: a tap on the lower chart hid its summary, and one on the
+  // upper chart didn't. Every line of boxes has its own room for a callout, so
+  // none ever covers a summary, a key or another line's bars.
+  it.each([
+    [1, 2],
+    [4, 4],
+  ])("gives each line of boxes its own room for a callout (%i places)", (count, lines) => {
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    onTestFinished(() => spy.mockRestore());
+    render(<Harness shots={placesOf(count)} />);
+    const drawn = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
+    expect(drawn).toHaveLength(lines);
+    for (const line of drawn) {
+      fireEvent.click(within(line).getAllByRole("button")[0]);
+      expect(openPin().line).toBe(line);
+    }
+    // One hint per chart, not one per line.
+    const card = drawn[0].closest("section") as HTMLElement;
+    expect(within(card).getAllByText("Tap a bar to see the number of shots.")).toHaveLength(2);
+    for (const hidden of card.querySelectorAll<HTMLElement>(".trends__headline, .trends__key")) {
+      expect(hidden).toBeVisible();
+      expect(hidden.style.opacity).toBe("");
+    }
   });
 
-  it("places the callout again when the same shot site is tapped after scrolling", () => {
+  it("rests a shot site callout just above the boxes it is about, within its own room", () => {
     configure({ reactStrictMode: false });
     onTestFinished(() => {
       configure({ reactStrictMode: true });
       vi.restoreAllMocks();
     });
-    render(<Harness shots={sited} />);
-    const site = screen.getByRole("button", { name: /^Right glute: .*pain/ });
-    fireEvent.click(site);
-    let placed = 0;
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    // Each line's room starts 60px above its boxes.
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
       function (this: Element) {
-        const y = this.closest(".sitebars") ? 500 : 0;
-        if (y) placed++;
-        return { top: y, bottom: y + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+        const at = (y: number, h: number) =>
+          ({ top: y, bottom: y + h, height: h, left: 0, right: 300, width: 300 }) as DOMRect;
+        const all = [...document.querySelectorAll(".sitebars--places")];
+        const line = this.closest(".sitebars--places");
+        if (line) return at(100 + 200 * all.indexOf(line), 50);
+        if (this.matches(".pin__lane") && this.nextElementSibling?.matches(".sitebars--places"))
+          return at(40 + 200 * all.indexOf(this.nextElementSibling), 60);
+        return at(0, 50);
       },
     );
-    fireEvent.click(site);
-    expect(placed).toBeGreaterThan(0);
-    expect(
-      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
-    ).toBe("490px");
-  });
-
-  // It lands on the lower chart's headline and key, which showed as half lines
-  // of text around it.
-  it("hides whatever of the lower chart's heading the callout lands on, and only then", () => {
-    configure({ reactStrictMode: false });
-    onTestFinished(() => {
-      configure({ reactStrictMode: true });
-      vi.restoreAllMocks();
-    });
-    // Heading, key and callout in the places a phone gives them. A one-line
-    // callout reaches the key alone; a longer one the headline too.
-    let calloutTop = 240;
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        const at = (top: number, bottom: number) =>
-          ({ top, bottom, height: bottom - top, left: 0, right: 200, width: 200 }) as DOMRect;
-        if (this.matches(".siterows__headline")) return at(200, 238);
-        if (this.matches(".siterows__headline + .trends__key")) return at(250, 270);
-        if (this.matches(".pin__box"))
-          return this.closest<HTMLElement>(".pin")?.style.top === "290px"
-            ? at(calloutTop, 290)
-            : at(40, 90);
-        const chart = this.closest(".sitebars");
-        return chart
-          ? at(100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart), 350)
-          : at(0, 50);
-      },
-    );
-    render(
-      <Harness
-        shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
-      />,
-    );
-    const [upper, lower] = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
-    const card = lower.closest<HTMLElement>(".trends__card")!;
-    const key = within(card).getByText("Lump");
-    const headline = card.querySelector(".siterows__headline")!;
-    const tap = (chart: HTMLElement) =>
-      fireEvent.click(within(chart).getByRole("button", { name: /^Right glute:/ }));
-    expect(key).toBeVisible();
-    tap(lower);
-    expect(key).not.toBeVisible();
-    expect(headline).toBeVisible();
-    tap(upper);
-    expect(key).toBeVisible();
-    calloutTop = 220;
-    tap(lower);
-    expect(key).not.toBeVisible();
-    expect(headline).not.toBeVisible();
-    const site = within(lower).getByRole("button", { name: /^Right glute:/ });
-    site.focus();
-    fireEvent.keyDown(site, { key: "Escape" });
-    expect(key).toBeVisible();
-    expect(headline).toBeVisible();
+    render(<Harness shots={placesOf(4)} />);
+    for (const line of document.querySelectorAll<HTMLElement>(".sitebars--places")) {
+      fireEvent.click(within(line).getAllByRole("button")[1]);
+      expect(openPin().pin.style.top).toBe("50px"); // 10px clear of the boxes, at 60
+    }
   });
 
   // A keyboard changes the range without the tap that would close the callout.
   it.each([
-    ["leaves that chart one question", { afterLump: undefined }, "290px"],
-    // The lower chart is outlines now, so the callout goes to the upper one.
-    ["leaves that chart nothing to draw", { afterLump: undefined, afterSoreness: undefined }, "90px"],
-  ])("keeps the callout by a chart when a new range %s", (_, answers, top) => {
-    configure({ reactStrictMode: false });
-    onTestFinished(() => {
-      configure({ reactStrictMode: true });
-      vi.restoreAllMocks();
-    });
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        const chart = this.closest(".sitebars");
-        const top = chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0;
-        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
-      },
-    );
+    ["keeps the callout by a chart a new range leaves one question", { afterLump: undefined }, true],
+    // The lower chart is outlines now. What was said about it goes, and the
+    // upper chart isn't left marked for no reason.
+    [
+      "takes the callout and both marks away with a chart a new range empties",
+      { afterLump: undefined, afterSoreness: undefined },
+      false,
+    ],
+  ])("%s", (_, answers, stays) => {
     const old = sited.map((s, i) => ({
       ...s,
       id: `old${i}`,
@@ -594,14 +480,16 @@ describe("TrendsView — callouts", () => {
     const recent = sited.map((s) => ({ ...s, pain: "severe" as const, ...answers }));
     render(<Harness shots={[...old, ...recent]} />);
     const lower = () => document.querySelectorAll<HTMLElement>(".sitebars--places")[1];
-    const button = () => within(lower()).getByRole("button", { name: /^Right glute:/ });
-    fireEvent.click(button());
-    expect(button()).toHaveAccessibleName(/lump/);
+    fireEvent.click(within(lower()).getByRole("button", { name: /^Right glute:.*lump/ }));
     fireEvent.click(screen.getByRole("button", { name: "3 months" }));
     expect(screen.queryByRole("button", { name: /^Right glute:.*lump/ })).toBeNull();
-    expect(
-      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
-    ).toBe(top);
+    if (stays) {
+      expect(openPin().line).toBe(lower());
+      expect(openPin().pin).not.toHaveTextContent(/lump/);
+    } else {
+      expect(document.querySelector(".pin")).toBeNull();
+      expect(document.querySelector(".is-linked, .is-selected")).toBeNull();
+    }
   });
 
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
@@ -784,9 +672,8 @@ describe("TrendsView — two shots on one spot", () => {
     render(<Harness shots={pair({}, { plannedFor: "2026-12-08" })} />);
     const s = slider();
     const width = Number(s.querySelector("svg")!.getAttribute("width"));
-    // Taller than the dots' own chart, as it is with a bleeding strip below.
     vi.spyOn(s, "getBoundingClientRect").mockReturnValue({
-      left: 0, top: 100, right: width, bottom: 400, width, height: 300, x: 0, y: 100, toJSON: () => ({}),
+      left: 0, top: 100, right: width, bottom: 270, width, height: 170, x: 0, y: 100, toJSON: () => ({}),
     });
     const spots = ["1", "0"].map((back) => {
       fireEvent.keyDown(s, { key: "End" });
@@ -802,27 +689,47 @@ describe("TrendsView — two shots on one spot", () => {
     }
   });
 
-  it("picks the day's first shot from a bleeding strip, whatever height its dot is at", () => {
-    // Only the first can have a bleeding answer. A tap on its bar is below
-    // every dot, so by height the lowest dot, here the second shot's, won.
+  it("picks the day's first shot from the bleeding chart, the one its question asks", () => {
     render(
       <Harness
         shots={pair({ bleeding: "light" }, { plannedFor: "2026-12-16" })}
         profile={{ ...weekly, bleedingOn: true }}
       />,
     );
-    const s = slider();
-    const width = Number(s.querySelector("svg")!.getAttribute("width"));
+    const s = screen.getByRole("slider", { name: /bleeding by shot/i });
+    const width = Number(s.getAttribute("width"));
     vi.spyOn(s, "getBoundingClientRect").mockReturnValue({
-      left: 0, top: 100, right: width, bottom: 400, width, height: 300, x: 0, y: 100, toJSON: () => ({}),
+      left: 0, top: 100, right: width, bottom: 168, width, height: 68, x: 0, y: 100, toJSON: () => ({}),
     });
     fireEvent.keyDown(s, { key: "End" });
-    const x = Number(s.querySelector(".trends__dot--on")!.getAttribute("cx"));
-    fireEvent.pointerDown(s, { clientX: x, clientY: 380, pointerId: 1 });
-    expect(s).toHaveAttribute("aria-valuenow", "2");
-    // Among the dots, height still tells the two apart.
-    fireEvent.pointerDown(s, { clientX: x, clientY: 260, pointerId: 1 });
-    expect(s).toHaveAttribute("aria-valuenow", "3");
+    const x = Number(s.querySelector(".trends__cursor")!.getAttribute("x1"));
+    for (const clientY of [105, 160]) {
+      fireEvent.pointerDown(s, { clientX: x, clientY, pointerId: 1 });
+      expect(s).toHaveAttribute("aria-valuenow", "2");
+      expect(s.getAttribute("aria-valuetext")).toBe(`${day}: light menstrual bleeding.`);
+    }
+  });
+
+  // The day's two bars are drawn on one spot, so a tap has to answer for the
+  // one you can see. A morning shot can be added after the evening's was
+  // answered.
+  it.each([
+    ["the second, when only it was answered", {}, { bleeding: "heavy" }, "3", "heavy menstrual bleeding."],
+    ["the second, when its bar is taller", { bleeding: "none" }, { bleeding: "light" }, "3", "light menstrual bleeding."],
+    ["the first, when neither was answered", {}, {}, "2", "spotting or menstrual bleeding wasn't answered."],
+  ] as const)("picks the bar you can see on a day with two shots: %s", (_, first, second, now, says) => {
+    const [z, ...day2] = pair(first, second);
+    render(
+      <Harness shots={[{ ...z, bleeding: "none" }, ...day2]} profile={{ ...weekly, bleedingOn: true }} />,
+    );
+    const s = screen.getByRole("slider", { name: /bleeding by shot/i });
+    const width = Number(s.getAttribute("width"));
+    vi.spyOn(s, "getBoundingClientRect").mockReturnValue({
+      left: 0, top: 0, right: width, bottom: 68, width, height: 68, x: 0, y: 0, toJSON: () => ({}),
+    });
+    fireEvent.pointerDown(s, { clientX: width, clientY: 40, pointerId: 1 });
+    expect(s).toHaveAttribute("aria-valuenow", now);
+    expect(s).toHaveAttribute("aria-valuetext", `${day}: ${says}`);
   });
 
   it.each(charts)("%s: opening a row picks that shot, so an edit comes back to it", (id, chart) => {
@@ -1080,7 +987,7 @@ describe("TrendsView — shot sites", () => {
       ]);
     }
     expect(within(card).queryByText(/^\d+ shots?$/)).toBeNull();
-    expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
+    expect(within(card).getAllByText("Tap a bar to see the number of shots.")).toHaveLength(2);
     // Each button names what its own chart shows, so nothing is said twice.
     const group = within(card).getByRole("button", {
       name: "Right glute: 2 of 3 shots had moderate or severe pain. No shots bled more than a drop.",
@@ -1088,15 +995,20 @@ describe("TrendsView — shot sites", () => {
     const below = within(card).getByRole("button", {
       name: "Right glute: 2 of 2 shots were sore for days. No shots left a lump.",
     });
-    // A tap on a site in either chart picks it in both, and says all four counts.
-    const right =
-      "Right glute: 2 of 3 shots had moderate or severe pain. 2 of 2 were sore for days. No shots bled more than a drop or left a lump.";
-    fireEvent.click(below);
-    expect(group).toHaveAttribute("aria-pressed", "true");
-    expect(below).toHaveAttribute("aria-pressed", "true");
-    expect(card.querySelectorAll(".pin")).toHaveLength(1);
-    const callout = within(card).getByTestId("site-callout").querySelector(".pin") as HTMLElement;
-    expect(callout.textContent).toBe(right);
+    // A tap says what its own chart shows, and lightly marks the same site in
+    // the other (Alec, 2026-12-25).
+    for (const [tapped, other] of [[below, group], [group, below]]) {
+      fireEvent.click(tapped);
+      expect(tapped).toHaveAttribute("aria-pressed", "true");
+      expect(tapped).toHaveClass("is-selected");
+      expect(other).toHaveAttribute("aria-pressed", "false");
+      expect(other).toHaveClass("is-linked");
+      expect(card.querySelectorAll(".is-linked")).toHaveLength(1);
+      expect(other.querySelector(".sitebars__bar.is-selected")).toBeNull();
+      expect(card.querySelectorAll(".pin")).toHaveLength(1);
+      expect(card.querySelector(".pin")!.textContent).toBe(tapped.getAttribute("aria-label"));
+    }
+    const callout = within(card).getByTestId("pain-bled-callout").querySelector(".pin") as HTMLElement;
     // Led like every other chart's callout: capitalized, and bold.
     expect(within(callout).getByText("Right glute:").tagName).toBe("STRONG");
     // Tapping it again keeps it: only a tap off the chart closes a callout.
@@ -1114,7 +1026,7 @@ describe("TrendsView — shot sites", () => {
     expect(bare.querySelector(".sitebars__label")).toHaveTextContent("No position");
     fireEvent.click(bare);
     expect(
-      within(screen.getByTestId("site-callout")).getByText("Glute with no position:").tagName,
+      within(screen.getByTestId("pain-bled-callout")).getByText("Glute with no position:").tagName,
     ).toBe("STRONG");
   });
 
