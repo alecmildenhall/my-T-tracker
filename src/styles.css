@@ -3633,6 +3633,12 @@ select {
   border-radius: 8px;
 }
 
+/* Bleeding and cramping, each set apart from the chart above it. */
+.fieldchart + .fieldchart,
+.trends__plot + .fieldchart {
+  margin-top: 0.9rem;
+}
+
 .trends__chart:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -3924,7 +3930,9 @@ select {
 }
 
 /* A whole site, or a whole answer, is one tap target: its bars, label and
-   count. The picked one gets a faint band behind its bars. */
+   count. The picked one gets a faint band behind its bars. So does the same shot
+   site in the chart that wasn't tapped, but its bars get no outline, so it is
+   clear which chart the callout is about. */
 .sitebars__group--tap {
   padding: 0;
   border: 0;
@@ -3935,7 +3943,8 @@ select {
   border-radius: 6px;
 }
 
-.sitebars__group--tap.is-selected .sitebars__bars {
+.sitebars__group--tap.is-selected .sitebars__bars,
+.sitebars__group--tap.is-linked .sitebars__bars {
   background-color: var(--chart-select-wash);
 }
 
@@ -4117,9 +4126,6 @@ select {
   margin-top: 0.35rem;
 }
 
-.sitebars--places + .sitebars--places {
-  margin-top: 0.7rem;
-}
 
 .sitebars--places .sitebars__axis {
   grid-row: 2;
@@ -5318,14 +5324,11 @@ select {
   margin-top: 0.6rem;
 }
 
-/* The shot site card's two charts. When a phone splits the places over lines,
-   both charts come for the first places, then both for the rest, so a shot site
-   is always right under itself. */
+/* The shot site card's two charts, each whole however many lines it takes. */
 .siterows + .siterows {
   margin-top: 1.3rem;
 }
 
-.trends__card--sites .siterows__headline + .trends__key,
 .trends__emptychart + .trends__emptychart {
   margin-top: 0.85rem;
 }

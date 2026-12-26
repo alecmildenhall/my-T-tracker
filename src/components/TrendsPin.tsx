@@ -20,17 +20,11 @@ export interface Pick {
   /** Bar charts: the tapped bar, measured each time the callout is placed so
    *  it follows the bar when the chart's width changes. Overrides `cx`. */
   anchor?: () => Element | null;
-  /** Counts the taps, when where the callout goes depends on the tap (which
-   *  chart, how far the page is scrolled) and not only on what it says: it is
-   *  placed again each time this changes. */
-  tap?: number;
   text: string;
   /** Opens the shot. A callout without it is static (bar charts). */
   onOpen?: (el: HTMLButtonElement) => void;
   /** Bar charts: where the callout rests above the tapped bar. */
   rest?: Rest;
-  /** Told where the callout landed each time it is placed. */
-  onPlaced?: (box: DOMRect | null) => void;
   /** Several shots on one spot: shown in place of `text` and `onOpen`. */
   group?: PinGroup;
 }
@@ -66,7 +60,8 @@ const groupKey = (g: PinGroup) => [g.title, ...g.rows.map((r) => r.label)].join(
 export const PinLane: React.FC<{
   laneRef?: (el: HTMLDivElement | null) => void;
   W: number;
-  hint: string;
+  /** Left out on a chart's later lines: the first line's lane says it. */
+  hint?: string;
   testId: string;
   /** Every callout text the chart can show, so the lane is sized once, before
    *  any pick, and never jumps. Bar charts pass `chart` and get only what the
@@ -82,7 +77,7 @@ export const PinLane: React.FC<{
     see?: boolean;
   };
   pick: Pick | null;
-}> = ({ laneRef, W, hint, testId, reserve, pick }) => {
+}> = ({ laneRef, W, hint = "", testId, reserve, pick }) => {
   const measure = useRef<HTMLDivElement | null>(null);
   const hintSize = useRef<HTMLDivElement | null>(null);
   const hintRef = useRef<HTMLSpanElement | null>(null);
@@ -148,7 +143,6 @@ export const PinLane: React.FC<{
   // after placement, never predicted from bar heights.
   const onPlaced = (box: DOMRect | null) => {
     setCovered(overlaps(box, hintRef.current));
-    pick?.onPlaced?.(box);
   };
 
   const line = reserve && !reserve.chart;
@@ -232,7 +226,7 @@ const Pin: React.FC<
     onPlacer: (place: () => void) => () => void;
     onPlaced?: (box: DOMRect | null) => void;
   }
-> = ({ W, onPlacer, cx: givenCx, text, onOpen, rest, onPlaced, anchor, tap, group }) => {
+> = ({ W, onPlacer, cx: givenCx, text, onOpen, rest, onPlaced, anchor, group }) => {
   const content = group ? groupKey(group) : text;
   const ref = useRef<HTMLElement | null>(null);
   const latest = useRef({ rest, onPlaced, anchor });
@@ -276,7 +270,7 @@ const Pin: React.FC<
     };
     place();
     return onPlacer(place);
-  }, [givenCx, W, content, tap, onPlacer]);
+  }, [givenCx, W, content, onPlacer]);
 
   const style = { maxWidth: W } as React.CSSProperties;
   const leader = <span className="pin__leader" aria-hidden="true" />;

@@ -29,11 +29,11 @@ import {
 } from "../utils/trends";
 import {
   answeredFields,
+  fieldLevel,
   fieldSummary,
   fieldsCallout,
   offDaysSegments,
   timingCallout,
-  fieldsSentence,
   waitingLine,
   emptyFieldsLine,
 } from "../utils/trendsFields";
@@ -45,15 +45,16 @@ import {
   monthTicks,
   pickNearest,
   pickNearestDot,
-  stripsHeight,
   unlabelledStripHeight,
+  useCardPick,
   useScrub,
   useWidth,
+  type HeldPick,
 } from "./trendsChart";
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { timingGroup } from "../utils/trendsGroup";
-import { groupReadout, groupsBySpot, useDismiss, restAbove, BAR_HINT, useLane } from "./trendsCallout";
+import { groupReadout, groupsBySpot, useDismiss, restAbove, BAR_HINT, sliderUnder, useLane } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 import { EmptyFieldsChart, EmptyOffDaysChart, EmptyTimingChart } from "./TrendsEmpty";
@@ -261,11 +262,7 @@ export const TrendsView: React.FC<TrendsViewProps> = ({
             // A row of a two-shot callout may be gone after the edit, when the
             // two stop sharing a spot, so focus goes to its chart instead.
             const from = seeRef.current;
-            const chart = from?.matches(".pin__row")
-              ? from
-                  .closest(".trends__card")
-                  ?.querySelector<HTMLElement>('[role="slider"]')
-              : null;
+            const chart = from?.matches(".pin__row") ? sliderUnder(from) : null;
             onEditShot(target ?? openShot, field, chart ?? from);
           }}
         />
@@ -281,6 +278,9 @@ const GUTTER = 54; // room for the two-line axis labels
 const PAD_R = 8;
 const PAD_T = 12;
 const PAD_B = 24;
+
+/** Says "drag" without "along the chart": a card can hold several. */
+const SHOT_HINT = "Tap or drag to see a particular shot.";
 
 const DOT_FINE = "var(--chart-fine)";
 const DOT_OFF = "var(--felt-off)";
@@ -367,9 +367,17 @@ const TimingCard: React.FC<{
 }> = ({ shots, fields, rolling, totalShots, today, onOpen, earlier, onAddEarlier }) => {
   const points = timingPoints(shots);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps, select, clear } = useScrub(points.map((p) => p.shot.id));
+  const pointShots = points.map((p) => p.shot);
+  // A field with no answer among these dots gets no strip of empty lines,
+  // just a short line saying it fills in.
+  const strips = answeredFields(pointShots, fields);
+  const pick = useCardPick(["timing", ...strips.map((f) => f.id)]);
+  const { index, props: scrubProps, select } = useScrub(
+    pointShots.map((s) => s.id),
+    pick.of("timing"),
+  );
   const cardRef = useRef<HTMLElement | null>(null);
-  useDismiss(cardRef, index >= 0, clear);
+  useDismiss(cardRef, pick.id !== null, pick.clear);
 
   if (points.length === 0) {
     return (
@@ -400,10 +408,6 @@ const TimingCard: React.FC<{
     );
   }
 
-  const pointShots = points.map((p) => p.shot);
-  // A field with no answer among these dots gets no strip of empty lines,
-  // just a short line saying it fills in.
-  const strips = answeredFields(pointShots, fields);
   const waiting = fields.filter((f) => !strips.includes(f));
 
   const keyed = points.some((p) => feltOff(p.shot) !== null);
@@ -420,6 +424,8 @@ const TimingCard: React.FC<{
   const r = Math.max(2, Math.min(6, (plotW / points.length) * 0.42));
 
   const selected = index >= 0 ? points[index] : null;
+  // Tapped here or in a chart below: either way a line marks the shot.
+  const marked = pointShots.find((s) => s.id === pick.id);
   const callout = (p: TimingPoint) => timingCallout(p, today);
 
   const xs = points.map((p) => X(p.shot.date));
@@ -517,7 +523,7 @@ const TimingCard: React.FC<{
       <PinLane
         W={W}
         testId="timing-callout"
-        hint="Tap or drag along the chart to see a particular shot."
+        hint={SHOT_HINT}
         reserve={{
           texts: points.filter((_, i) => !groups[i]).map(callout),
           groups: [...new Set(groups)].filter((g) => g !== undefined),
@@ -536,28 +542,19 @@ const TimingCard: React.FC<{
         {/* A slider, because that is what scrubbing is: one value — which shot
             — moved along an axis. It gives arrow keys, Home and End a meaning
             assistive tech already announces, and its valuetext carries the same
-            sentence the callout shows. ONE slider round the dots and the strips
-            under them, so a drag along either moves the same cursor. */}
+            sentence the callout shows. */}
         <div
           className="trends__chart"
-          {...scrubProps((clientX, el, clientY) => {
-            // Height tells a day's shots apart only among the dots. Down in the
-            // strips it would always pick the lowest dot, so x alone decides,
-            // which is the day's first shot: the one the strips' questions ask.
-            const { top, height } = el.getBoundingClientRect();
-            return clientY - top <= CHART_H
-              ? pickNearestDot(xs, ys, W, height, clientX, clientY, el)
-              : pickNearest(xs, W, clientX, el);
-          })}
+          {...scrubProps((clientX, el, clientY) =>
+            pickNearestDot(xs, ys, W, CHART_H, clientX, clientY, el),
+          )}
           aria-label="Shot timing. Use the arrow keys to move between shots."
           aria-valuemin={1}
           aria-valuemax={points.length}
           aria-valuenow={selected ? index + 1 : points.length}
           aria-valuetext={
             selected
-              ? strips.length
-                ? `${readout(selected)} ${fieldsSentence(selected.shot, strips)}`
-                : readout(selected)
+              ? readout(selected)
               : "No shot selected"
           }
         >
@@ -591,10 +588,10 @@ const TimingCard: React.FC<{
                 {t.label}
               </text>
             ))}
-            {selected && (
+            {marked && (
               <line
-                x1={X(selected.shot.date)}
-                x2={X(selected.shot.date)}
+                x1={X(marked.date)}
+                x2={X(marked.date)}
                 y1={PAD_T - 4}
                 y2={CHART_H - PAD_B + 2}
                 className="trends__cursor"
@@ -615,30 +612,23 @@ const TimingCard: React.FC<{
               );
             })}
           </svg>
-          {strips.map((f) => {
-            const h = unlabelledStripHeight();
-            return (
-              <div key={f.id}>
-                <p className="trends__part">{fieldSummary(pointShots, f)}</p>
-                <svg className="trends__svg" width={W} height={h} viewBox={`0 0 ${W} ${h}`}>
-                  <StripRows
-                    fields={[f]}
-                    shots={pointShots}
-                    xs={xs}
-                    width={W}
-                    gutter={GUTTER}
-                    padRight={PAD_R}
-                    ticks={ticks}
-                    cursorX={selected ? X(selected.shot.date) : null}
-                    selectedId={selected ? selected.shot.id : null}
-                    labelled={false}
-                  />
-                </svg>
-              </div>
-            );
-          })}
         </div>
       </div>
+      {strips.map((f) => (
+        <FieldChart
+          key={f.id}
+          field={f}
+          shots={pointShots}
+          xs={xs}
+          width={W}
+          ticks={ticks}
+          today={today}
+          held={pick.of(f.id)}
+          markedId={pick.id}
+          onOpen={onOpen}
+          summaryClass="trends__part"
+        />
+      ))}
       {/* Hints under a chart match the site chart's: small and muted. */}
       {!keyed && (
         <p className="trends__basis">
@@ -756,13 +746,92 @@ const OffDaysCard: React.FC<{ shots: ShotEntry[]; tracking: boolean }> = ({
   );
 };
 
-/* ------------------------------------------------- fields, without a rhythm */
+/* --------------------------------------------------- bleeding and cramping */
 
-const FIELDS_PAD_T = 4;
+/**
+ * Bleeding or cramping by shot: its sentence, its own room for a callout, and
+ * its bars, a slider of their own. It used to share one with the timing dots
+ * above it, so a tap on a bar answered with the shot's timing at the top of the
+ * card (Alec, 2026-12-25).
+ */
+const FieldChart: React.FC<{
+  field: OptionalFieldDef;
+  /** In draw order, one per column; `xs[i]` is where shot `i` sits. */
+  shots: ShotEntry[];
+  xs: readonly number[];
+  width: number;
+  ticks: readonly { x: number; label: string }[];
+  today: string;
+  held: HeldPick;
+  /** The shot picked anywhere on the card, marked here with a line. */
+  markedId: string | null;
+  onOpen: OpenShot;
+  /** A card's headline, or the smaller line above a chart further down one. */
+  summaryClass: "trends__headline" | "trends__part";
+}> = ({ field, shots, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
+  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held);
+  const selected = index >= 0 ? shots[index] : null;
+  const marked = shots.findIndex((s) => s.id === markedId);
+  const callout = (s: ShotEntry) => fieldsCallout(s, [field], today);
+  const H = unlabelledStripHeight();
+  return (
+    <div className="fieldchart">
+      <p className={summaryClass}>{fieldSummary(shots, field)}</p>
+      <PinLane
+        W={width}
+        testId={`${field.id}-callout`}
+        hint={SHOT_HINT}
+        reserve={{ texts: shots.map(callout), see: true }}
+        pick={
+          selected && {
+            cx: xs[index],
+            text: callout(selected),
+            onOpen: (el) => onOpen(selected.id, el),
+          }
+        }
+      />
+      <svg
+        className="trends__chart"
+        width={width}
+        height={H}
+        viewBox={`0 0 ${width} ${H}`}
+        {...scrubProps((clientX, el) => {
+          const near = pickNearest(xs, width, clientX, el);
+          if (near === null) return null;
+          // A day's shots share one spot: answer for the tallest bar, which is
+          // the one you can see, or the day's first when none was answered.
+          const level = (i: number) => fieldLevel(shots[i], field) ?? -1;
+          return xs.reduce(
+            (best, x, i) => (x === xs[near] && level(i) > level(best) ? i : best),
+            near,
+          );
+        })}
+        aria-label={`${field.chartName} by shot. Use the arrow keys to move between shots.`}
+        aria-valuemin={1}
+        aria-valuemax={shots.length}
+        aria-valuenow={selected ? index + 1 : shots.length}
+        aria-valuetext={selected ? callout(selected) : "No shot selected"}
+      >
+        <StripRows
+          fields={[field]}
+          shots={shots}
+          xs={xs}
+          width={width}
+          gutter={GUTTER}
+          padRight={PAD_R}
+          ticks={ticks}
+          cursorX={marked >= 0 ? xs[marked] : null}
+          selectedId={selected?.id ?? null}
+          labelled={false}
+        />
+      </svg>
+    </div>
+  );
+};
 
 /**
  * Bleeding and cramping by shot, for someone not tracking a rhythm: the same
- * strips as under the timing dots, one column per shot, on a card of their own.
+ * charts as under the timing dots, one column per shot, on a card of their own.
  */
 const FieldsCard: React.FC<{
   shots: ShotEntry[];
@@ -771,11 +840,11 @@ const FieldsCard: React.FC<{
   onOpen: OpenShot;
 }> = ({ shots, fields, today, onOpen }) => {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
-  const { index, props: scrubProps, clear } = useScrub(shots.map((s) => s.id));
-  const cardRef = useRef<HTMLElement | null>(null);
-  useDismiss(cardRef, index >= 0, clear);
-  if (fields.length === 0 || shots.length === 0) return null;
   const strips = answeredFields(shots, fields);
+  const pick = useCardPick(strips.map((f) => f.id));
+  const cardRef = useRef<HTMLElement | null>(null);
+  useDismiss(cardRef, pick.id !== null, pick.clear);
+  if (fields.length === 0 || shots.length === 0) return null;
   const waiting = fields.filter((f) => !strips.includes(f));
   if (strips.length === 0) {
     return (
@@ -794,59 +863,25 @@ const FieldsCard: React.FC<{
   const X = (iso: string) => GUTTER + 8 + ((at(iso) - x0) / span) * plotW;
   const xs = shots.map((s) => X(s.date));
   const ticks = monthTicks(x0, x1, (t) => GUTTER + 8 + ((t - x0) / span) * plotW);
-  const H = stripsHeight(strips.length) + FIELDS_PAD_T;
-  const selected = index >= 0 ? shots[index] : null;
-  const callout = (s: ShotEntry) => fieldsCallout(s, strips, today);
-  const names = strips
-    .map((f, i) => (i === 0 ? f.chartName : f.chartName.toLowerCase()))
-    .join(" and ");
 
   return (
     <section className="trends__card" ref={cardRef}>
-      <p className="trends__headline">
-        {strips.map((f) => fieldSummary(shots, f)).filter(Boolean).join(" ")}
-      </p>
-      <PinLane
-        W={W}
-        testId="fields-callout"
-        hint="Tap or drag along the chart to see a particular shot."
-        reserve={{ texts: shots.map(callout), see: true }}
-        pick={
-          selected && {
-            cx: X(selected.date),
-            text: callout(selected),
-            onOpen: (el) => onOpen(selected.id, el),
-          }
-        }
-      />
-      <div ref={wrapRef} className="trends__plot trends__plot--laned">
-        <svg
-          className="trends__chart"
-          width={W}
-          height={H}
-          viewBox={`0 0 ${W} ${H}`}
-          {...scrubProps((clientX, el) => pickNearest(xs, W, clientX, el))}
-          aria-label={`${names} by shot. Use the arrow keys to move between shots.`}
-          aria-valuemin={1}
-          aria-valuemax={shots.length}
-          aria-valuenow={selected ? index + 1 : shots.length}
-          aria-valuetext={selected ? callout(selected) : "No shot selected"}
-        >
-          <g transform={`translate(0 ${FIELDS_PAD_T})`}>
-            <StripRows
-              fields={strips}
-              shots={shots}
-              xs={xs}
-              width={W}
-              gutter={GUTTER}
-              padRight={PAD_R}
-              ticks={ticks}
-              cursorX={selected ? X(selected.date) : null}
-              selectedId={selected ? selected.id : null}
-              labelled
-            />
-          </g>
-        </svg>
+      <div ref={wrapRef}>
+        {strips.map((f) => (
+          <FieldChart
+            key={f.id}
+            field={f}
+            shots={shots}
+            xs={xs}
+            width={W}
+            ticks={ticks}
+            today={today}
+            held={pick.of(f.id)}
+            markedId={pick.id}
+            onOpen={onOpen}
+            summaryClass="trends__headline"
+          />
+        ))}
       </div>
       {waiting.length > 0 && <p className="trends__basis">{waitingLine(waiting)}</p>}
     </section>

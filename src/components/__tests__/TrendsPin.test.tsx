@@ -74,3 +74,39 @@ describe("PinLane — room for the hint", () => {
     }
   });
 });
+
+describe("PinLane — a callout open while its lane changes height", () => {
+  // Turning the phone unwraps a long callout, so the lane shrinks. Placed for
+  // the old height, the callout hung over the boxes under it.
+  it("places it again for the new height", () => {
+    const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    let textH = 60;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => textH });
+    const laneH = () => parseFloat(document.querySelector<HTMLElement>(".pin__lane")!.style.height || "0");
+    try {
+      const at = (W: number) => (
+        <PinLane
+          W={W}
+          hint="Hint"
+          testId="t"
+          reserve={{ texts: ["Left stomach: 2 shots."], chart: () => null }}
+          pick={{
+            cx: 0,
+            text: "Left stomach: 2 shots.",
+            // Just above whatever the lane ends at now.
+            rest: (_left, _w, h) => ({ top: laneH() - h - 10, height: h }),
+          }}
+        />
+      );
+      const { container, rerender } = render(at(300));
+      const top = () => container.querySelector<HTMLElement>(".pin")!.style.top;
+      expect(top()).toBe("4px");
+      textH = 32;
+      rerender(at(600));
+      expect(laneH()).toBe(46);
+      expect(top()).toBe("4px");
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", offset);
+    }
+  });
+});
