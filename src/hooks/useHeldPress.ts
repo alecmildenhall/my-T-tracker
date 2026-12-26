@@ -27,6 +27,9 @@ import { MIN_SWIPE_PX } from "./useSwipeBack";
  *  takes 30 to 50 ms. */
 export const NO_CLICK_MS = 150;
 
+/** How much later than that a click can still belong to the same touch. */
+const LATE_CLICK_MS = 500;
+
 /** How long a tab stays lit after a lift that chose nothing. */
 const LET_GO_MS = 300;
 
@@ -51,6 +54,24 @@ function choosesTab(press: Press<unknown>, e: PointerEvent): boolean {
     e.clientY < box.bottom &&
     Math.hypot(e.clientX - press.x, e.clientY - press.y) < MIN_SWIPE_PX
   );
+}
+
+/** Drops this touch's click if it comes after all. The page has moved by now, so
+ *  it would press whatever is under the finger. Ends at the next touch. */
+function dropLateClick() {
+  const done = () => {
+    clearTimeout(timer);
+    window.removeEventListener("click", drop, true);
+    window.removeEventListener("pointerdown", done, true);
+  };
+  const drop = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    done();
+  };
+  const timer = setTimeout(done, LATE_CLICK_MS);
+  window.addEventListener("click", drop, true);
+  window.addEventListener("pointerdown", done, true);
 }
 
 /** Returns the props to spread on each tab's button. */
@@ -82,6 +103,7 @@ export function useHeldPress<Id>(onSelect: (id: Id) => void) {
             if (document.activeElement !== document.body)
               handOffFocus(press.tab);
             select(press.id);
+            dropLateClick();
           }, NO_CLICK_MS)
         : setTimeout(letGo, LET_GO_MS);
     };

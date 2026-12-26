@@ -197,6 +197,31 @@ describe.each([
       expect(held(tab)).toBe(true);
     });
 
+    it("ignores that touch's tap if it comes late, wherever it lands", () => {
+      const { tab } = setup();
+      place(tab);
+      const pressed = vi.fn();
+      const button = document.createElement("button");
+      button.addEventListener("click", pressed);
+      document.body.append(button);
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      wait();
+      fireEvent.click(button);
+      expect(pressed).not.toHaveBeenCalled();
+      // Only that one, and never a new touch's.
+      fireEvent.click(button);
+      expect(pressed).toHaveBeenCalledTimes(1);
+
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      wait();
+      fireEvent.pointerDown(button, finger);
+      fireEvent.click(button);
+      expect(pressed).toHaveBeenCalledTimes(2);
+      button.remove();
+    });
+
     it("does not switch back after a tap and then another tab", () => {
       const { tab, otherTab } = setup();
       place(tab);
