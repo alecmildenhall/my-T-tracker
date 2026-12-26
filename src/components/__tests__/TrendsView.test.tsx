@@ -53,6 +53,13 @@ const Harness = ({
 };
 
 const slider = () => screen.getByRole("slider", { name: /timing/i });
+/** Where a mark is drawn, whichever shape it is: a circle, or a diamond. */
+const middle = (mark: Element) => {
+  const n = (name: string) => Number(mark.getAttribute(name));
+  return mark.tagName === "rect"
+    ? { x: n("x") + n("width") / 2, y: n("y") + n("height") / 2 }
+    : { x: n("cx"), y: n("cy") };
+};
 /** The callout's button: its name is the callout's text, then "See this shot". */
 const seeShot = () => screen.getByRole("button", { name: /See this shot$/ });
 
@@ -802,7 +809,7 @@ describe("TrendsView — two shots on one spot", () => {
       fireEvent.keyDown(s, { key: "End" });
       if (back === "1") fireEvent.keyDown(s, { key: "ArrowLeft" });
       const on = s.querySelector(".trends__dot--on")!;
-      return { now: s.getAttribute("aria-valuenow"), x: Number(on.getAttribute("cx")), y: Number(on.getAttribute("cy")) };
+      return { now: s.getAttribute("aria-valuenow"), ...middle(on) };
     });
     expect(spots.map((p) => p.now)).toEqual(["2", "3"]);
     for (const { now, x, y } of [...spots, spots[0]]) {
@@ -827,7 +834,7 @@ describe("TrendsView — two shots on one spot", () => {
       left: 0, top: 100, right: width, bottom: 400, width, height: 300, x: 0, y: 100, toJSON: () => ({}),
     });
     fireEvent.keyDown(s, { key: "End" });
-    const x = Number(s.querySelector(".trends__dot--on")!.getAttribute("cx"));
+    const { x } = middle(s.querySelector(".trends__dot--on")!);
     fireEvent.pointerDown(s, { clientX: x, clientY: 380, pointerId: 1 });
     expect(s).toHaveAttribute("aria-valuenow", "2");
     // Among the dots, height still tells the two apart.
@@ -860,9 +867,9 @@ describe("TrendsView — two shots on one spot", () => {
     if (back !== null) fireEvent.keyDown(s, { key: "End" });
     if (back) fireEvent.keyDown(s, { key: "ArrowLeft" });
     const dots = [...s.querySelectorAll(".trends__dot")];
-    const x = dots.map((d) => d.getAttribute("cx"));
+    const x = dots.map((d) => middle(d).x);
     const spot = x.find((v) => x.filter((o) => o === v).length === 2);
-    const stacked = dots.filter((d) => d.getAttribute("cx") === spot);
+    const stacked = dots.filter((d) => middle(d).x === spot);
     expect(stacked).toHaveLength(2);
     // SVG paints in document order, so the last one is what you see.
     expect(stacked[1]).toHaveAttribute("fill", "var(--felt-off)");
@@ -1761,6 +1768,75 @@ describe("TrendsView — charts measure their card after appearing late", () => 
       ).toHaveAttribute("width", "600");
     } finally {
       Object.defineProperty(Element.prototype, "clientWidth", desc);
+    }
+  });
+});
+
+describe("marks on the timing chart", () => {
+  const iso = (weeksAgo: number) =>
+    new Date(Date.UTC(2026, 11, 16) - weeksAgo * 7 * 86_400_000).toISOString().slice(0, 10);
+  const log = (weeks: number, felt: (weeksAgo: number) => ShotEntry["offDays"]): ShotEntry[] =>
+    Array.from({ length: weeks }, (_, i) => ({
+      id: `w${i}`, date: iso(i), plannedFor: iso(i), offDays: felt(i),
+    }));
+  const marks = () => [...slider().querySelectorAll(".trends__dot")];
+  const size = (m: Element) =>
+    m.tagName === "rect"
+      ? Number(m.getAttribute("width")) * Math.SQRT2
+      : 2 * Number(m.getAttribute("r"));
+
+  it("tells the three answers apart by shape, not only by color, and the key matches", () => {
+    render(<Harness shots={log(3, (i) => (["none", "right-before", undefined] as const)[i])} />);
+    const [unanswered, fine, off] = marks();
+    expect(fine.tagName).toBe("circle");
+    expect(fine).toHaveAttribute("fill", "var(--chart-fine)");
+    expect(off.tagName).toBe("rect");
+    expect(off.getAttribute("transform")).toMatch(/^rotate\(45 /);
+    expect(off).toHaveAttribute("fill", "var(--felt-off)");
+    // A ring: the card shows through the middle.
+    expect(unanswered.tagName).toBe("circle");
+    expect(unanswered).toHaveAttribute("fill", "var(--bg-card)");
+    const rings = slider().querySelectorAll(".trends__ring");
+    expect(rings).toHaveLength(1);
+    expect(middle(rings[0])).toEqual(middle(unanswered));
+    expect(rings[0]).toHaveAttribute("fill", "none");
+    expect(rings[0]).toHaveAttribute("stroke", "var(--not-answered)");
+    const key = (text: RegExp) =>
+      screen.getAllByText(text).map((el) => el.querySelector(".trends__swatch")).find(Boolean)!;
+    expect(key(/felt fine/)).toHaveAttribute("class", "trends__swatch");
+    expect(key(/felt off/)).toHaveClass("trends__swatch--diamond");
+    expect(key(/weren't answered/)).toHaveClass("trends__swatch--ring");
+  });
+
+  it("draws plain dots when nobody has answered about mood, since there is no key", () => {
+    render(<Harness shots={log(3, () => undefined)} />);
+    expect(marks().map((m) => [m.tagName, m.getAttribute("fill")])).toEqual(
+      Array(3).fill(["circle", "var(--chart-fine)"]),
+    );
+  });
+
+  it("keeps two years readable: felt off on top and bigger, and no edge cutting into neighbors", () => {
+    render(<Harness shots={log(104, (i) => (i % 5 === 2 ? "right-before" : i % 7 === 3 ? undefined : "none"))} />);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    const all = marks();
+    expect(all).toHaveLength(104);
+    const off = all.filter((m) => m.tagName === "rect");
+    const rest = all.filter((m) => m.tagName !== "rect");
+    // SVG paints in document order.
+    expect(all.slice(-off.length)).toEqual(off);
+    for (const d of rest) expect(d).toHaveAttribute("stroke-width", "0");
+    expect(Math.min(...off.map(size))).toBeGreaterThan(1.5 * Math.max(...rest.map(size)));
+  });
+
+  it("rings the picked mark in the text color, whatever its shape", () => {
+    render(<Harness shots={log(3, (i) => (["none", "right-before", undefined] as const)[i])} />);
+    for (const [key, tag] of [["End", "circle"], ["ArrowLeft", "rect"], ["ArrowLeft", "circle"]]) {
+      fireEvent.keyDown(slider(), { key });
+      const on = slider().querySelectorAll(".trends__dot--on");
+      expect(on).toHaveLength(1);
+      expect(on[0].tagName).toBe(tag);
+      // The class sets the color, so no color of its own may be in the way.
+      expect(marks().at(-1)).toBe(on[0]);
     }
   });
 });

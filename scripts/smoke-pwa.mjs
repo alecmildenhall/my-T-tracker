@@ -266,12 +266,57 @@ export async function checkLargeText(browser, url) {
       await context.close();
     }
   });
+  await guard("phone text size", problems, async () => {
+    // An iPhone's own text size setting, faked: Chrome doesn't have it.
+    const { context, page } = await openWithShots(browser, url, { width: 390, height: 844 }, () => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...asked) =>
+        /touch-callout|apple-system-body/.test(asked.join()) || supports(...asked);
+      const sheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [sheet];
+      window.phoneText = (px) =>
+        sheet.replaceSync(`[data-text-size] { font-size: ${px}px !important; }`);
+      window.phoneText(17);
+    });
+    const bar = () =>
+      page.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.cssText = "position: absolute; height: var(--tabbar-room)";
+        document.body.append(probe);
+        const room = probe.offsetHeight;
+        probe.remove();
+        return { room, height: document.querySelector(".tabbar").offsetHeight };
+      });
+    const rootSize = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    if ((await rootSize()) !== "16px")
+      problems.push(`phone text size: the usual setting changed the text to ${await rootSize()}`);
+    const usual = await bar();
+    for (const [px, want] of [[23, 21.6], [34, 32], [14, 14.4]]) {
+      await page.evaluate((size) => window.phoneText(size), px);
+      await page
+        .waitForFunction(
+          (w) => Math.abs(parseFloat(getComputedStyle(document.documentElement).fontSize) - w) < 0.1,
+          want,
+          { timeout: TIMEOUT },
+        )
+        .catch(async () =>
+          problems.push(`phone text size: ${px}px on the phone gave ${await rootSize()}, not ${want}px`),
+        );
+      const { room, height } = await bar();
+      if (room < height)
+        problems.push(`phone text size: the tab bar is ${height}px at ${px}px, but only ${room}px is kept clear`);
+      if (height > usual.height * 1.4)
+        problems.push(`phone text size: the tab bar grew from ${usual.height}px to ${height}px`);
+    }
+    await context.close();
+  });
   return problems;
 }
 
 /** Enough logged to draw every chart, on a weekly schedule. */
-async function openWithShots(browser, url, viewport) {
+async function openWithShots(browser, url, viewport, before = () => {}) {
   const context = await browser.newContext({ viewport });
+  await context.addInitScript(before);
   const day = (ago) =>
     new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
   const offDays = ["right-after", "here-and-there", "right-before", "most-of-the-time"];
