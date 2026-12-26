@@ -8,6 +8,7 @@ import {
   measureSentence,
   siteHeadline,
   siteOf,
+  siteReadout,
   siteStats,
   sitePlaces,
   sitesUsed,
@@ -407,5 +408,108 @@ describe("dose", () => {
     // A non-breaking space keeps "50 mg" together when the callout wraps.
     expect(doseReadout(shot("2026-12-09", { doseMg: 50 }), TODAY)).toBe("Dec 9: dose was 50\u00a0mg.");
     expect(doseReadout(shot("2026-12-09"), TODAY)).toBe("Dec 9: no dose entered.");
+  });
+});
+
+describe("siteReadout", () => {
+  const settled = { afterSoreness: "none", afterLump: false } as const;
+  const read = (shots: ShotEntry[], key: string, ids = ["pain", "lump", "sore"]) => {
+    const site = sitePlaces(shots)
+      .flatMap((p) => p.sites)
+      .find((s) => s.key === key)!;
+    return siteReadout(shots, site, SITE_MEASURES.filter((m) => ids.includes(m.id)));
+  };
+  // Alec's two shots (2026-12-25): the answers given on the second shot's form
+  // are about the first.
+  const two = [
+    at("2026-12-17", "right", "stomach", { pain: "mild", ...settled }),
+    at("2026-12-24", "left", "stomach", { pain: "mild" }),
+  ];
+
+  it("leaves out lumps and soreness for the latest shot, which can't have them yet", () => {
+    expect(read(two, "left stomach")).toBe(
+      "Left stomach: no shots had moderate or severe pain.",
+    );
+    expect(read(two, "right stomach")).toBe(
+      "Right stomach: no shots had moderate or severe pain, left a lump or were sore for days.",
+    );
+  });
+
+  it("says there are no answers yet when that leaves nothing", () => {
+    expect(read(two, "left stomach", ["lump", "sore"])).toBe("Left stomach: no answers yet.");
+  });
+
+  it("still says not answered when a later shot's form did ask", () => {
+    const shots = [
+      at("2026-12-03", "left", "stomach", { pain: "mild" }),
+      at("2026-12-10", "right", "stomach", { pain: "mild", ...settled }),
+      at("2026-12-17", "left", "stomach"),
+    ];
+    expect(read(shots, "left stomach")).toBe(
+      "Left stomach: no shots had moderate or severe pain. No answer for lumps or soreness.",
+    );
+  });
+
+  it("says not answered for pain on the latest shot, since its own form asked", () => {
+    const shots = [two[0], at("2026-12-24", "left", "stomach")];
+    expect(read(shots, "left stomach", ["pain"])).toBe(
+      "Left stomach: no answer for pain.",
+    );
+  });
+
+  it("leaves them out for a shot with another the same day, which no form asks about", () => {
+    const shots = [
+      at("2026-12-10", "right", "thigh", { pain: "mild", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "mild", time: "09:00" }),
+      at("2026-12-17", "right", "stomach", { pain: "mild", time: "21:00" }),
+    ];
+    expect(read(shots, "left stomach")).toBe("Left stomach: no shots had moderate or severe pain.");
+    expect(read(shots, "right stomach")).toBe("Right stomach: no shots had moderate or severe pain.");
+  });
+
+  it("leaves them out when the next shot came a day or two later, too soon to be asked", () => {
+    const logged = (next: string) => [
+      at("2026-12-10", "right", "thigh", { pain: "mild", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "mild" }),
+      at(next, "right", "stomach", { pain: "mild" }),
+    ];
+    expect(read(logged("2026-12-19"), "left stomach", ["lump"])).toBe("Left stomach: no answers yet.");
+    expect(read(logged("2026-12-20"), "left stomach", ["lump"])).toBe("Left stomach: no answer for lumps.");
+  });
+
+  it("gives each count its own sentence, and what no shot had last", () => {
+    const shots = [
+      at("2026-12-03", "left", "stomach", { pain: "severe", siteBleed: "none", ...settled }),
+      at("2026-12-10", "left", "stomach", { pain: "mild", siteBleed: "more", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "severe", siteBleed: "none", afterLump: false, afterSoreness: "week-plus" }),
+      at("2026-12-24", "right", "stomach", { pain: "mild" }),
+    ];
+    expect(read(shots, "left stomach", ["pain", "bled", "lump", "sore"])).toBe(
+      "Left stomach: 2 of 3 shots had moderate or severe pain. 1 of 3 bled more than a drop. 1 of 3 were sore for days. No shots left a lump.",
+    );
+  });
+
+  it("joins two answers with and only when they are about the same shots", () => {
+    const pair = (a: Partial<ShotEntry>, b: Partial<ShotEntry>) => [
+      at("2026-12-03", "left", "stomach", a),
+      at("2026-12-10", "left", "stomach", b),
+    ];
+    const ids = ["pain", "bled"];
+    expect(
+      read(pair({ pain: "severe", siteBleed: "more" }, { pain: "none", siteBleed: "none" }), "left stomach", ids),
+    ).toBe("Left stomach: 1 of 2 shots had moderate or severe pain and bled more than a drop.");
+    // One shot each: "and" would claim a single shot did both.
+    expect(
+      read(pair({ pain: "severe", siteBleed: "none" }, { pain: "none", siteBleed: "more" }), "left stomach", ids),
+    ).toBe("Left stomach: 1 of 2 shots had moderate or severe pain. 1 of 2 bled more than a drop.");
+  });
+
+  it("finds the next shot even when it has no shot site", () => {
+    const shots = [
+      two[0],
+      at("2026-12-17", "left", "stomach", { pain: "mild" }),
+      shot("2026-12-24"),
+    ];
+    expect(read(shots, "left stomach", ["lump"])).toBe("Left stomach: no answer for lumps.");
   });
 });

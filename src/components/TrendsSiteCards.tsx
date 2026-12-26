@@ -18,6 +18,7 @@ import {
   siteChartId,
   siteCharts,
   siteOf,
+  siteReadout,
   siteStats,
   siteEmptySentence,
   siteHint,
@@ -26,7 +27,6 @@ import {
   type SiteMeasure,
   type SitePlace,
 } from "../utils/trendsSites";
-import { countOfShots } from "../utils/trends";
 
 /** Room for a column, so a label never breaks inside a word: "Right", or the
  *  wider "No position". */
@@ -269,16 +269,10 @@ export const SiteCompareCard: React.FC<{ shots: ShotEntry[] }> = ({ shots }) => 
   const sel = sites.find((s) => s.key === picked) ?? null;
   const statsOf = (site: SiteColumn, among: readonly SiteMeasure[]) =>
     among.map((m) => ({ m, st: siteStats(sited, site.key, m) }));
+  // Every shot, not only those with a site: whether a shot's lump was asked
+  // about depends on the one logged after it.
   const text = (site: SiteColumn, among: readonly SiteMeasure[]) =>
-    `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ` +
-    statsOf(site, among)
-      .map(({ m, st }) =>
-        st.total
-          ? `${m.label.toLowerCase()} ${countOfShots(st.yes, st.total)}`
-          : `${m.label.toLowerCase()} not answered`,
-      )
-      .join(", ") +
-    ".";
+    siteReadout(shots, site, among);
 
   const lines = linesOf(places, laneW);
   const widest = Math.max(...lines.map(columnsIn));

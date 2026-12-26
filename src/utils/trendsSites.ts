@@ -299,6 +299,66 @@ const headlineNoun = (m: SiteMeasure) => m.headline ?? m.noun;
 
 const capitalize = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
+/** Whether a question could have been answered for a shot at this site. Pain
+ *  and bleeding always could. Lumps and soreness come with the NEXT shot's form,
+ *  so not for the latest shot, nor one followed too soon to tell. */
+function couldAnswer(shots: readonly ShotEntry[], key: string, m: SiteMeasure): boolean {
+  return (
+    asksWhenLogged(m) ||
+    settlingWasAsked(
+      shots.filter((s) => siteOf(s)?.key === key),
+      shots,
+    )
+  );
+}
+
+/**
+ * What tapping a site says, in sentences (Alec, 2026-12-25): "Right stomach: 2
+ * of 3 shots had moderate or severe pain. No shots left a lump." Counts come
+ * first, then what no shot had, then what has no answer.
+ *
+ * Answers share a sentence only when they are about the very same shots: "1 of
+ * 2 shots had pain and bled" would otherwise claim one shot did both.
+ *
+ * A question that couldn't have been answered yet is left out: "not answered"
+ * read as a lost answer, and explaining when it will be asked was too long.
+ */
+export function siteReadout(
+  shots: readonly ShotEntry[],
+  site: SiteColumn,
+  among: readonly SiteMeasure[],
+): string {
+  const here = shots.filter((s) => siteOf(s)?.key === site.key);
+  const counted = new Map<string, { ms: SiteMeasure[]; st: SiteStat }>();
+  const none: SiteMeasure[] = [];
+  const unanswered: SiteMeasure[] = [];
+  for (const m of among) {
+    const st = siteStats(shots, site.key, m);
+    if (st.total === 0) {
+      if (couldAnswer(shots, site.key, m)) unanswered.push(m);
+    } else if (st.yes === 0) {
+      none.push(m);
+    } else {
+      const same = here.map((s) => (m.answered(s) ? (m.counts(s) ? "y" : "n") : "-")).join("");
+      const group = counted.get(same);
+      if (group) group.ms.push(m);
+      else counted.set(same, { ms: [m], st });
+    }
+  }
+  const sentences = [...counted.values()].map(({ ms, st: { yes, total } }, i) => {
+    // "shots" is said once: "2 of 3 shots had ... 1 of 3 bled ..."
+    const count = i === 0 ? countOfShots(yes, total) : `${yes} of ${total}`;
+    return `${count} ${listJoin(ms.map((m) => m.verb(total !== 1)))}`;
+  });
+  if (none.length) sentences.push(`no shots ${listJoin(none.map((m) => m.verb(true)), "or")}`);
+  if (unanswered.length) {
+    sentences.push(`no answer for ${listJoin(unanswered.map((m) => m.noun), "or")}`);
+  }
+  if (sentences.length === 0) sentences.push("no answers yet");
+  const said = sentences.map((t, i) => (i === 0 ? t : capitalize(t))).join(". ");
+  return `${capitalize(site.label)}${site.noPosition ? " with no position" : ""}: ${said}.`;
+}
+
 /** With no answers at all: the chart or charts that will appear, and what to
  *  fill in to get them. Also said above one empty chart of the two. */
 export function siteEmptySentence(needsSite: boolean, offered: readonly SiteMeasure[]): string {
