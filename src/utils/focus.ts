@@ -97,13 +97,41 @@ export function handOffFocus(
     const el = resolve(candidate);
     if (!isPlausible(el)) continue;
 
-    el.focus();
-
-    // The verification that makes this worth centralising. `focus()` has no
-    // return value and throws nothing, so a target that silently refused is
-    // indistinguishable from one that accepted — unless you look. Sites that
-    // didn't look are how focus reached <body> from three different controls.
-    if (document.activeElement === el) return el;
+    if (tryFocus(el)) return el;
   }
   return null;
+}
+
+function tryFocus(el: FocusableElement, options?: FocusOptions): boolean {
+  el.focus(options);
+
+  // The verification that makes this worth centralising. `focus()` has no
+  // return value and throws nothing, so a target that silently refused is
+  // indistinguishable from one that accepted — unless you look. Sites that
+  // didn't look are how focus reached <body> from three different controls.
+  return document.activeElement === el;
+}
+
+/** Where an element is on the screen, to compare in {@link handBackFocus}. */
+export const topOf = (target: FocusTarget): number | null =>
+  resolve(target)?.getBoundingClientRect().top ?? null;
+
+/**
+ * Give focus back to the control that had it before a dialog opened, else to
+ * `fallback`.
+ *
+ * `topBefore` is where the control was then. If it is still there, the page
+ * stays put: the person was just looking at it. Without this, the page moved a
+ * little on closing the log form, to bring a button that was already on screen
+ * clear of the tab bar (`scroll-padding-bottom` in styles.css).
+ */
+export function handBackFocus(
+  target: FocusTarget,
+  topBefore: number | null,
+  fallback: FocusTarget,
+): FocusableElement | null {
+  const el = resolve(target);
+  if (isPlausible(el) && tryFocus(el, { preventScroll: topOf(el) === topBefore }))
+    return el;
+  return handOffFocus(fallback);
 }

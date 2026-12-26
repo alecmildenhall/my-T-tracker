@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { useBackToClose } from "../hooks/useBackToClose";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { syncModality } from "../utils/dialogStack";
-import { handOffFocus } from "../utils/focus";
+import { handBackFocus, handOffFocus, topOf } from "../utils/focus";
 import { tabbablesIn } from "../utils/tabbing";
 
 interface ModalProps {
@@ -132,6 +132,7 @@ export const Modal: React.FC<ModalProps> = ({
     // whatever had focus) is captured now, at open, so the cleanup doesn't read
     // a ref that may have changed.
     const restoreTarget = restoreFocusRef?.current ?? previouslyFocused;
+    const restoreTop = topOf(restoreTarget);
     const fallbackTarget = fallbackFocusRef?.current ?? null;
 
     // Everything stack-scoped — `inert` on `#root`, `inert` on any dialog now
@@ -170,8 +171,8 @@ export const Modal: React.FC<ModalProps> = ({
       // The opener, then a logical location if it is gone — a confirm dialog
       // routinely deletes the row that opened it, and on Safari the "opener" is
       // often <body> to begin with, since tapping a <button> there doesn't focus
-      // it. handOffFocus skips both cases and verifies the result.
-      handOffFocus(restoreTarget, fallbackTarget);
+      // it. handBackFocus skips both cases and verifies the result.
+      handBackFocus(restoreTarget, restoreTop, fallbackTarget);
     };
     // Mount/unmount only — the refs are read at open and close respectively.
     // eslint-disable-next-line react-hooks/exhaustive-deps
