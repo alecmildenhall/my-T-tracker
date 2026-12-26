@@ -79,6 +79,7 @@ export const PinLane: React.FC<{
   pick: Pick | null;
 }> = ({ laneRef, W, hint = "", testId, reserve, pick }) => {
   const measure = useRef<HTMLDivElement | null>(null);
+  const hintSize = useRef<HTMLDivElement | null>(null);
   const hintRef = useRef<HTMLSpanElement | null>(null);
   const [covered, setCovered] = useState(false);
   // The callout is placed before the lane is sized, since a child's effects run
@@ -124,7 +125,11 @@ export const PinLane: React.FC<{
         room = Math.max(0, Math.min(...bars.map(barTop)) - plotTop);
       }
     }
-    const tallest = r.chart ? tallestText + 14 - room : tallestText + 4;
+    const tallest = Math.max(
+      // Larger text can wrap the hint onto more lines than any callout.
+      hintSize.current?.offsetHeight ?? 0,
+      r.chart ? tallestText + 14 - room : tallestText + 4,
+    );
     // Set on the element, like the callout's own placement: no render round
     // trip, so the lane is never painted at the wrong height.
     if (lane.current) {
@@ -132,7 +137,7 @@ export const PinLane: React.FC<{
       lane.current.style.height = `${height}px`;
       placeAgain.current?.();
     }
-  }, [W, key]);
+  }, [W, key, hint]);
 
   // Bar charts keep the hint unless the placed callout overlaps it: measured
   // after placement, never predicted from bar heights.
@@ -140,10 +145,21 @@ export const PinLane: React.FC<{
     setCovered(overlaps(box, hintRef.current));
   };
 
+  const line = reserve && !reserve.chart;
+
   // The measuring copies sit outside the live region, so they are never part
   // of what it says, and out of the flow, so they take no room.
   return (
     <>
+      {reserve && (
+        <div
+          ref={hintSize}
+          className="pin__measure pin__measure--hint"
+          style={{ width: W }}
+          data-hint={hint}
+          aria-hidden="true"
+        />
+      )}
       {reserve && (
         <div ref={measure} className="pin__measure" aria-hidden="true">
           {reserve.texts.map((t) => (
@@ -164,8 +180,10 @@ export const PinLane: React.FC<{
       )}
       <div
         ref={setLane}
-        className={reserve && !reserve.chart ? "pin__lane pin__lane--line" : "pin__lane"}
-        aria-live="polite"
+        className={line ? "pin__lane pin__lane--line" : "pin__lane"}
+        // A line chart is a slider, and a slider says its own value: speaking
+        // the callout too said every shot twice. Bars have no such value.
+        aria-live={line ? undefined : "polite"}
         data-testid={testId}
       >
         {(!pick || pick.rest) && (

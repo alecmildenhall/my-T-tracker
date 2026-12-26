@@ -11,6 +11,7 @@ import { chromium, devices } from "playwright";
 
 const DISPLAY_KEY = "hrt-shot-tracker:v1:display";
 const SHOTS_KEY = "hrt-shot-tracker:v1:shots";
+const PROFILE_KEY = "hrt-shot-tracker:v1:profile";
 const TIMEOUT = 15_000;
 
 async function openControlled(context, url) {
@@ -221,6 +222,247 @@ export async function checkLargeText(browser, url) {
     await page.getByRole("button", { name: "Trends", exact: true }).click();
     await page.getByRole("tab", { name: "History", exact: true }).click();
     await inside("History");
+    await context.close();
+  });
+  await guard("large text", problems, async () => {
+    // The tabs and big titles grow less only where the phone's setting is
+    // followed. Someone who enlarges a browser's own text gets all of it.
+    const { context: c, page: p } = await openWithShots(browser, url, { width: 390, height: 844 });
+    const sizes = () =>
+      p.evaluate(() =>
+        [".tab", ".greeting"].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)),
+      );
+    const usual = await sizes();
+    await p.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const large = await sizes();
+    if (large.some((px, i) => px < usual[i] * 1.99))
+      problems.push(`large text: at 200% the tabs and greeting went from ${usual} to only ${large}`);
+    // A long greeting can fill the page on a computer, and its wavy line with it.
+    await p.setViewportSize({ width: 1280, height: 844 });
+    const [line, room] = await p.evaluate(() => [
+      document.querySelector(".title-wave__line path").getBBox().width,
+      document.querySelector(".title-wave").parentElement.clientWidth,
+    ]);
+    if (line < room) problems.push(`large text: the line under a title is ${line}px of a possible ${room}px`);
+    await c.close();
+    for (const [width, size] of [[320, 130], [390, 200], [320, 200]]) {
+      const { context, page } = await openWithShots(browser, url, { width, height: 844 });
+      const at = `at ${width} wide with ${size}% text`;
+      await page.addStyleTag({ content: `html { font-size: ${size}% !important; }` });
+      for (const tab of ["Home", "Trends", "Settings"]) {
+        await page.locator(".tab", { hasText: tab }).click();
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (wide > width) problems.push(`large text: ${tab} is ${wide} wide ${at}`);
+        if (tab !== "Trends") continue;
+        // Neighbors in a chart's card, by the text they really paint.
+        const over = await page.locator(".trends__card").evaluateAll((cards) => {
+          const box = (el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect();
+          };
+          return cards.flatMap((card) => {
+            const bad = [];
+            const hint = card.querySelector(".trends__hint");
+            const headline = card.querySelector(".trends__headline");
+            const plot = card.querySelector(".sitebars, .trends__chart, svg");
+            if (hint && headline && box(hint).top < box(headline).bottom - 1)
+              bad.push(`"${hint.textContent}" is over the sentence above it`);
+            if (hint && plot && box(hint).bottom > plot.getBoundingClientRect().top + 1)
+              bad.push(`"${hint.textContent}" is over the chart`);
+            const edge = card.getBoundingClientRect().right;
+            for (const el of card.querySelectorAll(".sitebars__group"))
+              if (el.getBoundingClientRect().right > edge)
+                bad.push(`"${el.textContent}" is outside its card`);
+            const labels = [...card.querySelectorAll(".sitebars__label")];
+            for (const l of labels)
+              if (box(l).width > l.getBoundingClientRect().width + 1)
+                bad.push(`"${l.textContent}" runs past its column`);
+            return bad;
+          });
+        });
+        for (const what of over) problems.push(`large text: ${what} ${at}`);
+        // Columns on a second line, picked at full height: the callout rests above
+        // the bar and has to fit under the names on the line before.
+        const answers = page.locator(".sitebars--answers .sitebars__group");
+        await answers.locator(".sitebars__bar").evaluateAll((bars) =>
+          bars.forEach((b) => b.style.setProperty("--h", "100%")),
+        );
+        if (!(await answers.count())) problems.push(`large text: found no mood chart ${at}`);
+        for (const answer of await answers.all()) {
+          await answer.click();
+          const hidden = await answer.evaluate((el) => {
+            const pin = document.querySelector(".pin .pin__box").getBoundingClientRect();
+            const line = el.getBoundingClientRect().top;
+            return [...document.querySelectorAll(".sitebars--answers .sitebars__label")]
+              .filter((l) => {
+                const range = document.createRange();
+                range.selectNodeContents(l);
+                const { top, bottom } = range.getBoundingClientRect();
+                return top < line && bottom > pin.top + 1;
+              })
+              .map((l) => l.textContent);
+          });
+          for (const name of hidden)
+            problems.push(`large text: a callout covers "${name}" ${at}`);
+        }
+      }
+      await context.close();
+    }
+  });
+  await guard("phone text size", problems, async () => {
+    // An iPhone's own text size setting, faked: Chrome doesn't have it.
+    const { context, page } = await openWithShots(browser, url, { width: 390, height: 844 }, () => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...asked) =>
+        /touch-callout|apple-system-body/.test(asked.join()) || supports(...asked);
+      const sheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [sheet];
+      window.phoneText = (px) =>
+        sheet.replaceSync(`[data-text-size] { font-size: ${px}px !important; }`);
+      window.phoneText(17);
+    });
+    const bar = () =>
+      page.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.cssText = "position: absolute; height: var(--tabbar-room)";
+        document.body.append(probe);
+        const room = probe.offsetHeight;
+        probe.remove();
+        return { room, height: document.querySelector(".tabbar").offsetHeight };
+      });
+    const rootSize = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    if ((await rootSize()) !== "16px")
+      problems.push(`phone text size: the usual setting changed the text to ${await rootSize()}`);
+    const usual = await bar();
+    for (const [px, want] of [[23, 21.6], [34, 32], [14, 14.4]]) {
+      await page.evaluate((size) => window.phoneText(size), px);
+      await page
+        .waitForFunction(
+          (w) => Math.abs(parseFloat(getComputedStyle(document.documentElement).fontSize) - w) < 0.1,
+          want,
+          { timeout: TIMEOUT },
+        )
+        .catch(async () =>
+          problems.push(`phone text size: ${px}px on the phone gave ${await rootSize()}, not ${want}px`),
+        );
+      const { room, height } = await bar();
+      if (room < height)
+        problems.push(`phone text size: the tab bar is ${height}px at ${px}px, but only ${room}px is kept clear`);
+      if (height > usual.height * 1.4)
+        problems.push(`phone text size: the tab bar grew from ${usual.height}px to ${height}px`);
+    }
+    // Changed while a chart is on screen (Control Center can do it), the charts
+    // have to end up as they would if opened at that size.
+    await page.locator(".tab", { hasText: "Trends" }).click();
+    const layout = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".pin__lane, .sitebars__group")]
+          .map((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return `${el.className} ${Math.round(width)}x${Math.round(height)}`;
+          })
+          .join("\n"),
+      );
+    const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 250)));
+    for (const px of [34, 21, 17]) {
+      await page.locator("[role=slider]").first().focus();
+      await page.keyboard.press("End");
+      await page.evaluate((size) => window.phoneText(size), px);
+      await settle();
+      const over = await page.evaluate(() => {
+        const box = document.querySelector(".pin .pin__box").getBoundingClientRect();
+        const lane = document.querySelector(".pin__lane--line").getBoundingClientRect();
+        const leader = document.querySelector(".pin .pin__leader").getBoundingClientRect();
+        return { box: box.bottom - lane.bottom, leader: leader.bottom - lane.bottom };
+      });
+      if (over.box > 0) problems.push(`phone text size: at ${px}px the callout is ${over.box}px over the chart`);
+      if (Math.abs(over.leader) > 6)
+        problems.push(`phone text size: at ${px}px the callout's line ends ${over.leader}px from the chart`);
+      await page.keyboard.press("Escape");
+      await settle();
+      const live = await layout();
+      await page.locator(".tab", { hasText: "Home" }).click();
+      await page.locator(".tab", { hasText: "Trends" }).click();
+      await settle();
+      const fresh = await layout();
+      if (live !== fresh)
+        problems.push(`phone text size: Trends kept its old layout at ${px}px:\n${live}\nnot\n${fresh}`);
+    }
+    await context.close();
+  });
+  return problems;
+}
+
+/** Enough logged to draw every chart, on a weekly schedule. */
+async function openWithShots(browser, url, viewport, before = () => {}) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript(before);
+  const day = (ago) =>
+    new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const offDays = ["right-after", "here-and-there", "right-before", "most-of-the-time"];
+  const shots = [35, 28, 21, 14, 7].map((ago, i) => ({
+    id: `s${i}`,
+    date: day(ago),
+    plannedFor: day(ago),
+    doseMg: 50 + i,
+    injectionSite: i === 4 ? "stomach" : "thigh",
+    // Three columns for the thigh, one of them the widest: "No position".
+    injectionSitePosition: [undefined, "left", "right", "right"][i % 4],
+    pain: "moderate",
+    offDays: offDays[i % 4],
+  }));
+  const profile = {
+    firstRunDone: true,
+    scheduleMode: "grid",
+    shotDays: ["wednesday"],
+    intervalDays: 7,
+  };
+  await context.addInitScript(
+    (stored) => {
+      for (const [key, value] of stored) localStorage.setItem(key, value);
+    },
+    [
+      [SHOTS_KEY, JSON.stringify(shots)],
+      [PROFILE_KEY, JSON.stringify(profile)],
+    ],
+  );
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: "load" });
+  await logButton(page).waitFor({ timeout: TIMEOUT });
+  await page.evaluate(() => document.fonts.ready);
+  return { context, page };
+}
+
+/** Pressing Tab through a screen: the tab bar is pinned over the page, and must
+ *  never cover the control that has focus. */
+export async function checkKeyboard(browser, url) {
+  const problems = [];
+  await guard("keyboard", problems, async () => {
+    const { context, page } = await openWithShots(browser, url, { width: 390, height: 844 });
+    for (const tab of ["Home", "Settings"]) {
+      await page.locator(".tab", { hasText: tab }).click();
+      await page.locator(".skip-link").first().focus();
+      let stops = 0;
+      for (; stops < 100; stops++) {
+        await page.keyboard.press("Tab");
+        const at = await page.evaluate(() => {
+          const el = document.activeElement;
+          const bar = document.querySelector(".tabbar");
+          if (el === document.body || bar.contains(el)) return null;
+          // A radio or switch can be invisible, laid over what you see.
+          const shown = el.closest("label") ?? el;
+          return {
+            name: el.ariaLabel || shown.textContent || el.name,
+            under: shown.getBoundingClientRect().bottom - bar.getBoundingClientRect().top,
+          };
+        });
+        if (!at) break;
+        if (at.under > 0)
+          problems.push(`keyboard: the tab bar covers "${at.name}" on ${tab}`);
+      }
+      if (stops < 5) problems.push(`keyboard: only ${stops} stops on ${tab}`);
+    }
     await context.close();
   });
   return problems;

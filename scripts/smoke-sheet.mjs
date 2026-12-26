@@ -1,5 +1,5 @@
 // Opens and closes the log form on a phone, stops it partway, and fails if the
-// page above it has changed at all.
+// page above it has changed at all, or has moved once the form is gone.
 // Run through scripts/smoke-pages.mjs (npm run smoke).
 //
 // The page used to darken behind the form as it slid up, which drew a line
@@ -117,7 +117,26 @@ async function checkTheme(browser, url, colorScheme) {
   }
 
   const page = await open();
-  await page.getByRole("button", { name: "Log a shot" }).click();
+  // Pressed where it is, as a finger would: Playwright's own click can scroll the
+  // page first.
+  const press = async () => {
+    const spot = await page
+      .getByRole("button", { name: "Log a shot" })
+      .boundingBox();
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + 5);
+  };
+  // Closing gives focus back to the button. It used to nudge the page up too, to
+  // bring that button clear of the tab bar.
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  const at = await scrolled();
+  await press();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: TIMEOUT });
+  await page.waitForFunction(() => document.activeElement !== document.body);
+  if ((await scrolled()) !== at)
+    say("closed", `the page moved ${(await scrolled()) - at}px`);
+
+  await press();
   await page.waitForTimeout(600);
   // Once it is up, the form itself is what is there to read.
   if (!(await checkStrip(page, "open")).length)

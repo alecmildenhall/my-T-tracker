@@ -8,6 +8,7 @@ import { ProfileProvider } from "./context/ProfileContext";
 import { StorageHealthProvider } from "./context/StorageHealthContext";
 import { clearStaleOverlayEntry } from "./hooks/useBackToClose";
 import { askToKeepData } from "./utils/keepData";
+import { followPhoneTextSize } from "./utils/phoneTextSize";
 import { holdSafeTop } from "./utils/safeTop";
 import "./styles.css";
 
@@ -23,6 +24,7 @@ window.history.scrollRestoration = "manual";
 
 void askToKeepData();
 holdSafeTop();
+followPhoneTextSize();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

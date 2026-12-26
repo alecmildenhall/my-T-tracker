@@ -250,6 +250,24 @@ html {
   --safe-left: env(safe-area-inset-left, 0px);
   /* So a section scrolled to the top stops below the clock. */
   scroll-padding-top: var(--safe-top);
+  /* And a control reached with Tab stops above the tab bar, which is pinned over
+     the page and hid it. The bar's own height (.tabbar, .tab), and a little for
+     the focus ring. scripts/smoke-pwa.mjs tabs through to check. */
+  --tab-text: 0.68rem;
+  --title-text: 1.5rem;
+  --tabbar-room: calc(
+    max(52px, 25px + 0.6rem + 1.62 * var(--tab-text)) + 0.4rem + max(0.4rem, var(--safe-bottom)) + 8px
+  );
+  scroll-padding-bottom: var(--tabbar-room);
+}
+
+/* Following an iPhone's text size setting (phoneTextSize.ts), these grow less,
+   as in other iPhone apps: the tabs are always there, and a tall bar would
+   cover the page, and titles are large already. Only there: someone who
+   enlarges a browser's own text gets all of it (WCAG 1.4.4). */
+html[data-phone-text] {
+  --tab-text: min(0.68rem, 12.5px);
+  --title-text: min(1.5rem, 30px);
 }
 
 body {
@@ -462,6 +480,8 @@ body::before {
    and a class selector would out-specify it (the trap CLAUDE.md names). */
 .interval-field {
   display: flex;
+  /* Only ever at large text sizes, where one line pushed the page sideways. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
@@ -1149,6 +1169,9 @@ select {
 /* Settings + manage saved values */
 
 .settings {
+  /* Without this the auto margins size it to its content, and at large text
+     sizes its longest field pushed the page sideways. */
+  width: 100%;
   max-width: 640px;
   margin: 0 auto;
 }
@@ -1814,7 +1837,9 @@ select {
 
 .manage-row__actions {
   flex: 1 0 auto;
+  max-width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
@@ -2236,7 +2261,7 @@ select {
   border-radius: var(--radius-md);
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.68rem;
+  font-size: var(--tab-text);
   font-weight: 550;
   cursor: pointer;
   /* Changes at once, with no fade: a tab answers a tap the moment it is
@@ -2829,6 +2854,14 @@ select {
   top: calc(1rem + var(--safe-top));
 }
 
+/* After the tab bar, and shown just above it, next to the tab you came from. */
+.skip-link--content:focus {
+  position: fixed;
+  top: auto;
+  left: max(1.25rem, var(--safe-left));
+  bottom: var(--tabbar-room);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -2874,7 +2907,7 @@ select {
 .storage-banner {
   position: relative;
   margin-bottom: 1rem;
-  padding: 0.7rem 2.1rem 0.75rem 0.8rem;
+  padding: 0.7rem 0.8rem 0.75rem;
   border: 1px solid var(--danger);
   border-radius: var(--radius-md);
   background: var(--danger-soft);
@@ -2888,6 +2921,7 @@ select {
   color: var(--danger);
   font-size: 0.9rem;
   margin-bottom: 0.15rem;
+  padding-right: calc(44px - 0.8rem); /* clear of the X */
 }
 
 .storage-banner__export-error {
@@ -2909,7 +2943,8 @@ select {
   font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
-  padding: 0.35rem 0.75rem;
+  min-height: 44px;
+  padding: 0.35rem 1rem;
   border-radius: 999px;
   border: 1px solid var(--danger);
   cursor: pointer;
@@ -2927,14 +2962,16 @@ select {
 
 .storage-banner__dismiss {
   position: absolute;
-  top: 0.3rem;
-  right: 0.35rem;
-  padding: 0.25rem 0.4rem;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -3265,7 +3302,7 @@ select {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid var(--border-subtle);
+  border: 2px solid var(--text-muted);
   display: grid;
   place-items: center;
 }
@@ -3565,6 +3602,7 @@ select {
 }
 
 .trends__key li {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -3576,6 +3614,16 @@ select {
   height: 10px;
   border-radius: 50%;
   flex: none;
+}
+
+/* The timing chart's key shows its shapes (Mark, in TrendsView). */
+.trends__swatch--diamond {
+  border-radius: 1px;
+  transform: rotate(45deg) scale(0.92);
+}
+
+.trends__swatch--ring {
+  border: 2.4px solid;
 }
 
 .trends__plot {
@@ -3685,11 +3733,18 @@ select {
    flow, at its static position just above the lane. */
 .pin__measure {
   position: absolute;
+  font-size: 0.88rem;
   visibility: hidden;
   pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+
+/* The hint, measured the same way. Drawn from an attribute, so the page's text
+   holds it once. */
+.pin__measure--hint::before {
+  content: attr(data-hint);
 }
 
 /* The callout wraps its box exactly, so its focus ring does too. The leader
@@ -3815,6 +3870,9 @@ select {
 
 .trends__svg {
   display: block;
+  /* Today's shot sits near the right edge, and a picked diamond's points reach
+     past it. The card's own padding has the room. */
+  overflow: visible;
 }
 
 /* Bleeding and cramping strips. Mid-ramp colours, validated against the card
@@ -3850,12 +3908,33 @@ select {
 
 /* One column per answer, so the columns sit closer and a label never breaks
    inside a word ("befo-re" at 320px). */
+.sitebars--answers {
+  container-type: inline-size;
+}
+
 .sitebars--answers .sitebars__plot {
   gap: 4px;
 }
 
 .sitebars--answers .sitebars__label {
   overflow-wrap: normal;
+}
+
+/* At large text sizes four columns can't hold their words, which ran into each
+   other: two rows of two there, or one column. 52px is the axis and its gap. */
+@container (max-width: calc(10rem + 52px)) {
+  .sitebars--answers .sitebars__plot {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Room for a callout resting on a full bar, so it never covers the line above. */
+    row-gap: calc(4rem + 24px);
+  }
+}
+
+@container (max-width: calc(4.8rem + 52px)) {
+  .sitebars--answers .sitebars__plot {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .sitebars__bar--top {
@@ -4056,6 +4135,7 @@ select {
 }
 
 .sitebars--places {
+  container-type: inline-size;
   --plot: 88px;
   grid-template-rows: auto auto;
   row-gap: 0;
@@ -4108,6 +4188,22 @@ select {
 
 .sitebars--places .sitebars__group {
   border-radius: 0;
+}
+
+/* Large text: equal columns, but never narrower than a whole word, and the ones
+   that don't fit go on a second line. In rem, so no phone gets it at the usual
+   size. */
+@container (max-width: 14rem) {
+  .sitebars__sides {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 0.7rem;
+  }
+
+  .sitebars--places .sitebars__group {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
 }
 
 .sitebars--places .sitebars__bars {
@@ -4285,7 +4381,7 @@ select {
    No italics or handwriting anywhere: Alec finds them hard to read. */
 .app-title,
 .greeting {
-  font-size: 1.5rem;
+  font-size: var(--title-text);
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.25;

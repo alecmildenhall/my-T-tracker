@@ -53,6 +53,13 @@ const Harness = ({
 };
 
 const slider = () => screen.getByRole("slider", { name: /timing/i });
+/** Where a mark is drawn, whichever shape it is: a circle, or a diamond. */
+const middle = (mark: Element) => {
+  const n = (name: string) => Number(mark.getAttribute(name));
+  return mark.tagName === "rect"
+    ? { x: n("x") + n("width") / 2, y: n("y") + n("height") / 2 }
+    : { x: n("cx"), y: n("cy") };
+};
 /** The callout's button: its name is the callout's text, then "See this shot". */
 const seeShot = () => screen.getByRole("button", { name: /See this shot$/ });
 
@@ -645,6 +652,16 @@ describe("TrendsView — two shots on one spot", () => {
     }
   });
 
+  it.each(charts)("%s: a screen reader hears that there are two, and which is picked", (_, chart, says) => {
+    render(<Harness shots={pair()} />);
+    for (const [key, time] of [["End", "21:00"], ["ArrowLeft", "09:00"]]) {
+      fireEvent.keyDown(chart(), { key });
+      expect(chart().getAttribute("aria-valuetext")).toContain(
+        `${day}: 2 shots, ${says} ${formatTimeForDisplay(time)}`,
+      );
+    }
+  });
+
   it.each(charts)("%s: focus comes back to the row that opened the shot", async (id, chart) => {
     render(<Harness shots={pair()} />);
     fireEvent.keyDown(chart(), { key: "End" });
@@ -760,7 +777,7 @@ describe("TrendsView — two shots on one spot", () => {
       fireEvent.keyDown(s, { key: "End" });
       if (back === "1") fireEvent.keyDown(s, { key: "ArrowLeft" });
       const on = s.querySelector(".trends__dot--on")!;
-      return { now: s.getAttribute("aria-valuenow"), x: Number(on.getAttribute("cx")), y: Number(on.getAttribute("cy")) };
+      return { now: s.getAttribute("aria-valuenow"), ...middle(on) };
     });
     expect(spots.map((p) => p.now)).toEqual(["2", "3"]);
     for (const { now, x, y } of [...spots, spots[0]]) {
@@ -787,8 +804,23 @@ describe("TrendsView — two shots on one spot", () => {
     for (const clientY of [105, 160]) {
       fireEvent.pointerDown(s, { clientX: x, clientY, pointerId: 1 });
       expect(s).toHaveAttribute("aria-valuenow", "2");
-      expect(s.getAttribute("aria-valuetext")).toBe(`${day}: light menstrual bleeding.`);
+      expect(s.getAttribute("aria-valuetext")).toBe(`${day}: 2 shots. ${formatTimeForDisplay("09:00")}: light menstrual bleeding.`);
     }
+  });
+
+  it.each([
+    ["by time", {}, {}, formatTimeForDisplay("09:00"), formatTimeForDisplay("21:00")],
+    ["by order, without times", { time: undefined }, { time: undefined }, "First shot", "Second shot"],
+  ])("says which of a day's two shots is picked on the bleeding chart, %s", (_, one, two, first, second) => {
+    const answers = pair({ ...one, bleeding: "light" }, { ...two, bleeding: "light" });
+    render(<Harness shots={answers} profile={{ ...weekly, bleedingOn: true }} />);
+    const s = screen.getByRole("slider", { name: /bleeding by shot/i });
+    for (const [key, name] of [["End", second], ["ArrowLeft", first]]) {
+      fireEvent.keyDown(s, { key });
+      expect(s).toHaveAttribute("aria-valuetext", `${day}: 2 shots. ${name}: light menstrual bleeding.`);
+    }
+    fireEvent.keyDown(s, { key: "ArrowLeft" });
+    expect(s.getAttribute("aria-valuetext")).not.toContain("2 shots");
   });
 
   // The day's two bars are drawn on one spot, so a tap has to answer for the
@@ -810,7 +842,7 @@ describe("TrendsView — two shots on one spot", () => {
     });
     fireEvent.pointerDown(s, { clientX: width, clientY: 40, pointerId: 1 });
     expect(s).toHaveAttribute("aria-valuenow", now);
-    expect(s).toHaveAttribute("aria-valuetext", `${day}: ${says}`);
+    expect(s).toHaveAttribute("aria-valuetext", `${day}: 2 shots. ${formatTimeForDisplay(now === "2" ? "09:00" : "21:00")}: ${says}`);
   });
 
   it.each(charts)("%s: opening a row picks that shot, so an edit comes back to it", (id, chart) => {
@@ -838,9 +870,9 @@ describe("TrendsView — two shots on one spot", () => {
     if (back !== null) fireEvent.keyDown(s, { key: "End" });
     if (back) fireEvent.keyDown(s, { key: "ArrowLeft" });
     const dots = [...s.querySelectorAll(".trends__dot")];
-    const x = dots.map((d) => d.getAttribute("cx"));
+    const x = dots.map((d) => middle(d).x);
     const spot = x.find((v) => x.filter((o) => o === v).length === 2);
-    const stacked = dots.filter((d) => d.getAttribute("cx") === spot);
+    const stacked = dots.filter((d) => middle(d).x === spot);
     expect(stacked).toHaveLength(2);
     // SVG paints in document order, so the last one is what you see.
     expect(stacked[1]).toHaveAttribute("fill", "var(--felt-off)");
@@ -1745,5 +1777,105 @@ describe("TrendsView — charts measure their card after appearing late", () => 
     } finally {
       Object.defineProperty(Element.prototype, "clientWidth", desc);
     }
+  });
+});
+
+describe("marks on the timing chart", () => {
+  const iso = (weeksAgo: number) =>
+    new Date(Date.UTC(2026, 11, 16) - weeksAgo * 7 * 86_400_000).toISOString().slice(0, 10);
+  const log = (weeks: number, felt: (weeksAgo: number) => ShotEntry["offDays"]): ShotEntry[] =>
+    Array.from({ length: weeks }, (_, i) => ({
+      id: `w${i}`, date: iso(i), plannedFor: iso(i), offDays: felt(i),
+    }));
+  const marks = () => [...slider().querySelectorAll(".trends__dot")];
+  const size = (m: Element) =>
+    m.tagName === "rect"
+      ? Number(m.getAttribute("width")) * Math.SQRT2
+      : 2 * Number(m.getAttribute("r"));
+
+  it("tells the three answers apart by shape, not only by color, and the key matches", () => {
+    render(<Harness shots={log(3, (i) => (["none", "right-before", undefined] as const)[i])} />);
+    const [unanswered, fine, off] = marks();
+    expect(fine.tagName).toBe("circle");
+    expect(fine).toHaveAttribute("fill", "var(--chart-fine)");
+    expect(off.tagName).toBe("rect");
+    expect(off.getAttribute("transform")).toMatch(/^rotate\(45 /);
+    expect(off).toHaveAttribute("fill", "var(--felt-off)");
+    // A ring: the card shows through the middle.
+    expect(unanswered.tagName).toBe("circle");
+    expect(unanswered).toHaveAttribute("fill", "var(--bg-card)");
+    const rings = slider().querySelectorAll(".trends__ring");
+    expect(rings).toHaveLength(1);
+    expect(middle(rings[0])).toEqual(middle(unanswered));
+    expect(rings[0]).toHaveAttribute("fill", "none");
+    expect(rings[0]).toHaveAttribute("stroke", "var(--not-answered)");
+    const key = (text: RegExp) =>
+      screen.getAllByText(text).map((el) => el.querySelector(".trends__swatch")).find(Boolean)!;
+    expect(key(/felt fine/)).toHaveAttribute("class", "trends__swatch");
+    expect(key(/felt off/)).toHaveClass("trends__swatch--diamond");
+    expect(key(/weren't answered/)).toHaveClass("trends__swatch--ring");
+  });
+
+  it("draws plain dots when nobody has answered about mood, since there is no key", () => {
+    render(<Harness shots={log(3, () => undefined)} />);
+    expect(marks().map((m) => [m.tagName, m.getAttribute("fill")])).toEqual(
+      Array(3).fill(["circle", "var(--chart-fine)"]),
+    );
+  });
+
+  it("keeps two years readable: felt off on top and bigger, and no edge cutting into neighbors", () => {
+    render(<Harness shots={log(104, (i) => (i % 5 === 2 ? "right-before" : i % 7 === 3 ? undefined : "none"))} />);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    const all = marks();
+    expect(all).toHaveLength(104);
+    const off = all.filter((m) => m.tagName === "rect");
+    const rest = all.filter((m) => m.tagName !== "rect");
+    // SVG paints in document order.
+    expect(all.slice(-off.length)).toEqual(off);
+    for (const d of rest) expect(d).toHaveAttribute("stroke-width", "0");
+    expect(Math.min(...off.map(size))).toBeGreaterThan(2 * Math.max(...rest.map(size)));
+  });
+
+  it("rings the picked mark in the text color, whatever its shape", () => {
+    render(<Harness shots={log(3, (i) => (["none", "right-before", undefined] as const)[i])} />);
+    for (const [key, tag] of [["End", "circle"], ["ArrowLeft", "rect"], ["ArrowLeft", "circle"]]) {
+      fireEvent.keyDown(slider(), { key });
+      const on = slider().querySelectorAll(".trends__dot--on");
+      expect(on).toHaveLength(1);
+      expect(on[0].tagName).toBe(tag);
+      // The class sets the color, so no color of its own may be in the way.
+      expect(marks().at(-1)).toBe(on[0]);
+    }
+  });
+});
+
+describe("several charts in one card, by keyboard", () => {
+  const shot = (id: string, date: string, more: Partial<ShotEntry> = {}): ShotEntry => ({
+    id, date, plannedFor: date, bleeding: "light", ...more,
+  });
+  const profile = { ...weekly, bleedingOn: true };
+  const bleeding = () => screen.getByRole("slider", { name: /bleeding by shot/i });
+
+  it("starts on the shot already marked, so you can look it up in the next chart", () => {
+    render(
+      <Harness
+        shots={[shot("a", "2026-11-25"), shot("b", "2026-12-02"), shot("c", "2026-12-09"), shot("d", "2026-12-16")]}
+        profile={profile}
+      />,
+    );
+    fireEvent.keyDown(slider(), { key: "End" });
+    fireEvent.keyDown(slider(), { key: "ArrowLeft" });
+    fireEvent.keyDown(slider(), { key: "ArrowLeft" });
+    fireEvent.keyDown(bleeding(), { key: "ArrowLeft" });
+    expect(bleeding()).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.keyDown(bleeding(), { key: "ArrowLeft" });
+    expect(bleeding()).toHaveAttribute("aria-valuenow", "1");
+    // And back up, from the shot marked down there.
+    fireEvent.keyDown(slider(), { key: "ArrowRight" });
+    expect(slider()).toHaveAttribute("aria-valuenow", "1");
+    slider().focus();
+    fireEvent.keyDown(slider(), { key: "Escape" });
+    fireEvent.keyDown(bleeding(), { key: "ArrowLeft" });
+    expect(bleeding()).toHaveAttribute("aria-valuenow", "4");
   });
 });

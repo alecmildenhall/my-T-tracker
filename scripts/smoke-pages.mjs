@@ -17,7 +17,8 @@
 //
 // It also checks the parts that make it an app: that Chrome would install it,
 // that it opens and saves with the network off, that a new version takes over,
-// and that a shot's card fits a very small phone (scripts/smoke-pwa.mjs). And
+// that large text fits, that the tab bar never hides the control you have tabbed
+// to, and that a shot's card fits a very small phone (scripts/smoke-pwa.mjs). And
 // that forms stay in view while you type in them (scripts/smoke-typing.mjs), and
 // that the page above the log form stays as it was (scripts/smoke-sheet.mjs).
 //
@@ -34,6 +35,7 @@ import {
   checkHardReload,
   checkInstallable,
   checkIPhone,
+  checkKeyboard,
   checkLargeText,
   checkMixedPublish,
   checkOffline,
@@ -162,6 +164,7 @@ try {
   problems.push(...(await checkInstallable(url)));
   problems.push(...(await checkIPhone(browser, url)));
   problems.push(...(await checkLargeText(browser, url)));
+  problems.push(...(await checkKeyboard(browser, url)));
   problems.push(...(await checkRotation(browser, url)));
   problems.push(...(await checkTabs(browser, url)));
   problems.push(...(await checkSheet(browser, url)));

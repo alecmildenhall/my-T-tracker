@@ -918,6 +918,27 @@ describe("Modal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["leaves the page where it is when the opener is in plain sight", false, true],
+    ["brings the opener into view when something covers it, like the tab bar", true, false],
+  ])("%s", (_, covered, still) => {
+    // jsdom has no layout, so this checks what the browser is asked for.
+    // scripts/smoke-sheet.mjs checks that the page stays still.
+    render(<ModalToggle />);
+    const opener = screen.getByRole("button", { name: "Open" });
+    opener.focus();
+    fireEvent.click(opener);
+    const focus = vi.spyOn(opener, "focus");
+    document.elementFromPoint = () => (covered ? document.body : opener);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
+    expect(opener).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: still });
+  });
+
   it("falls back to a given element when the opener is gone", () => {
     // Models the real case: you tap Edit on a row, the row disappears while the
     // sheet is open (deleted, or wiped by an import), and the sheet closes. The

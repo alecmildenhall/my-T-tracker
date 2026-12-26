@@ -554,7 +554,7 @@ describe("HistoryView", () => {
 
     const rows = screen.getAllByRole("listitem");
     const middle = rows[1];
-    const del = within(middle).getByRole("button", { name: "Delete" });
+    const del = within(middle).getByRole("button", { name: /^Delete/ });
     del.focus();
     fireEvent.click(del);
     // Deleting is confirmed first.
@@ -587,7 +587,7 @@ describe("HistoryView", () => {
     };
     render(<One />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete/ }));
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })
     );
@@ -625,7 +625,7 @@ describe("HistoryView", () => {
 
     fireEvent.click(
       within(screen.getAllByRole("listitem")[0]).getByRole("button", {
-        name: "Delete",
+        name: /^Delete/,
       })
     );
     // The data is replaced underneath the open dialog.
@@ -659,7 +659,7 @@ describe("HistoryView", () => {
 
     // There is no undo and no copy anywhere else, so a mis-tap on a
     // dense list must not be able to destroy an entry outright.
-    fireEvent.click(within(screen.getAllByRole("listitem")[0]).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getAllByRole("listitem")[0]).getByRole("button", { name: /^Delete/ }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("no undo");
 
@@ -668,7 +668,7 @@ describe("HistoryView", () => {
     expect(screen.getByText("Showing 3 of 3 shots")).toBeInTheDocument();
 
     // Confirming really does delete.
-    fireEvent.click(within(screen.getAllByRole("listitem")[0]).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getAllByRole("listitem")[0]).getByRole("button", { name: /^Delete/ }));
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })
     );
@@ -701,7 +701,7 @@ describe("HistoryView", () => {
 
     fireEvent.click(
       within(screen.getAllByRole("listitem")[0]).getByRole("button", {
-        name: "Delete",
+        name: /^Delete/,
       })
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();

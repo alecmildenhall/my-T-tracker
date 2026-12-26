@@ -17,7 +17,7 @@ import type { OpenShot } from "./TrendsView";
 import { useRef } from "react";
 import { PinLane } from "./TrendsPin";
 import { EmptyDoseChart } from "./TrendsEmpty";
-import { groupsBySpot, useDismiss } from "./trendsCallout";
+import { groupReadout, groupsBySpot, useDismiss } from "./trendsCallout";
 import { doseGroup } from "../utils/trendsGroup";
 
 const GUTTER = 64;
@@ -170,7 +170,13 @@ export const DoseCard: React.FC<{
           aria-valuemin={1}
           aria-valuemax={shots.length}
           aria-valuenow={selected ? index + 1 : shots.length}
-          aria-valuetext={selected ? doseReadout(selected, today) : "No shot selected"}
+          aria-valuetext={
+            !selected
+              ? "No shot selected"
+              : groups[index]
+                ? groupReadout(groups[index], selected.id)
+                : doseReadout(selected, today)
+          }
         >
           {values.map((v) => (
             <line key={v} x1={GUTTER} x2={W - PAD_R} y1={Y(v)} y2={Y(v)} className="trends__grid" />
