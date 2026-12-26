@@ -18,6 +18,7 @@
 // finger that slides on a tab must not start a scroll, which cancels the touch.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { handOffFocus } from "../utils/focus";
 import { MIN_SWIPE_PX } from "./useSwipeBack";
 
 /** How long after the finger lifts to wait for a tap that may not come. */
@@ -25,7 +26,7 @@ const NO_CLICK_MS = 300;
 
 interface Press<Id> {
   id: Id;
-  tab: Element;
+  tab: HTMLElement;
   pointerId: number;
   x: number;
   y: number;
@@ -68,7 +69,16 @@ export function useHeldPress<Id>(onSelect: (id: Id) => void) {
     const letGo = () => setPress(null);
     const onUp = (e: PointerEvent) => {
       if (e.pointerId !== press.pointerId) return;
-      if (choosesTab(press, e)) return select(press.id);
+      if (choosesTab(press, e)) {
+        // Switching can take away the field that has focus. The click moves
+        // focus to the tab, so step in only if it never comes: focusing the tab
+        // from here draws the keyboard's focus ring, which a tap should not.
+        if (document.activeElement !== document.body)
+          setTimeout(() => {
+            if (document.activeElement === document.body) handOffFocus(press.tab);
+          }, NO_CLICK_MS);
+        return select(press.id);
+      }
       clearTimeout(timer);
       timer = setTimeout(letGo, NO_CLICK_MS);
     };
@@ -87,7 +97,7 @@ export function useHeldPress<Id>(onSelect: (id: Id) => void) {
 
   return (id: Id) => ({
     "data-held": press?.id === id ? ("" as const) : undefined,
-    onPointerDown: (e: ReactPointerEvent) => {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
       // A right click never becomes a tap, and nor does Ctrl and a click on a
       // Mac. Their lift may never be reported, which would leave it lit.
       if (e.button !== 0 || e.ctrlKey) return;

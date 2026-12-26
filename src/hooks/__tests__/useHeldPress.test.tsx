@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistorySegments, type HistorySegment } from "../../components/HistorySegments";
 import { InstallSheet } from "../../components/InstallSheet";
 import { TabBar } from "../../components/TabBar";
+import { withFocusGuard } from "../../test/focus";
 import type { View } from "../../types/view";
 
 const Bar = () => {
@@ -180,6 +181,38 @@ describe.each([
       act(() => void vi.advanceTimersByTime(2000));
       fireEvent.pointerUp(tab, at(150, 720));
       expect(selected(tab)).toBe(true);
+    });
+
+    // Switching can take away the field you were typing in, and with no tap to
+    // follow nothing else would move focus off it.
+    it("puts focus on the tab, not nowhere", () => {
+      const { tab } = setup();
+      place(tab);
+      const field = document.createElement("input");
+      // Beside the tab: an open dialog takes focus back from outside it.
+      tab.parentElement!.append(field);
+      field.focus();
+      withFocusGuard("lifting on a tab", () => {
+        fireEvent.pointerDown(tab, at(150, 720));
+        fireEvent.pointerUp(tab, at(150, 720));
+        field.remove();
+        act(() => void vi.advanceTimersByTime(300));
+      });
+      expect(document.activeElement).toBe(tab);
+    });
+
+    it("leaves focus alone when it is still somewhere", () => {
+      const { tab } = setup();
+      place(tab);
+      const field = document.createElement("input");
+      // Beside the tab: an open dialog takes focus back from outside it.
+      tab.parentElement!.append(field);
+      field.focus();
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      act(() => void vi.advanceTimersByTime(300));
+      expect(document.activeElement).toBe(field);
+      field.remove();
     });
 
     it("does not switch when the finger slid off the tab to change its mind", () => {
