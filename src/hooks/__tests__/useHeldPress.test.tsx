@@ -143,4 +143,80 @@ describe.each([
     });
     expect(held(tab)).toBe(false);
   });
+
+  // An iPhone sends the touch and the tap separately, and drops the tap when the
+  // finger slides a little, rests, or lands as the page settles. The tab lit up
+  // and nothing changed (seen on an iPhone, 2026-12-26).
+  describe("when the phone never sends the tap", () => {
+    /** jsdom has no layout, so the tab is given a place on the screen. */
+    const place = (tab: Element) =>
+      vi
+        .spyOn(tab, "getBoundingClientRect")
+        .mockReturnValue(new DOMRect(100, 700, 110, 52));
+    const at = (clientX: number, clientY: number) => ({
+      ...finger,
+      clientX,
+      clientY,
+    });
+
+    it("switches when the finger lifts on the tab, without going blank", () => {
+      const { tab, lit } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(150, 720));
+      expect(selected(tab)).toBe(false);
+      fireEvent.pointerUp(tab, at(162, 735));
+      expect(selected(tab)).toBe(true);
+      expect(held(tab)).toBe(false);
+      expect(lit).not.toContain(false);
+      // The tap that usually follows changes nothing.
+      fireEvent.click(tab);
+      expect(selected(tab)).toBe(true);
+    });
+
+    it("switches however long the finger rested", () => {
+      const { tab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(150, 720));
+      act(() => void vi.advanceTimersByTime(2000));
+      fireEvent.pointerUp(tab, at(150, 720));
+      expect(selected(tab)).toBe(true);
+    });
+
+    it("does not switch when the finger slid off the tab to change its mind", () => {
+      const { tab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 690));
+      expect(selected(tab)).toBe(false);
+    });
+
+    it("leaves a swipe that stays on one wide tab to the swipe", () => {
+      const { tab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(110, 720));
+      fireEvent.pointerUp(tab, at(190, 720));
+      expect(selected(tab)).toBe(false);
+    });
+
+    it("does not switch for another finger, or a cancelled touch", () => {
+      const { tab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, { ...at(150, 720), pointerId: 2 });
+      expect(selected(tab)).toBe(false);
+      fireEvent.pointerCancel(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      expect(selected(tab)).toBe(false);
+    });
+
+    it("leaves a mouse to its click", () => {
+      const { tab } = setup();
+      place(tab);
+      fireEvent.pointerDown(tab, { ...at(150, 720), pointerType: "mouse" });
+      fireEvent.pointerUp(tab, { ...at(150, 720), pointerType: "mouse" });
+      expect(selected(tab)).toBe(false);
+      fireEvent.click(tab);
+      expect(selected(tab)).toBe(true);
+    });
+  });
 });

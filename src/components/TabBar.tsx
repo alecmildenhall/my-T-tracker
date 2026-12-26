@@ -49,7 +49,7 @@ const TABS: { view: View; label: string; Icon: React.FC }[] = [
 ];
 
 export const TabBar: React.FC<TabBarProps> = ({ view, onNavigate }) => {
-  const { heldProps, release } = useHeldPress<View>();
+  const tabProps = useHeldPress(onNavigate);
   return (
     <nav className="tabbar" id="main-nav" aria-label="Main" tabIndex={-1}>
       {TABS.map(({ view: target, label, Icon }) => {
@@ -62,11 +62,7 @@ export const TabBar: React.FC<TabBarProps> = ({ view, onNavigate }) => {
             // aria-current marks the active destination for screen readers; the
             // accent colour alone would be a colour-only cue.
             aria-current={current ? "page" : undefined}
-            {...heldProps(target)}
-            onClick={() => {
-              release();
-              onNavigate(target);
-            }}
+            {...tabProps(target)}
           >
             <Icon />
             <span>{label}</span>

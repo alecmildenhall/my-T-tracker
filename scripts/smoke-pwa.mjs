@@ -227,6 +227,70 @@ export async function checkLargeText(browser, url) {
 }
 
 /**
+ * An iPhone can light a tab up and never send the tap, because the finger slid a
+ * little (seen 2026-12-26). Real touches, sliding far enough to start a scroll,
+ * with every tap thrown away, as the iPhone does. Every tab has to switch.
+ */
+export async function checkTabs(browser, url) {
+  const problems = [];
+  await guard("tabs", problems, async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    // Enough shots that every page has something to scroll.
+    const shots = Array.from({ length: 12 }, (_, i) => ({
+      id: `s${i}`,
+      date: `2026-01-${String(i + 10)}`,
+      pain: "mild",
+      injectionSite: "thigh",
+    }));
+    await context.addInitScript(
+      ([key, value]) => {
+        localStorage.setItem(key, value);
+        window.addEventListener("click", (e) => e.stopImmediatePropagation(), true);
+      },
+      [SHOTS_KEY, JSON.stringify(shots)],
+    );
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "load" });
+    await logButton(page).waitFor({ timeout: TIMEOUT });
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, ...touchPoints) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+
+    const slideOn = async (tab, name, [dx, dy]) => {
+      const box = await tab.boundingBox();
+      const x = box.x + box.width / 2 - dx / 2;
+      const y = box.y + box.height / 2 - dy / 2;
+      await touch("touchStart", { x, y });
+      for (const part of [0.25, 0.5, 0.75, 1])
+        await touch("touchMove", { x: x + dx * part, y: y + dy * part });
+      await touch("touchEnd");
+      const chosen = await tab
+        .and(page.locator('[aria-current="page"], [aria-selected="true"]'))
+        .waitFor({ timeout: 1000 })
+        .then(() => true, () => false);
+      if (!chosen)
+        problems.push(`tabs: ${name} did not open when the finger slid ${dx}, ${dy}`);
+    };
+    const bar = (name) =>
+      page.locator(".tabbar").getByRole("button", { name, exact: true });
+    const segment = (name) => page.getByRole("tab", { name, exact: true });
+    for (const slide of [[0, 0], [0, -24], [0, 24], [30, 0], [-30, 0]]) {
+      await slideOn(bar("Trends"), "Trends", slide);
+      await slideOn(segment("History"), "History", slide);
+      await slideOn(segment("Trends"), "Trends (the segment)", slide);
+      await slideOn(bar("Settings"), "Settings", slide);
+      await slideOn(bar("Home"), "Home", slide);
+    }
+    await context.close();
+  });
+  return problems;
+}
+
+/**
  * Turning an iPhone sideways and back could leave the tab bar as wide as the
  * sideways screen, with Trends and Settings off the edge (seen 2026-12-24). The
  * page itself was back to its right width: Safari kept the old size only for
