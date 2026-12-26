@@ -26,11 +26,25 @@ function scrollAreaOf(field: Element): HTMLElement | null {
   return area;
 }
 
+/** The part of `area` you can see. A sheet's form runs on under the bars at its
+ *  top and bottom, which show it through but still cover it. */
+function roomIn(area: HTMLElement): { top: number; bottom: number } {
+  let { top, bottom } = area.getBoundingClientRect();
+  for (const bar of area.parentElement?.children ?? []) {
+    if (bar.matches(".shot-form__bar--top"))
+      top = Math.max(top, bar.getBoundingClientRect().bottom);
+    if (bar.matches(".shot-form__bar--bottom"))
+      bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+  }
+  return { top, bottom };
+}
+
 /** The text box being typed in, unless it has been scrolled away from. */
 function fieldInView(dialog: Element | null): Element | null {
   const field = document.activeElement;
   if (!field?.matches(TEXT_BOX) || !dialog?.contains(field)) return null;
-  const room = scrollAreaOf(field)?.getBoundingClientRect();
+  const area = scrollAreaOf(field);
+  const room = area && roomIn(area);
   const box = field.getBoundingClientRect();
   return room && box.bottom > room.top && box.top < room.bottom ? field : null;
 }
@@ -84,7 +98,7 @@ function typingLine(field: HTMLTextAreaElement): number {
 function keepInView(field: Element, space: Space, isNew = false): void {
   const area = scrollAreaOf(field);
   if (!area) return;
-  const edges = area.getBoundingClientRect();
+  const edges = roomIn(area);
   // A small dialog scrolls in its overlay, which runs on under the keyboard.
   const top = Math.max(edges.top, space.top);
   const bottom = Math.min(edges.bottom, space.top + space.height);

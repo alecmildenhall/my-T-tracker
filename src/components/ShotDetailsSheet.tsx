@@ -9,6 +9,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { isSiteBleed, type ShotEntry } from "../types/shot";
 import { CloseButton } from "./CloseButton";
 import { Modal, SHEET_EXIT_MS } from "./Modal";
+import { useBarRoom } from "../hooks/useBarRoom";
 import { formatDateForDisplay, formatTimeForDisplay } from "../utils/datetime";
 import { daysFromPlanned, previousShotBefore } from "../utils/schedule";
 import { compareShotsChrono } from "../utils/sortShots";
@@ -87,6 +88,7 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
   returnFocusRef,
   fallbackFocusRef,
 }) => {
+  const sheetRef = useBarRoom<HTMLDivElement>();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [closing, setClosing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -203,7 +205,7 @@ export const ShotDetailsSheet: React.FC<ShotDetailsSheetProps> = ({
       restoreFocusRef={returnFocusRef}
       fallbackFocusRef={fallbackFocusRef}
     >
-      <div className="shot-details">
+      <div className="shot-details" ref={sheetRef}>
         <div className="shot-form__bar shot-form__bar--top">
           <CloseButton onClick={close} />
           <h2

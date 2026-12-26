@@ -3,6 +3,7 @@
 // How to add the app to the home screen, step by step, with a tab for each
 // device. Opened from the row on Home and in Settings, and from the icon steps.
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useBarRoom } from "../hooks/useBarRoom";
 import { useHeldPress } from "../hooks/useHeldPress";
 import type { ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
@@ -98,6 +99,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
   const [closing, setClosing] = useState(false);
   const [exported, setExported] = useState<"no" | "yes" | "failed">("no");
   const ids = useId();
+  const sheetRef = useBarRoom<HTMLDivElement>();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRefs = useRef<Partial<Record<Device, HTMLButtonElement | null>>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -180,7 +182,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
       initialFocusRef={headingRef}
       restoreFocusRef={returnFocusRef}
     >
-      <div className="shot-details">
+      <div className="shot-details" ref={sheetRef}>
         <div className="shot-form__bar shot-form__bar--top">
           <CloseButton onClick={close} />
           <h2
