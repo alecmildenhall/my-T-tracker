@@ -225,6 +225,19 @@ export async function checkLargeText(browser, url) {
     await context.close();
   });
   await guard("large text", problems, async () => {
+    // The tabs and big titles grow less only where the phone's setting is
+    // followed. Someone who enlarges a browser's own text gets all of it.
+    const { context: c, page: p } = await openWithShots(browser, url, { width: 390, height: 844 });
+    const sizes = () =>
+      p.evaluate(() =>
+        [".tab", ".greeting"].map((s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)),
+      );
+    const usual = await sizes();
+    await p.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const large = await sizes();
+    if (large.some((px, i) => px < usual[i] * 1.99))
+      problems.push(`large text: at 200% the tabs and greeting went from ${usual} to only ${large}`);
+    await c.close();
     for (const [width, size] of [[320, 130], [390, 200], [320, 200]]) {
       const { context, page } = await openWithShots(browser, url, { width, height: 844 });
       const at = `at ${width} wide with ${size}% text`;
@@ -307,6 +320,43 @@ export async function checkLargeText(browser, url) {
         problems.push(`phone text size: the tab bar is ${height}px at ${px}px, but only ${room}px is kept clear`);
       if (height > usual.height * 1.4)
         problems.push(`phone text size: the tab bar grew from ${usual.height}px to ${height}px`);
+    }
+    // Changed while a chart is on screen (Control Center can do it), the charts
+    // have to end up as they would if opened at that size.
+    await page.locator(".tab", { hasText: "Trends" }).click();
+    const layout = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".pin__lane, .sitebars__group")]
+          .map((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return `${el.className} ${Math.round(width)}x${Math.round(height)}`;
+          })
+          .join("\n"),
+      );
+    const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 250)));
+    for (const px of [34, 21, 17]) {
+      await page.locator("[role=slider]").first().focus();
+      await page.keyboard.press("End");
+      await page.evaluate((size) => window.phoneText(size), px);
+      await settle();
+      const over = await page.evaluate(() => {
+        const box = document.querySelector(".pin .pin__box").getBoundingClientRect();
+        const lane = document.querySelector(".pin__lane--line").getBoundingClientRect();
+        const leader = document.querySelector(".pin .pin__leader").getBoundingClientRect();
+        return { box: box.bottom - lane.bottom, leader: leader.bottom - lane.bottom };
+      });
+      if (over.box > 0) problems.push(`phone text size: at ${px}px the callout is ${over.box}px over the chart`);
+      if (Math.abs(over.leader) > 6)
+        problems.push(`phone text size: at ${px}px the callout's line ends ${over.leader}px from the chart`);
+      await page.keyboard.press("Escape");
+      await settle();
+      const live = await layout();
+      await page.locator(".tab", { hasText: "Home" }).click();
+      await page.locator(".tab", { hasText: "Trends" }).click();
+      await settle();
+      const fresh = await layout();
+      if (live !== fresh)
+        problems.push(`phone text size: Trends kept its old layout at ${px}px:\n${live}\nnot\n${fresh}`);
     }
     await context.close();
   });

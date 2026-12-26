@@ -55,6 +55,16 @@ describe("followPhoneTextSize", () => {
     expect(root.style.fontSize).toBe("");
   });
 
+  it("tells the stylesheet, so tabs and big titles grow less only on an iPhone", () => {
+    stop = followPhoneTextSize();
+    expect(root.dataset.phoneText).toBeDefined();
+    stop();
+    expect(root.dataset.phoneText).toBeUndefined();
+    phone({ iOS: false });
+    stop = followPhoneTextSize();
+    expect(root.dataset.phoneText).toBeUndefined();
+  });
+
   it("opens at the size the phone is set to", () => {
     body = 23; // the largest regular size
     stop = followPhoneTextSize();

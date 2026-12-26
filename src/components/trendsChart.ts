@@ -40,7 +40,11 @@ export function stripsHeight(n: number): number {
  *  A callback ref, not an object ref with a mount-only effect: a chart often
  *  first renders its empty line, with nothing to measure, and only draws once
  *  a range change brings data. A mount-only effect saw no element then and
- *  never looked again, so the chart kept the 320px fallback for good. */
+ *  never looked again, so the chart kept the 320px fallback for good.
+ *
+ *  A new text size draws the charts again through this too: the cards' padding
+ *  is in rem, so larger text always leaves a narrower chart (scripts/smoke-pwa.mjs
+ *  changes it with Trends open). */
 export function useWidth<T extends Element>(): [(el: T | null) => void, number] {
   const [width, setWidth] = useState(FALLBACK_W);
   const observer = useRef<ResizeObserver | null>(null);

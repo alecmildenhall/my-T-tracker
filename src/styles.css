@@ -253,13 +253,21 @@ html {
   /* And a control reached with Tab stops above the tab bar, which is pinned over
      the page and hid it. The bar's own height (.tabbar, .tab), and a little for
      the focus ring. scripts/smoke-pwa.mjs tabs through to check. */
-  /* The tabs' words barely grow with larger text, as in iPhone apps: they are
-     always there, and a tall bar would cover the page. */
-  --tab-text: min(0.68rem, 12.5px);
+  --tab-text: 0.68rem;
+  --title-text: 1.5rem;
   --tabbar-room: calc(
     max(52px, 25px + 0.6rem + 1.62 * var(--tab-text)) + 0.4rem + max(0.4rem, var(--safe-bottom)) + 8px
   );
   scroll-padding-bottom: var(--tabbar-room);
+}
+
+/* Following an iPhone's text size setting (phoneTextSize.ts), these grow less,
+   as in other iPhone apps: the tabs are always there, and a tall bar would
+   cover the page, and titles are large already. Only there: someone who
+   enlarges a browser's own text gets all of it (WCAG 1.4.4). */
+html[data-phone-text] {
+  --tab-text: min(0.68rem, 12.5px);
+  --title-text: min(1.5rem, 30px);
 }
 
 body {
@@ -4351,8 +4359,7 @@ select {
    No italics or handwriting anywhere: Alec finds them hard to read. */
 .app-title,
 .greeting {
-  /* Large already, so it grows less than what you read under it. */
-  font-size: min(1.5rem, 30px);
+  font-size: var(--title-text);
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.25;

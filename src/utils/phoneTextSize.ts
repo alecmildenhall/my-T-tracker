@@ -27,6 +27,8 @@ export function followPhoneTextSize(): () => void {
   if (!iOS) return () => {};
 
   const root = document.documentElement;
+  // For the few sizes that grow less on an iPhone (styles.css).
+  root.dataset.phoneText = "";
   const line = document.createElement("span");
   line.dataset.textSize = "";
   line.setAttribute("aria-hidden", "true");
@@ -52,6 +54,7 @@ export function followPhoneTextSize(): () => void {
     watcher?.disconnect();
     document.removeEventListener("visibilitychange", look);
     line.remove();
+    delete root.dataset.phoneText;
     root.style.fontSize = "";
   };
 }

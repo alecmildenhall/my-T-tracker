@@ -87,6 +87,15 @@ export const PinLane: React.FC<{
   const hintSize = useRef<HTMLDivElement | null>(null);
   const hintRef = useRef<HTMLSpanElement | null>(null);
   const [covered, setCovered] = useState(false);
+  // The callout is placed before the lane is sized, since a child's effects run
+  // first, so sizing the lane places it again.
+  const placeAgain = useRef<(() => void) | null>(null);
+  const onPlacer = useCallback((place: () => void) => {
+    placeAgain.current = place;
+    return () => {
+      placeAgain.current = null;
+    };
+  }, []);
   const lane = useRef<HTMLDivElement | null>(null);
   const setLane = useCallback(
     (el: HTMLDivElement | null) => {
@@ -129,7 +138,9 @@ export const PinLane: React.FC<{
     // Set on the element, like the callout's own placement: no render round
     // trip, so the lane is never painted at the wrong height.
     if (lane.current) {
-      lane.current.style.height = `${Math.max(r.chart ? 22 : 44, Math.ceil(tallest))}px`;
+      const height = Math.max(r.chart ? 22 : 44, Math.ceil(tallest));
+      lane.current.style.height = `${height}px`;
+      placeAgain.current?.();
     }
   }, [W, key, hint]);
 
@@ -190,7 +201,14 @@ export const PinLane: React.FC<{
             {hint}
           </span>
         )}
-        {pick && <Pin W={W} {...pick} onPlaced={pick.rest ? onPlaced : undefined} />}
+        {pick && (
+          <Pin
+            W={W}
+            onPlacer={onPlacer}
+            {...pick}
+            onPlaced={pick.rest ? onPlaced : undefined}
+          />
+        )}
       </div>
     </>
   );
@@ -208,8 +226,13 @@ const SeeThisShot: React.FC<{ W: number }> = ({ W }) => (
 );
 
 const Pin: React.FC<
-  Pick & { W: number; onPlaced?: (box: DOMRect | null) => void }
-> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor, tap, group }) => {
+  Pick & {
+    W: number;
+    /** Handed the function that places it, for the lane to call again. */
+    onPlacer: (place: () => void) => () => void;
+    onPlaced?: (box: DOMRect | null) => void;
+  }
+> = ({ W, onPlacer, cx: givenCx, text, onOpen, rest, onPlaced, anchor, tap, group }) => {
   const content = group ? groupKey(group) : text;
   const ref = useRef<HTMLElement | null>(null);
   const latest = useRef({ rest, onPlaced, anchor });
@@ -219,37 +242,41 @@ const Pin: React.FC<
   // Placed in the DOM directly, measured from its real rendered size, then
   // reported: no render round trip, so it never paints in the wrong place.
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const bar = latest.current.anchor?.();
-    const lane = el.parentElement?.getBoundingClientRect();
-    let cx = givenCx;
-    if (bar && lane) {
-      const r = bar.getBoundingClientRect();
-      cx = r.left + r.width / 2 - lane.left;
-    }
-    // Measured from the left edge: left where the last callout sat, it could
-    // only be as wide as the room beside it, and would wrap onto the plot.
-    el.style.left = "0px";
-    const w = el.offsetWidth;
-    const left = Math.max(0, Math.min(W - w, cx - w / 2));
-    el.style.left = `${left}px`;
-    el.style.setProperty("--leader", `${cx - left}px`);
-    const box = el.querySelector<HTMLElement>(".pin__box");
-    const boxH = box?.offsetHeight ?? 32;
-    const r = latest.current.rest;
-    if (r) {
-      // Above the tapped bar, the leader running down to its top.
-      const place = r(left, w, boxH);
-      el.style.top = `${place.top}px`;
-      el.style.setProperty("--leader-h", `${Math.max(0, place.height - boxH)}px`);
-    } else {
-      // At the top of the lane, the leader running down to the plot.
-      const laneH = el.parentElement?.clientHeight ?? 44;
-      el.style.setProperty("--leader-h", `${Math.max(4, laneH - boxH)}px`);
-    }
-    latest.current.onPlaced?.(box?.getBoundingClientRect() ?? null);
-  }, [givenCx, W, content, tap]);
+    const place = () => {
+      const el = ref.current;
+      if (!el) return;
+      const bar = latest.current.anchor?.();
+      const lane = el.parentElement?.getBoundingClientRect();
+      let cx = givenCx;
+      if (bar && lane) {
+        const r = bar.getBoundingClientRect();
+        cx = r.left + r.width / 2 - lane.left;
+      }
+      // Measured from the left edge: left where the last callout sat, it could
+      // only be as wide as the room beside it, and would wrap onto the plot.
+      el.style.left = "0px";
+      const w = el.offsetWidth;
+      const left = Math.max(0, Math.min(W - w, cx - w / 2));
+      el.style.left = `${left}px`;
+      el.style.setProperty("--leader", `${cx - left}px`);
+      const box = el.querySelector<HTMLElement>(".pin__box");
+      const boxH = box?.offsetHeight ?? 32;
+      const r = latest.current.rest;
+      if (r) {
+        // Above the tapped bar, the leader running down to its top.
+        const at = r(left, w, boxH);
+        el.style.top = `${at.top}px`;
+        el.style.setProperty("--leader-h", `${Math.max(0, at.height - boxH)}px`);
+      } else {
+        // At the top of the lane, the leader running down to the plot.
+        const room = el.parentElement?.clientHeight ?? 44;
+        el.style.setProperty("--leader-h", `${Math.max(4, room - boxH)}px`);
+      }
+      latest.current.onPlaced?.(box?.getBoundingClientRect() ?? null);
+    };
+    place();
+    return onPlacer(place);
+  }, [givenCx, W, content, tap, onPlacer]);
 
   const style = { maxWidth: W } as React.CSSProperties;
   const leader = <span className="pin__leader" aria-hidden="true" />;
