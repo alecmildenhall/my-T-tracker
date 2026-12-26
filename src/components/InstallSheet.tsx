@@ -94,7 +94,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
   const [detected] = useState(() => deviceKind());
   const [inSafari] = useState(() => isMobileSafari());
   const [device, setDevice] = useState<Device>(detected);
-  const { heldProps, release } = useHeldPress<Device>();
+  const tabProps = useHeldPress(setDevice);
   const [closing, setClosing] = useState(false);
   const [exported, setExported] = useState<"no" | "yes" | "failed">("no");
   const ids = useId();
@@ -212,11 +212,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                 aria-controls={`${ids}-panel`}
                 tabIndex={d.id === device ? 0 : -1}
                 className="segments__tab"
-                {...heldProps(d.id)}
-                onClick={() => {
-                  release();
-                  setDevice(d.id);
-                }}
+                {...tabProps(d.id)}
                 onKeyDown={onTabKey}
               >
                 {d.label}

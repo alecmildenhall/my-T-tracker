@@ -38,6 +38,7 @@ import {
   checkMixedPublish,
   checkOffline,
   checkRotation,
+  checkTabs,
   checkTwoTabs,
   checkUpdate,
   checkUpdateAnyway,
@@ -162,6 +163,7 @@ try {
   problems.push(...(await checkIPhone(browser, url)));
   problems.push(...(await checkLargeText(browser, url)));
   problems.push(...(await checkRotation(browser, url)));
+  problems.push(...(await checkTabs(browser, url)));
   problems.push(...(await checkSheet(browser, url)));
   problems.push(...(await checkTyping(browser, url)));
   problems.push(...(await checkOffline(browser, url)));

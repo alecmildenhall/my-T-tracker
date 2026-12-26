@@ -567,7 +567,8 @@ const App: React.FC = () => {
   useSwipeBack(view !== "home", () => {
     // The gesture unmounts the entire outgoing view, including whatever held
     // focus — a search field, a filter, a row. A tab TAP is safe because focus
-    // sits on the tab button, which lives outside the screen being replaced; a
+    // goes to the tab button (useHeldPress sees to it when the phone sends no
+    // tap), which lives outside the screen being replaced; a
     // swipe has no such anchor, so without this focus lands on <body> and the
     // next Tab restarts from the top of the document.
     handOffFocus(titleRef);

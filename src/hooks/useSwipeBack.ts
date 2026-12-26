@@ -25,7 +25,7 @@ import { useEffect, useRef } from "react";
 
 /** How far the thumb must travel before it counts as a swipe rather than a tap
  *  that wandered. Roughly a fifth of a phone screen. */
-const MIN_DISTANCE_PX = 72;
+export const MIN_SWIPE_PX = 72;
 
 /** Horizontal dominance. A back swipe is sideways; scrolling a long list is not,
  *  and the two must never be confused, because one of them loses your place. */
@@ -139,7 +139,7 @@ export function useSwipeBack(enabled: boolean, onBack: () => void): void {
       if (!touch) return;
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
-      if (dx < MIN_DISTANCE_PX) return;
+      if (dx < MIN_SWIPE_PX) return;
       if (Math.abs(dx) < Math.abs(dy) * DOMINANCE) return;
       if (performance.now() - startedAt > MAX_DURATION_MS) return;
       // Re-asked at the END too: a dialog can open mid-gesture, and the check
