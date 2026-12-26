@@ -32,7 +32,7 @@ const OptionalField: React.FC<{ def: OptionalFieldDef }> = ({ def }) => {
     <div className={`opt-row${on ? " opt-row--on" : ""}`}>
       <div className="opt-row__text">
         <span className="opt-row__name" id={nameId}>
-          {def.name}
+          {def.switchName}
         </span>
         <span className="opt-row__sub" id={hintId}>
           {def.hint}

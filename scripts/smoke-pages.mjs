@@ -4,9 +4,9 @@
 //   node scripts/smoke-pages.mjs            serve ./dist under BASE_PATH locally
 //   node scripts/smoke-pages.mjs <url>      check a live deploy instead
 //
-// Pages serves this repo from a sub-path (/my-T-tracker/), not from the root
-// of a domain. A build that assumes the root still works on `npm run dev` and
-// on `vite preview`, and then 404s every script, stylesheet, font and icon
+// Pages serves the app from the root of its own domain, and would serve it from
+// a sub-path (/my-T-tracker/) without one. A build made for the wrong one still
+// works on `npm run dev`, and then 404s every script, stylesheet, font and icon
 // once it is deployed. So this does not inspect the build's config, which is a
 // stand-in for the question (CLAUDE.md, "ask the real question"): it LOADS the
 // page and records every request that failed.
@@ -44,7 +44,7 @@ import {
 import { checkTyping } from "./smoke-typing.mjs";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
-const BASE = process.env.BASE_PATH ?? "/my-T-tracker/";
+const BASE = process.env.BASE_PATH ?? "/";
 const liveUrl = process.argv[2];
 
 const TYPES = {

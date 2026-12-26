@@ -1416,8 +1416,13 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border-subtle);
+  /* Everything below is about the days before this shot, not the shot itself,
+     so the break is a thick, clear line with room on both sides (picked by
+     Alec 2026-12-25; the thin one was 1.2:1 against the sheet). Room below
+     too, so Notes doesn't read as one of these questions. */
+  margin-block: 14px;
+  padding-top: 22px;
+  border-top: 2px solid var(--border-control);
 }
 
 /* The Clear control sits closer to the question it clears than the questions do
@@ -1438,11 +1443,11 @@ select {
    8px bottom margin that the section's flex `gap` then added to, so the title
    sat 17px off its own sub-line where every other pair here sits ~9px.
 
-   0.95rem keeps it BELOW the sheet's title in the hierarchy: this names a
-   section inside the form, not the form. */
+   1.05rem makes it stand out from the questions under it (picked by Alec
+   2026-12-25). The gap below still comes only from the section. */
 .dialog .prev-shot__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
 }
 
 /* The window the question covers, inside the <legend> — the same shape as
@@ -1840,7 +1845,7 @@ select {
   background: var(--overlay);
   /* The shade covers the page, and the dialog sits in one row placed over the
      part you can see. With an iPhone's keyboard open that part is shorter and
-     further down (see startViewportTracking in dialogStack.ts). */
+     further down (see followKeyboard.ts). */
   --space-top: max(1rem, var(--safe-top));
   --space-bottom: max(1rem, var(--safe-bottom));
   --row: calc(
@@ -1864,6 +1869,12 @@ select {
   border-radius: var(--radius-lg);
   padding: 1.25rem;
   box-shadow: var(--shadow-soft);
+}
+
+/* On an iPhone, what is around a text box takes the focus it gives up when the
+   keyboard closes (followKeyboard.ts). Nobody went there, so nothing to show. */
+[data-holds-focus]:focus {
+  outline: none;
 }
 
 /* With very large text a small dialog can be taller than the screen, so it
@@ -2505,7 +2516,7 @@ select {
      it the sheet grows to the full height of the form, and on any viewport
      shorter than that — a landscape phone, a short desktop window — the pinned
      top bar and Save button are clipped off-screen with no way to reach them.
-     `--sheet-h` is the visual viewport (set by dialogStack.ts while open), so an iOS
+     `--sheet-h` is the visual viewport (set by followKeyboard.ts while open), so an iOS
      keyboard shrinks the sheet instead of covering its Save button; it falls back
      to 100% wherever visualViewport is unavailable. */
   max-height: calc(
@@ -2703,6 +2714,9 @@ select {
     max-height: var(--sheet-h, 100%);
     height: var(--sheet-h, 100%);
     border-radius: 0;
+    /* More of the same underneath, so the page behind never shows around a
+       keyboard's corners or while it is on its way. */
+    box-shadow: 0 var(--sheet-h, 0) 0 0 var(--bg-sheet);
   }
 }
 

@@ -179,6 +179,21 @@ describe("theme tokens", () => {
       }
     });
 
+    // The line above "Since your previous shot" is what says the questions
+    // below are about other days, so it has to be seen, not just drawn.
+    it("draws a clear line above the since-previous questions (3:1)", () => {
+      const rule = ruleWith(".prev-shot", "border-top");
+      const [, width, token] =
+        rule.match(/border-top:\s*([\d.]+)px solid var\((--[\w-]+)\)/) ?? [];
+      expect(Number(width)).toBeGreaterThanOrEqual(2);
+      for (const s of ["--bg", "--bg-card"]) {
+        expect(
+          contrast(hex(theme, token), hex(theme, s)),
+          `${token} on ${s}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    });
+
     it("keeps the row that offers the app readable", () => {
       for (const [text, surface] of [
         ["--offer-title", "--offer"],

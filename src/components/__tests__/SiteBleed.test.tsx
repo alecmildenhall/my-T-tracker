@@ -66,7 +66,7 @@ describe("on the log sheet", () => {
     render(<ShotForm onAddShot={onAddShot} profile={BOTH} />);
     fireEvent.click(answer("None"));
     fireEvent.click(answer("Severe", "Injection pain at the shot site"));
-    fireEvent.click(answer("Heavy", /^Bleeding (From|No earlier)/));
+    fireEvent.click(answer("Heavy", /^Any menstrual bleeding/));
     expect(answer("None")).toBeChecked();
     save();
     expect(onAddShot.mock.calls[0][0]).toMatchObject({
@@ -163,8 +163,8 @@ describe("the answer buttons", () => {
     );
     expect(levels("Injection pain at the shot site")).toEqual([0, 1, 2, 3]);
     expect(levels(NAME)).toEqual([0, 1, 2]);
-    expect(levels(/^Bleeding From/)).toEqual([0, 1, 2, 3]);
-    expect(levels(/^Cramping/)).toEqual([0, 1, 2, 3]);
+    expect(levels(/^Any menstrual bleeding/)).toEqual([0, 1, 2, 3]);
+    expect(levels(/^Any pelvic cramping/)).toEqual([0, 1, 2, 3]);
     expect(levels(/^How long was your previous shot sore/)).toEqual([0, 1, 2, 3]);
     expect(levels(/^Any lump/)).toEqual([0, 2]);
     // Mood and energy is a pattern, not an amount.
