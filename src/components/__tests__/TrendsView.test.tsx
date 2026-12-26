@@ -692,6 +692,38 @@ describe("TrendsView — two shots on one spot", () => {
     }
   });
 
+  it.each([
+    ["the same", "light", "light"],
+    ["different", "heavy", "light"],
+  ] as const)("draws the marked bar over the day's other one when both answers are %s", (_, first, second) => {
+    render(
+      <Harness
+        shots={pair({ bleeding: first }, { bleeding: second })}
+        profile={{ ...weekly, bleedingOn: true }}
+      />,
+    );
+    const chart = screen.getByRole("slider", { name: /bleeding by shot/i });
+    for (const key of ["End", "ArrowLeft"]) {
+      fireEvent.keyDown(chart, { key });
+      // SVG paints in order: the last bar is the one on top.
+      const bars = [...chart.querySelectorAll(".trends__fieldbar")];
+      expect(bars.map((b) => b.matches(".trends__fieldbar--on"))).toEqual([false, true]);
+    }
+  });
+
+  it("numbers a day's shots the same on every chart, even with one that has no planned day", () => {
+    const [z, am, pm] = pair({ time: undefined, bleeding: "light" }, { time: undefined });
+    const unplanned: ShotEntry = { id: "early", date: am.date, doseMg: 40 };
+    render(
+      <Harness shots={[z, unplanned, am, pm]} profile={{ ...weekly, bleedingOn: true }} />,
+    );
+    const bleeding = () => screen.getByRole("slider", { name: /bleeding by shot/i });
+    for (const [id, chart] of [["timing-callout", slider], ["bleeding-callout", bleeding]] as const) {
+      fireEvent.keyDown(chart(), { key: "End" });
+      expect(rows(id).map((r) => r.textContent!.split(":")[0])).toEqual(["Second shot", "Third shot"]);
+    }
+  });
+
   it("makes room above the bleeding chart for the list, not just for one shot's sentence", () => {
     const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
     Object.defineProperty(HTMLElement.prototype, "offsetHeight", {

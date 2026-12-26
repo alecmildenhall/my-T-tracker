@@ -551,6 +551,7 @@ const TimingCard: React.FC<{
           key={f.id}
           field={f}
           shots={pointShots}
+          all={shots}
           xs={xs}
           width={W}
           ticks={ticks}
@@ -690,6 +691,8 @@ const FieldChart: React.FC<{
   field: OptionalFieldDef;
   /** In draw order, one per column; `xs[i]` is where shot `i` sits. */
   shots: ShotEntry[];
+  /** Every shot in view, also those with no column, for numbering a day's. */
+  all: readonly ShotEntry[];
   xs: readonly number[];
   width: number;
   ticks: readonly { x: number; label: string }[];
@@ -700,7 +703,7 @@ const FieldChart: React.FC<{
   onOpen: OpenShot;
   /** A card's headline, or the smaller line above a chart further down one. */
   summaryClass: "trends__headline" | "trends__part";
-}> = ({ field, shots, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
+}> = ({ field, shots, all, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
   const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held);
   const [, select] = held;
   const selected = index >= 0 ? shots[index] : null;
@@ -709,7 +712,7 @@ const FieldChart: React.FC<{
     shots.map((s) => s.id),
     xs,
     xs.map(() => 0),
-    (at) => fieldGroup(at.map((i) => shots[i]), shots, field, today),
+    (at) => fieldGroup(at.map((i) => shots[i]), all, field, today),
     // The row's shot becomes the picked one, as on the timing chart.
     (id, el) => {
       select(id);
@@ -820,6 +823,7 @@ const FieldsCard: React.FC<{
             key={f.id}
             field={f}
             shots={shots}
+            all={shots}
             xs={xs}
             width={W}
             ticks={ticks}
