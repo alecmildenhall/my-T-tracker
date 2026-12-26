@@ -739,6 +739,16 @@ select {
   touch-action: manipulation;
 }
 
+/* A finger that slides a little on a tab is still choosing that tab. Letting it
+   start a scroll cancels the touch, so the tab lit up and never switched
+   (useHeldPress). Pinch to zoom still works from here. */
+.tabbar,
+.tab,
+.segments,
+.segments__tab {
+  touch-action: pinch-zoom;
+}
+
 .primary-button,
 .secondary-button {
   border-radius: 999px;

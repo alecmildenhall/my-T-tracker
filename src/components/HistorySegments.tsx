@@ -38,7 +38,7 @@ export const HistorySegments: React.FC<HistorySegmentsProps> = ({
     list: null,
   });
 
-  const { heldProps, release } = useHeldPress<HistorySegment>();
+  const tabProps = useHeldPress(onChange);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const i = SEGMENTS.findIndex((s) => s.id === segment);
@@ -78,11 +78,7 @@ export const HistorySegments: React.FC<HistorySegmentsProps> = ({
               aria-selected={on}
               aria-controls="segment-panel"
               tabIndex={on ? 0 : -1}
-              {...heldProps(s.id)}
-              onClick={() => {
-                release();
-                onChange(s.id);
-              }}
+              {...tabProps(s.id)}
               onKeyDown={onKeyDown}
             >
               {s.label}
