@@ -2707,6 +2707,11 @@ select {
     --space-top: 0px;
     --space-bottom: 0px;
     padding-inline: 0;
+    /* No shade: the sheet covers the whole screen, so all a shade does is darken
+       the page on the way, with a line where it meets the sheet. An iPhone also
+       fills the strip behind its clock with this color, dark for as long as the
+       sheet is open (scripts/smoke-sheet.mjs). */
+    background: none;
   }
 
   .dialog--sheet {
