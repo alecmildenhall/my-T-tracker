@@ -110,11 +110,17 @@ export function useHeldPress<Id>(onSelect: (id: Id) => void) {
     const onCancel = (e: PointerEvent) => {
       if (e.pointerId === press.pointerId) letGo();
     };
+    // A new touch while waiting: they have moved on, so it gets its own way.
+    const onNextTouch = () => {
+      if (timer !== undefined) letGo();
+    };
     // On the window: the finger can lift anywhere.
+    window.addEventListener("pointerdown", onNextTouch);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("pointerdown", onNextTouch);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
     };

@@ -222,6 +222,25 @@ describe.each([
       button.remove();
     });
 
+    it("gives way to a new touch somewhere else", () => {
+      const { tab } = setup();
+      place(tab);
+      const pressed = vi.fn();
+      const button = document.createElement("button");
+      button.addEventListener("click", pressed);
+      document.body.append(button);
+      fireEvent.pointerDown(tab, at(150, 720));
+      fireEvent.pointerUp(tab, at(150, 720));
+      wait(100);
+      fireEvent.pointerDown(button, { ...finger, pointerId: 2 });
+      expect(held(tab)).toBe(false);
+      wait();
+      fireEvent.click(button);
+      expect(pressed).toHaveBeenCalledTimes(1);
+      expect(selected(tab)).toBe(false);
+      button.remove();
+    });
+
     it("does not switch back after a tap and then another tab", () => {
       const { tab, otherTab } = setup();
       place(tab);
