@@ -139,6 +139,19 @@ export function barTop(el: Element): number {
   return r.bottom - Math.max(2, r.height * pct);
 }
 
+/** Whether a placed callout really lands on this element. */
+export function overlaps(box: DOMRect | null, el: Element | null | undefined): boolean {
+  const r = el?.getBoundingClientRect();
+  return (
+    !!box &&
+    !!r &&
+    box.left < r.right &&
+    box.right > r.left &&
+    box.top < r.bottom &&
+    box.bottom > r.top
+  );
+}
+
 /**
  * On the shot site chart the callout rests just above the line of boxes holding
  * the tapped site, so it never covers that place's name, and its leader reaches

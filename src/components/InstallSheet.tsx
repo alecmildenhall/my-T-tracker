@@ -3,6 +3,7 @@
 // How to add the app to the home screen, step by step, with a tab for each
 // device. Opened from the row on Home and in Settings, and from the icon steps.
 import React, { useEffect, useId, useRef, useState } from "react";
+import { useHeldPress } from "../hooks/useHeldPress";
 import type { ShotEntry } from "../types/shot";
 import type { Profile } from "../types/profile";
 import { appIconFor, type AppIconId } from "../utils/appearance";
@@ -16,6 +17,7 @@ import {
 import { backupFilename, tryDownloadTextFile } from "../utils/download";
 import { toJson } from "../utils/exportData";
 import { handOffFocus } from "../utils/focus";
+import { CloseButton } from "./CloseButton";
 import { Modal, SHEET_EXIT_MS } from "./Modal";
 import {
   AddScreen,
@@ -25,6 +27,7 @@ import {
   HomeScreen,
   InstallDialog,
   SafariBar,
+  SafariMenu,
   ShareButtons,
   ShareMenu,
 } from "./InstallPictures";
@@ -91,6 +94,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
   const [detected] = useState(() => deviceKind());
   const [inSafari] = useState(() => isMobileSafari());
   const [device, setDevice] = useState<Device>(detected);
+  const { heldProps, release } = useHeldPress<Device>();
   const [closing, setClosing] = useState(false);
   const [exported, setExported] = useState<"no" | "yes" | "failed">("no");
   const ids = useId();
@@ -178,14 +182,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
     >
       <div className="shot-details">
         <div className="shot-form__bar shot-form__bar--top">
-          <button
-            type="button"
-            className="shot-form__close"
-            onClick={close}
-            aria-label="Close"
-          >
-            ✕
-          </button>
+          <CloseButton onClick={close} />
           <h2
             id={`${ids}-title`}
             className="shot-form__title"
@@ -215,7 +212,11 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                 aria-controls={`${ids}-panel`}
                 tabIndex={d.id === device ? 0 : -1}
                 className="segments__tab"
-                onClick={() => setDevice(d.id)}
+                {...heldProps(d.id)}
+                onClick={() => {
+                  release();
+                  setDevice(d.id);
+                }}
                 onKeyDown={onTabKey}
               >
                 {d.label}
@@ -266,24 +267,28 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                   </li>
                 )}
                 <li>
-                  At the bottom of Safari, tap the Share button{" "}
-                  <span className="install-nowrap">
+                  Next to the web address in Safari, tap the three lines{" "}
+                  <span className="nowrap">
+                    <Glyph name="lines" />,
+                  </span>{" "}
+                  then <b>Share</b>{" "}
+                  <span className="nowrap">
                     <Glyph name="share" />.
                   </span>{" "}
-                  If you don’t see it, tap the three lines <Glyph name="lines" /> or three dots{" "}
-                  <Glyph name="moreAcross" /> next to the web address, then{" "}
-                  <b>Share</b>. On an iPad, it’s at the top. In another browser,
-                  look for it near the web address or in the menu.
+                  If you don’t see three lines, look for the Share button or
+                  three dots <Glyph name="moreAcross" /> instead. In another
+                  browser, look for Share near the web address or in the menu.
                   <SafariBar />
+                  <SafariMenu />
                 </li>
                 <li>
-                  Tap{" "}
-                  <span className="install-nowrap">
-                    <b>View More</b> <Glyph name="chevronDown" />,
+                  Tap <b>View More</b>{" "}
+                  <span className="nowrap">
+                    <Glyph name="chevronDown" />,
                   </span>{" "}
-                  then{" "}
-                  <span className="install-nowrap">
-                    <b>Add to Home Screen</b> <Glyph name="add" />.
+                  then <b>Add to Home Screen</b>{" "}
+                  <span className="nowrap">
+                    <Glyph name="add" />.
                   </span>{" "}
                   If there’s no <b>View More</b>, scroll down the list.
                   <ShareButtons />

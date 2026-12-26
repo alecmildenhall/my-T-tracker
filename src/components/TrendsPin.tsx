@@ -9,7 +9,7 @@
 // callout really lands on it.
 import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ReadoutText } from "./TrendsStrips";
-import { barTop, type PinGroup, type Rest } from "./trendsCallout";
+import { barTop, overlaps, type PinGroup, type Rest } from "./trendsCallout";
 
 /** Below this lane width "See this shot" is spoken but not shown: "›" only. */
 const NARROW = 480;
@@ -20,11 +20,17 @@ export interface Pick {
   /** Bar charts: the tapped bar, measured each time the callout is placed so
    *  it follows the bar when the chart's width changes. Overrides `cx`. */
   anchor?: () => Element | null;
+  /** Counts the taps, when where the callout goes depends on the tap (which
+   *  chart, how far the page is scrolled) and not only on what it says: it is
+   *  placed again each time this changes. */
+  tap?: number;
   text: string;
   /** Opens the shot. A callout without it is static (bar charts). */
   onOpen?: (el: HTMLButtonElement) => void;
   /** Bar charts: where the callout rests above the tapped bar. */
   rest?: Rest;
+  /** Told where the callout landed each time it is placed. */
+  onPlaced?: (box: DOMRect | null) => void;
   /** Several shots on one spot: shown in place of `text` and `onOpen`. */
   group?: PinGroup;
 }
@@ -130,15 +136,8 @@ export const PinLane: React.FC<{
   // Bar charts keep the hint unless the placed callout overlaps it: measured
   // after placement, never predicted from bar heights.
   const onPlaced = (box: DOMRect | null) => {
-    const h = hintRef.current?.getBoundingClientRect();
-    setCovered(
-      !!box &&
-        !!h &&
-        box.left < h.right &&
-        box.right > h.left &&
-        box.top < h.bottom &&
-        box.bottom > h.top,
-    );
+    setCovered(overlaps(box, hintRef.current));
+    pick?.onPlaced?.(box);
   };
 
   const line = reserve && !reserve.chart;
@@ -210,7 +209,7 @@ const SeeThisShot: React.FC<{ W: number }> = ({ W }) => (
 
 const Pin: React.FC<
   Pick & { W: number; onPlaced?: (box: DOMRect | null) => void }
-> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor, group }) => {
+> = ({ W, cx: givenCx, text, onOpen, rest, onPlaced, anchor, tap, group }) => {
   const content = group ? groupKey(group) : text;
   const ref = useRef<HTMLElement | null>(null);
   const latest = useRef({ rest, onPlaced, anchor });
@@ -250,7 +249,7 @@ const Pin: React.FC<
       el.style.setProperty("--leader-h", `${Math.max(4, laneH - boxH)}px`);
     }
     latest.current.onPlaced?.(box?.getBoundingClientRect() ?? null);
-  }, [givenCx, W, content]);
+  }, [givenCx, W, content, tap]);
 
   const style = { maxWidth: W } as React.CSSProperties;
   const leader = <span className="pin__leader" aria-hidden="true" />;

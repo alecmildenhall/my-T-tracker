@@ -5,11 +5,19 @@ import { WASH_ANIMATION } from "../utils/wash";
 import { formatDateForDisplay, formatTimeForDisplay } from "../utils/datetime";
 import { daysFromPlanned } from "../utils/schedule";
 import { painLabel } from "../utils/painLabel";
+import { siteBleedSentence } from "../utils/siteBleedLabel";
 import { offDaysLabel } from "../utils/offDaysLabel";
 import { settledSummary } from "../utils/soreness";
-import { isOffDaysPattern, isPainLevel, isSorenessDuration } from "../types/shot";
+import {
+  PAIN_LEVELS,
+  isOffDaysPattern,
+  isPainLevel,
+  isSiteBleed,
+  isSorenessDuration,
+} from "../types/shot";
 import type { Profile } from "../types/profile";
-import { answerLabel, fieldsOn } from "../utils/optionalFields";
+import { fieldsOn } from "../utils/optionalFields";
+import { loggedPhrase } from "../utils/trendsFields";
 
 /** Name of the wash keyframes, shared with styles.css. */
 
@@ -112,6 +120,7 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
     shot.carrierOil ? `in ${shot.carrierOil} oil` : "",
   ].filter(Boolean).join(" ");
   if (what) details.push(what.charAt(0).toUpperCase() + what.slice(1));
+  if (isSiteBleed(shot.siteBleed)) details.push(siteBleedSentence(shot.siteBleed));
   if (isOffDaysPattern(shot.offDays)) {
     details.push(
       shot.offDays === "none"
@@ -119,12 +128,10 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
         : `Mood or energy felt off ${offDaysLabel(shot.offDays).toLowerCase()}`,
     );
   }
-  // "Bleeding: light", through the field's guard so an
-  // unreadable stored value shows nothing rather than "Bleeding: ".
-  for (const def of fieldsOn(profile)) {
-    const label = answerLabel(def, shot[def.shotKey]);
-    if (label) details.push(`${def.name}: ${label.toLowerCase()}`);
-  }
+  // "Light menstrual bleeding and no cramping", in the words the charts use. An
+  // answer this build can't read is left out.
+  const logged = loggedPhrase(shot, fieldsOn(profile));
+  if (logged) details.push(logged.charAt(0).toUpperCase() + logged.slice(1));
 
   const settled = settledSummary(
     isSorenessDuration(shot.afterSoreness) ? shot.afterSoreness : undefined,
@@ -153,7 +160,9 @@ export const ShotListItem: React.FC<ShotListItemProps> = ({
             unchecked: the row rendered a pill reading "Pain: " with nothing
             after it. Measured before this. */}
         {isPainLevel(shot.pain) && (
-          <div className={`shot-list-item__pill shot-list-item__pill--${shot.pain}`}>
+          <div
+            className={`shot-list-item__pill amount--${PAIN_LEVELS.indexOf(shot.pain)}`}
+          >
             Pain: {painLabel(shot.pain)}
           </div>
         )}

@@ -17,6 +17,7 @@
 // question, and modality is DERIVED from it rather than applied and unapplied
 // in pairs: `syncModality` recomputes the whole picture from the list every
 // time it changes, so there is no accumulated state to fall out of step.
+import { followKeyboard } from "./followKeyboard";
 
 /**
  * Every dialog currently mounted. An unordered registry, deliberately.
@@ -213,42 +214,15 @@ function releaseScrollLock(): void {
   lockedFrom = null;
 }
 
-/**
- * Track the *visual* viewport while any dialog is open, exposed as `--sheet-h`.
- *
- * iOS Safari does not shrink the layout viewport when the on-screen keyboard
- * opens, so a `height: 100%` sheet keeps its full height and the keyboard
- * covers the bottom — which is the pinned Save button, the one thing the
- * three-region layout exists to keep reachable. `visualViewport.height` is the
- * space actually visible, so sizing to it lifts the bar above the keyboard.
- * Android resizes the layout viewport itself, where this is a no-op.
- *
- * Height only, deliberately: the overlay is `position: fixed; inset: 0` and
- * body scroll is locked, so `offsetTop` stays ~0 and reading it would add
- * jitter for no gain. NOTE: verified in Chrome and by unit test, but not yet on
- * real iOS hardware — see the mobile checklist in README.
- *
- * One listener for the whole stack rather than one per dialog. As a per-Modal
- * effect, the inner dialog's cleanup removed the property while the outer sheet
- * was still open, so an outer sheet lost its keyboard-aware height the moment a
- * confirm closed over it.
- */
+/** Following the keyboard, for as long as any dialog is open: one for the whole
+ *  stack, so closing a confirm can't take it from the sheet underneath. */
 let viewportCleanup: (() => void) | null = null;
 
 function startViewportTracking(): void {
-  if (viewportCleanup) return;
-  const vv = window.visualViewport;
-  // Left null so a later call retries rather than latching "tracked" — the
-  // property is absent in jsdom and in older engines.
-  if (!vv) return;
-  const apply = () =>
-    document.documentElement.style.setProperty("--sheet-h", `${vv.height}px`);
-  apply();
-  vv.addEventListener("resize", apply);
-  viewportCleanup = () => {
-    vv.removeEventListener("resize", apply);
-    document.documentElement.style.removeProperty("--sheet-h");
-  };
+  // Null where the browser can't report it, so a later call tries again.
+  viewportCleanup ??= followKeyboard(
+    () => mounted.find(isTopmostDialog) ?? null,
+  );
 }
 
 function stopViewportTracking(): void {

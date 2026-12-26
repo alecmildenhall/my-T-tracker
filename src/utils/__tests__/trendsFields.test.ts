@@ -62,19 +62,34 @@ describe("loggedPhrase", () => {
   it("names each answered field in plain words", () => {
     expect(
       loggedPhrase(shot("2026-12-01", { bleeding: "light", cramping: "mild" }), BOTH),
-    ).toBe("light bleeding and mild cramping");
+    ).toBe("light menstrual bleeding and mild cramping");
     expect(loggedPhrase(shot("2026-12-01", { bleeding: "spotting" }), BOTH)).toBe(
       "spotting",
     );
     expect(
       loggedPhrase(shot("2026-12-01", { bleeding: "none", cramping: "severe" }), BOTH),
-    ).toBe("no bleeding and severe cramping");
+    ).toBe("severe cramping and no spotting or menstrual bleeding");
   });
 
   it("joins two Nones with 'or'", () => {
     expect(
       loggedPhrase(shot("2026-12-01", { bleeding: "none", cramping: "none" }), BOTH),
-    ).toBe("no bleeding or cramping");
+    ).toBe("no spotting, menstrual bleeding or cramping");
+  });
+
+  // The shot site chart counts bleeding too, so no phrase here may say just
+  // "bleeding" (Alec, 2026-12-25).
+  it("always says which bleeding it means", () => {
+    for (const bleeding of ["none", "spotting", "light", "heavy", undefined] as const) {
+      for (const defs of [BOTH, [BLEEDING]]) {
+        const s = fieldsCallout(shot("2026-12-01", { bleeding }), defs, TODAY);
+        expect(s).toMatch(/spotting|menstrual/);
+        expect(s.replace(/menstrual bleeding/g, "")).not.toMatch(/bleeding/i);
+      }
+    }
+    expect(loggedPhrase(shot("2026-12-01", { bleeding: "none" }), [BLEEDING])).toBe(
+      "no spotting or menstrual bleeding",
+    );
   });
 
   it("is null when nothing is answered, and ignores fields not passed in (switched off)", () => {
@@ -118,16 +133,16 @@ describe("fieldsCallout (no rhythm)", () => {
   it("lists what was logged, led by the date", () => {
     const a = shot("2026-12-13", { bleeding: "light", cramping: "mild" });
     expect(fieldsCallout(a, BOTH, TODAY)).toBe(
-      `${fmt("2026-12-13")}: light bleeding and mild cramping.`,
+      `${fmt("2026-12-13")}: light menstrual bleeding and mild cramping.`,
     );
     const b = shot("2026-12-02", { cramping: "none", bleeding: "none" });
-    expect(fieldsCallout(b, BOTH, TODAY)).toBe(`${fmt("2026-12-02")}: no bleeding or cramping.`);
+    expect(fieldsCallout(b, BOTH, TODAY)).toBe(`${fmt("2026-12-02")}: no spotting, menstrual bleeding or cramping.`);
   });
 
   it("says which fields went unanswered, by name", () => {
     const a = shot("2026-12-02");
     expect(fieldsCallout(a, BOTH, TODAY)).toBe(
-      `${fmt("2026-12-02")}: bleeding and cramping weren't answered.`,
+      `${fmt("2026-12-02")}: spotting or menstrual bleeding and cramping weren't answered.`,
     );
     expect(fieldsCallout(a, [CRAMPING], TODAY)).toBe(
       `${fmt("2026-12-02")}: cramping wasn't answered.`,
@@ -181,8 +196,9 @@ describe("offDaysSegments", () => {
 
 describe("stripLabel", () => {
   it("labels each strip on the no-rhythm card; under the timing dots a sentence names it instead", () => {
-    expect(stripLabel(BLEEDING)).toBe("Bleeding before each shot");
-    expect(stripLabel(CRAMPING)).toBe("Cramping before each shot");
+    // The headline above says "before"; with it the label is too long for a phone.
+    expect(stripLabel(BLEEDING)).toBe("Spotting or menstrual bleeding");
+    expect(stripLabel(CRAMPING)).toBe("Cramping");
   });
 });
 
@@ -196,7 +212,7 @@ describe("fieldSummary", () => {
       shot("2026-12-02"),
     ];
     expect(fieldSummary(shots, BLEEDING)).toBe(
-      "Bleeding logged before 3 of 4 shots, mostly spotting.",
+      "Spotting or menstrual bleeding logged before 3 of 4 shots, mostly spotting.",
     );
     const cramps = [
       shot("2026-11-04", { cramping: "severe" }),
@@ -218,9 +234,9 @@ describe("fieldSummary", () => {
 
   it("says plainly when it was never logged, and counts only answered shots", () => {
     const shots = [shot("2026-11-04", { bleeding: "none" }), shot("2026-11-11")];
-    expect(fieldSummary(shots, BLEEDING)).toBe("No bleeding logged before 1 shot.");
+    expect(fieldSummary(shots, BLEEDING)).toBe("No spotting or menstrual bleeding logged before 1 shot.");
     const two = [shot("2026-11-04", { bleeding: "none" }), shot("2026-11-11", { bleeding: "none" })];
-    expect(fieldSummary(two, BLEEDING)).toBe("No bleeding logged before any of 2 shots.");
+    expect(fieldSummary(two, BLEEDING)).toBe("No spotting or menstrual bleeding logged before any of 2 shots.");
   });
 
   it("is null when nobody answered it", () => {
@@ -229,6 +245,6 @@ describe("fieldSummary", () => {
 
   it("never says 'You logged'", () => {
     const shots = [shot("2026-11-04", { bleeding: "light" })];
-    expect(fieldSummary(shots, BLEEDING)).toBe("Bleeding logged before 1 of 1 shot, mostly light.");
+    expect(fieldSummary(shots, BLEEDING)).toBe("Spotting or menstrual bleeding logged before 1 of 1 shot, mostly light.");
   });
 });

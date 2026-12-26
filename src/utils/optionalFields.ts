@@ -24,8 +24,17 @@ export interface OptionalFieldDef {
   shotKey: "bleeding" | "cramping";
   /** Where the switch lives on the profile. */
   onKey: "bleedingOn" | "crampingOn";
-  /** What the field is called everywhere. Fixed: not renamable. */
+  /** The question's name on the log sheet, See this shot and the History
+   *  filter. Says which kind it means, because nothing around it does
+   *  (Alec, 2026-12-25). Fixed: not renamable. */
   name: string;
+  /** The switch in Settings, which has `hint` under it to say which kind. */
+  switchName: string;
+  /** What Trends calls it. The shot site chart there counts bleeding too, so
+   *  this one says which bleeding it means (Alec, 2026-12-25). */
+  chartName: string;
+  /** The same for one shot's amount: "light menstrual bleeding". */
+  chartNoun: string;
   /** Which kind it means, under the switch's name. Kept short enough for one
    *  line on an iPhone; the heading above already says "Track". */
   hint: string;
@@ -53,7 +62,10 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     id: "bleeding",
     shotKey: "bleeding",
     onKey: "bleedingOn",
-    name: "Bleeding",
+    name: "Menstrual bleeding",
+    switchName: "Bleeding",
+    chartName: "Spotting or menstrual bleeding",
+    chartNoun: "menstrual bleeding",
     hint: "Spotting or menstrual bleeding",
     answers: BLEEDING_AMOUNTS.map((value) => ({
       value,
@@ -65,7 +77,10 @@ export const OPTIONAL_FIELDS: readonly OptionalFieldDef[] = [
     id: "cramping",
     shotKey: "cramping",
     onKey: "crampingOn",
-    name: "Cramping",
+    name: "Pelvic cramping",
+    switchName: "Cramping",
+    chartName: "Cramping",
+    chartNoun: "cramping",
     // Not "menstrual cramping": on T it often comes with no period at all, so
     // that word would mislabel exactly the people most likely to use this.
     // "Pelvic" (Alec, 2026-12-20) says WHERE without saying why: it is the

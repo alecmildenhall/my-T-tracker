@@ -351,9 +351,9 @@ describe("TrendsView — callouts", () => {
   it("keeps a bar chart's callout on a tap between bars or on a label, and closes it off the chart", () => {
     render(<Harness shots={sited} />);
     const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
-    const group = within(card).getByRole("button", { name: /^Right glute:/ });
+    const group = within(card).getAllByRole("button", { name: /^Right glute:/ })[0];
     fireEvent.click(group);
-    fireEvent.pointerDown(within(card).getByText("Left"));
+    fireEvent.pointerDown(within(card).getAllByText("Left")[1]); // in the lower chart
     fireEvent.pointerDown(card.querySelector(".sitebars__plot")!);
     expect(within(card).getByTestId("site-callout").querySelector(".pin")).not.toBeNull();
     fireEvent.pointerDown(within(card).getByText("Moderate/severe pain"));
@@ -380,7 +380,7 @@ describe("TrendsView — callouts", () => {
     render(<Harness shots={sited.map((s) => ({ ...s, offDays: "most-of-the-time" as const }))} />);
     const top = (testId: string) =>
       screen.getByTestId(testId).querySelector<HTMLElement>(".pin")!.style.top;
-    fireEvent.click(screen.getByRole("button", { name: /^Right glute:/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Right glute:/ })[0]);
     expect(top("site-callout")).toBe("90px"); // 10px clear of the boxes
     fireEvent.click(screen.getByRole("button", { name: /^Most days:/ }));
     expect(top("offdays-callout")).toBe("92px"); // 8px clear of the bar
@@ -417,6 +417,191 @@ describe("TrendsView — callouts", () => {
     expect(
       screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
     ).toBe("490px"); // 10px clear of the third line, at 500
+  });
+
+  // The other chart can be scrolled off the screen, so the callout goes to the
+  // one that was tapped, and moves when the same site is tapped in the other.
+  it("rests a shot site callout above whichever of the two charts was tapped", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const chart = this.closest(".sitebars");
+        const top = chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0;
+        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    render(
+      <Harness
+        shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
+      />,
+    );
+    const charts = [...document.querySelectorAll(".sitebars--places")];
+    expect(charts.length).toBe(2);
+    const tap = (chart: Element) => {
+      fireEvent.click(within(chart as HTMLElement).getByRole("button", { name: /^Right glute:/ }));
+      return screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top;
+    };
+    expect(tap(charts[1])).toBe("290px"); // 10px clear of the lower chart, at 300
+    expect(tap(charts[0])).toBe("90px");
+    expect(tap(charts[1])).toBe("290px");
+  });
+
+  it("rests a wrapped line's callout just above that line", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const at = (y: number, h: number) =>
+          ({ top: y, bottom: y + h, height: h, left: 0, right: 300, width: 300 }) as DOMRect;
+        const chart = this.closest(".sitebars");
+        return at(
+          chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0,
+          50,
+        );
+      },
+    );
+    const places = ["deltoid", "glute", "stomach", "thigh"].flatMap((injectionSite, i) =>
+      ["left", "right"].map((injectionSitePosition, j) => ({
+        id: `${i}${j}`,
+        date: `2026-11-${10 + i * 2 + j}`,
+        injectionSite,
+        injectionSitePosition,
+        pain: "severe" as const,
+        afterLump: true,
+      })),
+    );
+    render(<Harness shots={places} />);
+    const charts = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
+    expect(charts).toHaveLength(4);
+    fireEvent.click(within(charts[3]).getByRole("button", { name: /^Right thigh:/ }));
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe("690px"); // 10px clear of that line, at 700
+  });
+
+  it("places the callout again when the same shot site is tapped after scrolling", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    render(<Harness shots={sited} />);
+    const site = screen.getByRole("button", { name: /^Right glute: .*pain/ });
+    fireEvent.click(site);
+    let placed = 0;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const y = this.closest(".sitebars") ? 500 : 0;
+        if (y) placed++;
+        return { top: y, bottom: y + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    fireEvent.click(site);
+    expect(placed).toBeGreaterThan(0);
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe("490px");
+  });
+
+  // It lands on the lower chart's headline and key, which showed as half lines
+  // of text around it.
+  it("hides whatever of the lower chart's heading the callout lands on, and only then", () => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    // Heading, key and callout in the places a phone gives them. A one-line
+    // callout reaches the key alone; a longer one the headline too.
+    let calloutTop = 240;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const at = (top: number, bottom: number) =>
+          ({ top, bottom, height: bottom - top, left: 0, right: 200, width: 200 }) as DOMRect;
+        if (this.matches(".siterows__headline")) return at(200, 238);
+        if (this.matches(".siterows__headline + .trends__key")) return at(250, 270);
+        if (this.matches(".pin__box"))
+          return this.closest<HTMLElement>(".pin")?.style.top === "290px"
+            ? at(calloutTop, 290)
+            : at(40, 90);
+        const chart = this.closest(".sitebars");
+        return chart
+          ? at(100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart), 350)
+          : at(0, 50);
+      },
+    );
+    render(
+      <Harness
+        shots={sited.map((s) => ({ ...s, pain: "severe" as const, afterLump: true }))}
+      />,
+    );
+    const [upper, lower] = [...document.querySelectorAll<HTMLElement>(".sitebars--places")];
+    const card = lower.closest<HTMLElement>(".trends__card")!;
+    const key = within(card).getByText("Lump");
+    const headline = card.querySelector(".siterows__headline")!;
+    const tap = (chart: HTMLElement) =>
+      fireEvent.click(within(chart).getByRole("button", { name: /^Right glute:/ }));
+    expect(key).toBeVisible();
+    tap(lower);
+    expect(key).not.toBeVisible();
+    expect(headline).toBeVisible();
+    tap(upper);
+    expect(key).toBeVisible();
+    calloutTop = 220;
+    tap(lower);
+    expect(key).not.toBeVisible();
+    expect(headline).not.toBeVisible();
+    const site = within(lower).getByRole("button", { name: /^Right glute:/ });
+    site.focus();
+    fireEvent.keyDown(site, { key: "Escape" });
+    expect(key).toBeVisible();
+    expect(headline).toBeVisible();
+  });
+
+  // A keyboard changes the range without the tap that would close the callout.
+  it.each([
+    ["leaves that chart one question", { afterLump: undefined }, "290px"],
+    // The lower chart is outlines now, so the callout goes to the upper one.
+    ["leaves that chart nothing to draw", { afterLump: undefined, afterSoreness: undefined }, "90px"],
+  ])("keeps the callout by a chart when a new range %s", (_, answers, top) => {
+    configure({ reactStrictMode: false });
+    onTestFinished(() => {
+      configure({ reactStrictMode: true });
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const chart = this.closest(".sitebars");
+        const top = chart ? 100 + 200 * [...document.querySelectorAll(".sitebars--places")].indexOf(chart) : 0;
+        return { top, bottom: top + 50, height: 50, left: 0, right: 200, width: 200 } as DOMRect;
+      },
+    );
+    const old = sited.map((s, i) => ({
+      ...s,
+      id: `old${i}`,
+      date: `2026-0${7 + (i % 2)}-1${i}`,
+      pain: "severe" as const,
+      afterLump: true,
+    }));
+    const recent = sited.map((s) => ({ ...s, pain: "severe" as const, ...answers }));
+    render(<Harness shots={[...old, ...recent]} />);
+    const lower = () => document.querySelectorAll<HTMLElement>(".sitebars--places")[1];
+    const button = () => within(lower()).getByRole("button", { name: /^Right glute:/ });
+    fireEvent.click(button());
+    expect(button()).toHaveAccessibleName(/lump/);
+    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    expect(screen.queryByRole("button", { name: /^Right glute:.*lump/ })).toBeNull();
+    expect(
+      screen.getByTestId("site-callout").querySelector<HTMLElement>(".pin")!.style.top,
+    ).toBe(top);
   });
 
   it("keeps a bar chart's hint while the callout sits clear of it", () => {
@@ -757,7 +942,7 @@ describe("TrendsView — see this shot", () => {
       within(d).getByRole("button", { name: "Add injection site" }),
     ).toBeInTheDocument();
     expect(
-      within(d).getByRole("button", { name: "Add injection pain" }),
+      within(d).getByRole("button", { name: "Add injection pain at the shot site" }),
     ).toBeInTheDocument();
   });
 
@@ -765,7 +950,7 @@ describe("TrendsView — see this shot", () => {
     const onEditShot = vi.fn();
     render(<Harness shots={yearOfShots} onEditShot={onEditShot} />);
     let d = pick();
-    fireEvent.click(within(d).getByRole("button", { name: "Add injection pain" }));
+    fireEvent.click(within(d).getByRole("button", { name: "Add injection pain at the shot site" }));
     expect(onEditShot).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: "b" }),
       "pain",
@@ -859,11 +1044,11 @@ describe("TrendsView — see this shot", () => {
 /* ------------------------------------------------------- PR 2: sites, dose */
 
 const sited: ShotEntry[] = [
-  { id: "r1", date: "2026-11-04", injectionSitePosition: "right", injectionSite: "glute", pain: "severe", afterSoreness: "week-plus", afterLump: false, doseMg: 50 },
-  { id: "l1", date: "2026-11-11", injectionSitePosition: "left", injectionSite: "glute", pain: "mild", afterSoreness: "none", afterLump: true, doseMg: 50 },
-  { id: "r2", date: "2026-11-18", injectionSitePosition: "right", injectionSite: "glute", pain: "moderate", afterSoreness: "several-days", afterLump: false },
-  { id: "l2", date: "2026-11-25", injectionSitePosition: "left", injectionSite: "glute", pain: "none", afterSoreness: "day-or-two", afterLump: true, doseMg: 60 },
-  { id: "r3", date: "2026-12-02", injectionSitePosition: "right", injectionSite: "glute", pain: "none", doseMg: 60 },
+  { id: "r1", siteBleed: "drop", date: "2026-11-04", injectionSitePosition: "right", injectionSite: "glute", pain: "severe", afterSoreness: "week-plus", afterLump: false, doseMg: 50 },
+  { id: "l1", siteBleed: "more", date: "2026-11-11", injectionSitePosition: "left", injectionSite: "glute", pain: "mild", afterSoreness: "none", afterLump: true, doseMg: 50 },
+  { id: "r2", siteBleed: "none", date: "2026-11-18", injectionSitePosition: "right", injectionSite: "glute", pain: "moderate", afterSoreness: "several-days", afterLump: false },
+  { id: "l2", siteBleed: "drop", date: "2026-11-25", injectionSitePosition: "left", injectionSite: "glute", pain: "none", afterSoreness: "day-or-two", afterLump: true, doseMg: 60 },
+  { id: "r3", siteBleed: "none", date: "2026-12-02", injectionSitePosition: "right", injectionSite: "glute", pain: "none", doseMg: 60 },
 ];
 
 const doseSlider = () => screen.getByRole("slider", { name: /dose/i });
@@ -876,34 +1061,50 @@ describe("TrendsView — shot sites", () => {
     expect(screen.queryByText(/last shot/i)).toBeNull();
   });
 
-  it("compares pain, lumps and soreness by site, led by a sentence", () => {
+  it("compares shot sites in two charts, each led by its own sentence", () => {
     render(<Harness shots={sited} />);
     expect(
       screen.getByText(
-        "Pain and soreness were most common in your right glute, and lumps in your left glute.",
+        "Pain was most common in your right glute, and bleeding more than a drop in your left glute.",
       ),
     ).toBeInTheDocument();
-    for (const k of ["Moderate/severe pain", "Lump", "Sore for days"]) {
+    expect(
+      screen.getByText(
+        "Lumps were most common in your left glute, and soreness in your right glute.",
+      ),
+    ).toBeInTheDocument();
+    for (const k of ["Moderate/severe pain", "Bled more than a drop", "Lump", "Sore for days"]) {
       expect(screen.getAllByText(k).length).toBeGreaterThan(0);
     }
     // The scale's ends say what is counted, not a bare "All" and "None".
     const card = screen.getByText(/most common in your right glute/).closest("section") as HTMLElement;
-    for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getByText(t)).toBeInTheDocument();
+    for (const t of ["All shots", "Half", "No shots"]) expect(within(card).getAllByText(t)).toHaveLength(2);
     // The sides sit in a box named for the place. No counts under them: the
     // callout says those (Alec, 2026-12-23).
-    const place = within(card).getByText("Glute").parentElement!;
-    expect([...place.querySelectorAll(".sitebars__label")].map((l) => l.textContent)).toEqual([
-      "Left",
-      "Right",
-    ]);
+    const places = within(card).getAllByText("Glute").map((n) => n.parentElement!);
+    expect(places).toHaveLength(2);
+    for (const place of places) {
+      expect([...place.querySelectorAll(".sitebars__label")].map((l) => l.textContent)).toEqual([
+        "Left",
+        "Right",
+      ]);
+    }
     expect(within(card).queryByText(/^\d+ shots?$/)).toBeNull();
     expect(within(card).getByText("Tap a bar to see the number of shots.")).toBeInTheDocument();
-    // A tap anywhere on a site picks the whole site, and says all three counts.
+    // Each button names what its own chart shows, so nothing is said twice.
+    const group = within(card).getByRole("button", {
+      name: "Right glute: 2 of 3 shots had moderate or severe pain. No shots bled more than a drop.",
+    });
+    const below = within(card).getByRole("button", {
+      name: "Right glute: 2 of 2 shots were sore for days. No shots left a lump.",
+    });
+    // A tap on a site in either chart picks it in both, and says all four counts.
     const right =
-      "Right glute: moderate/severe pain 2 of 3 shots, lump no shots, sore for days 2 of 2 shots.";
-    const group = within(card).getByRole("button", { name: right });
-    fireEvent.click(group);
+      "Right glute: 2 of 3 shots had moderate or severe pain. 2 of 2 were sore for days. No shots bled more than a drop or left a lump.";
+    fireEvent.click(below);
     expect(group).toHaveAttribute("aria-pressed", "true");
+    expect(below).toHaveAttribute("aria-pressed", "true");
+    expect(card.querySelectorAll(".pin")).toHaveLength(1);
     const callout = within(card).getByTestId("site-callout").querySelector(".pin") as HTMLElement;
     expect(callout.textContent).toBe(right);
     // Led like every other chart's callout: capitalized, and bold.
@@ -919,7 +1120,7 @@ describe("TrendsView — shot sites", () => {
         shots={[...sited, { id: "g", date: "2026-12-09", injectionSite: "glute", pain: "none" }]}
       />,
     );
-    const bare = screen.getByRole("button", { name: /^Glute with no position: moderate/ });
+    const bare = screen.getByRole("button", { name: /^Glute with no position: .*pain/ });
     expect(bare.querySelector(".sitebars__label")).toHaveTextContent("No position");
     fireEvent.click(bare);
     expect(
@@ -940,9 +1141,12 @@ describe("TrendsView — shot sites", () => {
     );
     const none = (name: RegExp) =>
       screen.getByRole("button", { name }).querySelector(".sitebars__none");
-    expect(none(/^Thigh:/)).toHaveTextContent("None");
-    expect(none(/^Glute:/)).toBeNull();
-    expect(none(/^Stomach:/)).toBeNull();
+    expect(none(/^Thigh: .*pain/)).toHaveTextContent("None");
+    expect(none(/^Glute: .*pain/)).toBeNull();
+    expect(none(/^Stomach: .*pain/)).toBeNull();
+    // Per chart: the glute had pain, but no lumps.
+    expect(none(/^Glute: .*lump/)).toHaveTextContent("None");
+    expect(none(/^Stomach: no answers yet/)).toBeNull();
   });
 
   it("draws no bar for a measure a site never answered", () => {
@@ -951,19 +1155,17 @@ describe("TrendsView — shot sites", () => {
       { id: "b", date: "2026-11-11", injectionSite: "glute", pain: "severe" },
     ];
     render(<Harness shots={partial} />);
-    const glute = screen.getByRole("button", {
-      // Soreness nobody answered is not a column at all, so it isn't named.
-      name: "Glute: moderate/severe pain 1 of 1 shot, lump not answered.",
-    });
-    expect(
-      screen.getByRole("button", {
-        name: "Thigh: moderate/severe pain not answered, lump 1 of 1 shot.",
-      }),
-    ).toBeInTheDocument();
-    // Pain, then lump: the glute's lump column is an empty stub, not a bar.
-    const cols = glute.querySelectorAll(".sitebars__bar");
-    expect(cols[0]).not.toHaveClass("is-empty");
-    expect(cols[1]).toHaveClass("is-empty");
+    // Soreness and bleeding nobody answered are not columns, so aren't named.
+    // Every shot site is in both charts, blank where it has no answers.
+    const bars = (name: string) =>
+      [...screen.getByRole("button", { name }).querySelectorAll(".sitebars__bar")].map((b) =>
+        b.classList.contains("is-empty"),
+      );
+    expect(bars("Glute: 1 of 1 shot had moderate or severe pain.")).toEqual([false]);
+    expect(bars("Thigh: no answer for pain.")).toEqual([true]);
+    // The latest shot, so its lump question comes with the next one.
+    expect(bars("Glute: no answers yet.")).toEqual([true]);
+    expect(bars("Thigh: 1 of 1 shot left a lump.")).toEqual([false]);
   });
 
   it("works without a site: plain counts and a hint to add the site", () => {
@@ -977,39 +1179,176 @@ describe("TrendsView — shot sites", () => {
     // Soreness was never answered, so the hint asks for it as well as the site.
     expect(
       screen.getByText(
-        "Add the shot site and answer the soreness question when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
+        "Add the shot site and answer the shot site bleeding and soreness questions when you log a shot to see charts comparing pain, bleeding, lumps and soreness at each shot site.",
       ),
     ).toBeInTheDocument();
   });
 
   it("asks only for the site when every site question has an answer", () => {
     const noSite: ShotEntry[] = [
-      { id: "a", date: "2026-11-04", pain: "severe", afterLump: false, afterSoreness: "none" },
+      { id: "a", date: "2026-11-04", pain: "severe", siteBleed: "drop", afterLump: false, afterSoreness: "none" },
     ];
     render(<Harness shots={noSite} />);
     expect(
       screen.getByText(
-        "Add the shot site when you log a shot to see a chart comparing pain, lumps and soreness at each shot site.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("hints at a site question nobody answered, under the site chart", () => {
-    render(<Harness shots={sited.map((s) => ({ ...s, pain: undefined }))} />);
-    expect(
-      screen.getByText(
-        "Answer the injection pain question when you log a shot to see pain at each shot site too.",
+        "Add the shot site when you log a shot to see charts comparing pain, bleeding, lumps and soreness at each shot site.",
       ),
     ).toBeInTheDocument();
   });
 
   it("names every missing site question in one hint", () => {
-    render(<Harness shots={sited.map((s) => ({ ...s, afterLump: undefined, afterSoreness: undefined }))} />);
+    render(<Harness shots={sited.map((s) => ({ ...s, siteBleed: undefined, afterSoreness: undefined }))} />);
     expect(
       screen.getByText(
-        "Answer the lump and soreness questions when you log a shot to see lumps and soreness at each shot site too.",
+        "Answer the shot site bleeding and soreness questions when you log a shot to see bleeding and soreness at each shot site too.",
       ),
     ).toBeInTheDocument();
+  });
+
+  // Each chart keeps its place when it has nothing to draw, says so itself,
+  // and lists the same shot sites as the chart beside it (Alec, 2026-12-25).
+  it.each([
+    [
+      "pain or bleeding",
+      { pain: undefined, siteBleed: undefined },
+      "A chart comparing pain and bleeding at each shot site appears here once you answer the injection pain or shot site bleeding questions when you log a shot.",
+      ["Moderate/severe pain", "Bled more than a drop"],
+      true,
+    ],
+    [
+      "lumps or soreness",
+      { afterLump: undefined, afterSoreness: undefined },
+      "A chart comparing lumps and soreness at each shot site appears here once you answer the lump or soreness questions when you log a shot.",
+      ["Lump", "Sore for days"],
+      false,
+    ],
+  ] as const)("outlines the chart for %s nobody answered, in its own place", (_, blank, sentence, key, first) => {
+    render(<Harness shots={sited.map((s) => ({ ...s, ...blank }))} />);
+    const said = screen.getByText(sentence);
+    const card = said.closest("section") as HTMLElement;
+    const outline = within(card).getByTestId("empty-chart");
+    for (const k of key) expect(within(outline).getByText(k)).toBeInTheDocument();
+    for (const side of ["Left", "Right"]) expect(within(outline).getByText(side)).toBeInTheDocument();
+    const drawn = within(card).getAllByRole("button")[0];
+    const follows = Boolean(said.compareDocumentPosition(drawn) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows).toBe(first);
+    // It has said so already: no second hint for the same questions.
+    expect(screen.queryByText(/at each shot site too/)).toBeNull();
+  });
+
+  it.each([
+    ["bleeding", { siteBleed: undefined }, "shot site bleeding"],
+    ["pain", { pain: undefined }, "injection pain"],
+  ])("draws the other bar and asks for %s when only that is missing", (noun, blank, question) => {
+    render(<Harness shots={sited.map((s) => ({ ...s, ...blank }))} />);
+    const [bar] = screen.getAllByRole("button", { name: /^Left glute:/ });
+    const card = bar.closest("section") as HTMLElement;
+    expect(within(card).queryByTestId("empty-chart")).toBeNull();
+    expect(
+      within(card).getByText(
+        `Answer the ${question} question when you log a shot to see ${noun} at each shot site too.`,
+      ),
+    ).toBeInTheDocument();
+    expect(bar.querySelectorAll(".sitebars__bar")).toHaveLength(1);
+  });
+
+  // Alec compares a shot site straight down, so its column must be the same in
+  // both charts, whichever lines a narrow phone splits them over.
+  // All of the first chart comes before any of the second (Alec, 2026-12-25).
+  it("keeps each chart whole, with the same shot sites in the same columns of both", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(280);
+    try {
+      const places = ["glute", "stomach", "thigh", "arm"].flatMap((injectionSite, i) =>
+        ["left", "right"].map(
+          (injectionSitePosition, j): ShotEntry => ({
+            id: `${i}${j}`,
+            date: `2026-11-${10 + i * 2 + j}`,
+            injectionSite,
+            injectionSitePosition,
+            // Only some sites answered each question.
+            ...(i % 2 ? { pain: "severe" } : { afterLump: true }),
+          }),
+        ),
+      );
+      const { container } = render(<Harness shots={places} />);
+      const drawn = [...container.querySelectorAll<HTMLElement>("[data-chart]")];
+      expect(drawn.map((l) => l.dataset.chart)).toEqual([
+        "pain-bled", "pain-bled", "lump-sore", "lump-sore",
+      ]);
+      const [top, bottom] = [drawn.slice(0, 2), drawn.slice(2)].map((chart) =>
+        chart.map((l) => [
+          l.querySelector<HTMLElement>(".sitebars__plot")!.style.gridTemplateColumns,
+          l.textContent!.replace(/None/g, ""),
+        ]),
+      );
+      expect(bottom).toEqual(top);
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  // Four places split three and one left the last looking like a mistake
+  // (Alec, 2026-12-25).
+  it.each([
+    [2, 300, [2]],
+    [3, 300, [3]],
+    [4, 300, [2, 2]],
+    [5, 300, [3, 2]],
+    [7, 300, [3, 2, 2]],
+    [4, 700, [4]],
+    [3, 260, [2, 1]],
+  ])("splits %i places evenly over the lines a %ipx card needs", (count, width, expected) => {
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    onTestFinished(() => spy.mockRestore());
+    const names = ["arm", "deltoid", "glute", "hip", "leg", "stomach", "thigh"].slice(0, count);
+    const { container } = render(
+      <Harness
+        shots={names.flatMap((injectionSite, i) =>
+          ["left", "right"].map((injectionSitePosition, j) => ({
+            id: `${i}${j}`,
+            date: `2026-11-${10 + i * 2 + j}`,
+            injectionSite,
+            injectionSitePosition,
+            pain: "severe" as const,
+            afterLump: true,
+          })),
+        )}
+      />,
+    );
+    const lines = [...container.querySelectorAll('[data-chart="pain-bled"]')].map((l) =>
+      [...l.querySelectorAll(".sitebars__name")].map((n) => n.textContent!.toLowerCase()),
+    );
+    expect(lines.map((l) => l.length)).toEqual(expected);
+    expect(lines.flat()).toEqual(names);
+  });
+
+  // Counted in boxes: a wide one must not balance three narrow ones.
+  it.each([
+    [["arm:l", "hip:l", "stomach:l", "thigh:lr-"], [2, 2]],
+    [["glute:lr-", "stomach:lr", "thigh:lr"], [2, 1]],
+  ])("splits places of different widths evenly too: %j", (places, expected) => {
+    const spy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    onTestFinished(() => spy.mockRestore());
+    const sides: Record<string, string | undefined> = { l: "left", r: "right" };
+    const { container } = render(
+      <Harness
+        shots={places.flatMap((p, i) => {
+          const [injectionSite, columns] = p.split(":");
+          return [...columns].map((c, j) => ({
+            id: `${i}${j}`,
+            date: `2026-11-${10 + i * 3 + j}`,
+            injectionSite,
+            injectionSitePosition: sides[c],
+            pain: "severe" as const,
+          }));
+        })}
+      />,
+    );
+    expect(
+      [...container.querySelectorAll('[data-chart="pain-bled"]')].map(
+        (l) => l.querySelectorAll(".sitebars__name").length,
+      ),
+    ).toEqual(expected);
   });
 
   it("has no site hint when every site question has an answer", () => {
@@ -1029,7 +1368,7 @@ describe("TrendsView — shot sites", () => {
     );
     expect(
       screen.getByText(
-        "A chart comparing pain, lumps and soreness at each shot site appears here once you answer the injection pain, soreness or lump questions when you log a shot.",
+        "Charts comparing pain, bleeding, lumps and soreness at each shot site appear here once you answer the injection pain, shot site bleeding, lump or soreness questions when you log a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -1046,7 +1385,7 @@ describe("TrendsView — shot sites", () => {
     );
     expect(
       screen.getByText(
-        "A chart comparing pain, lumps and soreness at each shot site appears here once you add the shot site and answer those questions when you log a shot.",
+        "Charts comparing pain, bleeding, lumps and soreness at each shot site appear here once you add the shot site and answer those questions when you log a shot.",
       ),
     ).toBeInTheDocument();
   });
@@ -1061,7 +1400,7 @@ describe("TrendsView — shot sites", () => {
       ...more,
     });
 
-    it("has no hint under the chart on the first shot", () => {
+    it("never names lumps or soreness on the first shot", () => {
       render(<Harness shots={[thigh("a", "2026-12-01", { pain: "mild" })]} />);
       expect(screen.getByText("No shots had moderate or severe pain.")).toBeInTheDocument();
       expect(screen.queryByText(/lump|soreness/i)).toBeNull();
@@ -1075,7 +1414,7 @@ describe("TrendsView — shot sites", () => {
       );
       expect(
         screen.getByText(
-          "Answer the lump and soreness questions when you log a shot to see lumps and soreness at each shot site too.",
+          "A chart comparing lumps and soreness at each shot site appears here once you answer the lump or soreness questions when you log a shot.",
         ),
       ).toBeInTheDocument();
     });
@@ -1100,32 +1439,33 @@ describe("TrendsView — shot sites", () => {
       expect(screen.queryByText(/lump|soreness/i)).toBeNull();
     });
 
-    it("still asks for pain, which the first shot can answer", () => {
+    it("still asks for pain and bleeding, which the first shot can answer", () => {
       render(<Harness shots={[thigh("a", "2026-12-01")]} />);
       expect(
         screen.getByText(
-          "A chart comparing pain at each shot site appears here once you answer the injection pain question when you log a shot.",
+          "A chart comparing pain and bleeding at each shot site appears here once you answer the injection pain or shot site bleeding questions when you log a shot.",
         ),
       ).toBeInTheDocument();
-      // The outline and its key show the same one measure as the sentence.
+      // The outline and its key show the same measures as the sentence.
       expect(screen.getByText("Moderate/severe pain")).toBeInTheDocument();
+      expect(screen.getByText("Bled more than a drop")).toBeInTheDocument();
       expect(screen.queryByText(/^Lump$|^Sore for days$/)).toBeNull();
     });
 
-    it("asks a first shot with nothing on it for the site and pain", () => {
+    it("asks a first shot with nothing on it for the site, pain and bleeding", () => {
       render(<Harness shots={[{ id: "a", date: "2026-12-01" }]} />);
       expect(
         screen.getByText(
-          "A chart comparing pain at each shot site appears here once you add the shot site and answer the injection pain question when you log a shot.",
+          "A chart comparing pain and bleeding at each shot site appears here once you add the shot site and answer those questions when you log a shot.",
         ),
       ).toBeInTheDocument();
     });
 
-    it("asks a first shot with only pain for the site", () => {
+    it("asks a first shot with only pain for the site and bleeding", () => {
       render(<Harness shots={[{ id: "a", date: "2026-12-01", pain: "mild" }]} />);
       expect(
         screen.getByText(
-          "Add the shot site when you log a shot to see a chart comparing pain at each shot site.",
+          "Add the shot site and answer the shot site bleeding question when you log a shot to see a chart comparing pain and bleeding at each shot site.",
         ),
       ).toBeInTheDocument();
     });

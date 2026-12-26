@@ -22,6 +22,9 @@ beforeEach(() => localStorage.clear());
 
 const BOTH: Partial<Profile> = { bleedingOn: true, crampingOn: true };
 const group = (name: RegExp) => screen.getByRole("group", { name });
+/** The opt-in question, and never "Bleeding at the shot site", which is always
+ *  on the sheet. */
+const PERIOD = /^Any menstrual bleeding since your previous shot\? /;
 const queryGroup = (name: RegExp) => screen.queryByRole("group", { name });
 const save = () =>
   fireEvent.click(screen.getByRole("button", { name: "Save shot" }));
@@ -31,19 +34,24 @@ const added = () =>
 describe("log sheet", () => {
   it("asks nothing while both fields are off", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={{}} />);
-    expect(queryGroup(/^Bleeding/)).toBeNull();
-    expect(queryGroup(/^Cramping/)).toBeNull();
-    expect(screen.queryByText(/bleeding|cramping/i)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
+    expect(queryGroup(/^Any pelvic cramping/)).toBeNull();
+    // Bleeding at the shot site is a question about the shot, always asked.
+    expect(
+      screen.queryByText((text) =>
+        /bleeding|cramping/i.test(text.replace("Bleeding at the shot site", "")),
+      ),
+    ).toBeNull();
   });
 
   it("asks one field inside the since-previous section, dates in its name", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={{ crampingOn: true }} />);
     expect(
       group(
-        /^Cramping No earlier shot logged, so this covers the days before this one\.$/,
+        /^Any pelvic cramping since your previous shot\? No earlier shot logged, so this covers the days before this one\.$/,
       ),
     ).toBeInTheDocument();
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
   });
 
   it("puts both in the one section, each legend still naming the window", () => {
@@ -64,14 +72,14 @@ describe("log sheet", () => {
       screen.getAllByRole("heading", { name: "Since your previous shot" }),
     ).toHaveLength(1);
     expect(
-      within(section).getByRole("group", { name: /^Bleeding From your previous shot/ }),
+      within(section).getByRole("group", { name: /^Any menstrual bleeding since your previous shot\? From your previous shot/ }),
     ).toBeInTheDocument();
     expect(
-      within(section).getByRole("group", { name: /^Cramping From your previous shot/ }),
+      within(section).getByRole("group", { name: /^Any pelvic cramping since your previous shot\? From your previous shot/ }),
     ).toBeInTheDocument();
   });
 
-  it("always calls it Bleeding, even if an older build stored a custom name", () => {
+  it("always calls it Menstrual bleeding, even if an older build stored a custom name", () => {
     // Renaming was removed: the fields have fixed names.
     render(
       <ShotForm
@@ -79,14 +87,14 @@ describe("log sheet", () => {
         profile={{ bleedingOn: true, bleedingName: "period" } as Partial<Profile>}
       />,
     );
-    expect(group(/^Bleeding/)).toBeInTheDocument();
+    expect(group(PERIOD)).toBeInTheDocument();
     expect(queryGroup(/^Period/)).toBeNull();
   });
 
   it("saves the answers, and leaves unanswered ones undefined, not none", () => {
     const onAddShot = added();
     render(<ShotForm onAddShot={onAddShot} profile={BOTH} />);
-    fireEvent.click(within(group(/^Bleeding/)).getByRole("radio", { name: "Spotting" }));
+    fireEvent.click(within(group(PERIOD)).getByRole("radio", { name: "Spotting" }));
     save();
     const shot = onAddShot.mock.calls[0][0];
     expect(shot.bleeding).toBe("spotting");
@@ -97,26 +105,33 @@ describe("log sheet", () => {
   it("Clear returns to unanswered and hands focus back to its group", () => {
     const onAddShot = added();
     render(<ShotForm onAddShot={onAddShot} profile={BOTH} />);
-    const cramping = group(/^Cramping/);
+    const cramping = group(/^Any pelvic cramping/);
     fireEvent.click(within(cramping).getByRole("radio", { name: "Severe" }));
-    const clear = screen.getByRole("button", { name: "Clear cramping" });
+    const clear = screen.getByRole("button", { name: "Clear pelvic cramping" });
     clear.focus();
-    withFocusGuard("Clear cramping", () => fireEvent.click(clear));
-    expect(screen.queryByRole("button", { name: "Clear cramping" })).toBeNull();
+    withFocusGuard("Clear pelvic cramping", () => fireEvent.click(clear));
+    expect(screen.queryByRole("button", { name: "Clear pelvic cramping" })).toBeNull();
     expect(document.activeElement).toBe(
-      within(group(/^Cramping/)).getByRole("radio", { name: "None" }),
+      within(group(/^Any pelvic cramping/)).getByRole("radio", { name: "None" }),
     );
     save();
     expect(onAddShot.mock.calls[0][0].cramping).toBeUndefined();
   });
 
-  it("chips are neutral, never the pain ramp", () => {
+  it("chips deepen with the amount in the app's own teal, never a warning color", () => {
     render(<ShotForm onAddShot={vi.fn()} profile={BOTH} />);
-    const heavy = within(group(/^Bleeding/))
-      .getByRole("radio", { name: "Heavy" })
-      .closest("label")!;
-    expect(heavy).toHaveClass("pain-chip--neutral");
-    expect(heavy.className).not.toMatch(/pain-chip--(severe|moderate|mild)/);
+    // The colors behind the classes are pinned in themeTokens.test.ts.
+    for (const [question, answers] of [
+      [PERIOD, ["None", "Spotting", "Light", "Heavy"]],
+      [/^Any pelvic cramping/, ["None", "Mild", "Moderate", "Severe"]],
+    ] as const) {
+      answers.forEach((name, i) =>
+        expect(
+          within(group(question)).getByRole("radio", { name }).closest("label"),
+          name,
+        ).toHaveClass(`amount--${i}`),
+      );
+    }
   });
 
   it("is not asked after a same-day previous shot, and a pick is cleared", () => {
@@ -131,17 +146,17 @@ describe("log sheet", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-19" },
     });
-    fireEvent.click(within(group(/^Bleeding/)).getByRole("radio", { name: "Light" }));
+    fireEvent.click(within(group(PERIOD)).getByRole("radio", { name: "Light" }));
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-12" },
     });
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
     // Back to a real window: the old pick does not reappear.
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-08-19" },
     });
     expect(
-      within(group(/^Bleeding/)).getByRole("radio", { name: "Light" }),
+      within(group(PERIOD)).getByRole("radio", { name: "Light" }),
     ).not.toBeChecked();
     save();
     expect(onAddShot.mock.calls[0][0].bleeding).toBeUndefined();
@@ -166,7 +181,7 @@ describe("log sheet", () => {
         }}
       />,
     );
-    expect(queryGroup(/^Bleeding/)).toBeNull();
+    expect(queryGroup(PERIOD)).toBeNull();
     fireEvent.change(screen.getByLabelText("Notes"), {
       target: { value: "typo fixed" },
     });
@@ -195,6 +210,7 @@ describe("log sheet", () => {
           testosteroneEster: "",
           carrierOil: "",
           pain: "",
+          siteBleed: "",
           offDays: "",
           afterSoreness: "",
           afterLump: "",
@@ -217,7 +233,7 @@ describe("log sheet", () => {
       <ShotForm onAddShot={vi.fn()} profile={BOTH} liveDraftRef={live} />,
     );
     expect(live.current).toBeNull();
-    fireEvent.click(within(group(/^Cramping/)).getByRole("radio", { name: "Mild" }));
+    fireEvent.click(within(group(/^Any pelvic cramping/)).getByRole("radio", { name: "Mild" }));
     expect(live.current?.cramping).toBe("mild");
   });
 });
@@ -235,8 +251,23 @@ describe("History", () => {
     expect(screen.queryByText(/light|cramping/i)).toBeNull();
     rerender(<ShotListItem shot={shot} profile={BOTH} />);
     expect(
-      screen.getByText("Bleeding: light. Cramping: none."),
+      screen.getByText("Light menstrual bleeding and no cramping."),
     ).toBeInTheDocument();
+  });
+
+  // Everything else on the row is a sentence, so "Bleeding: none. Cramping:
+  // mild." read out of place (Alec, 2026-12-25). It says which bleeding, since
+  // the sentence before it can be about the shot site's.
+  it.each<[Partial<ShotEntry>, string]>([
+    [{ bleeding: "none", cramping: "mild" }, "Mild cramping and no spotting or menstrual bleeding."],
+    [{ bleeding: "none", cramping: "none" }, "No spotting, menstrual bleeding or cramping."],
+    [{ bleeding: "spotting", cramping: "severe" }, "Spotting and severe cramping."],
+    [{ bleeding: "heavy" }, "Heavy menstrual bleeding."],
+    [{ cramping: "none" }, "No cramping."],
+    [{ siteBleed: "drop", bleeding: "none" }, "Bled a drop at the shot site. No spotting or menstrual bleeding."],
+  ])("rows say the answers as a sentence: %j", (answers, line) => {
+    render(<ShotListItem shot={{ id: "a", date: "2026-06-01", ...answers }} profile={BOTH} />);
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   const shots: ShotEntry[] = [
@@ -261,16 +292,16 @@ describe("History", () => {
   it("offers a filter only for fields that are on", () => {
     const { rerender } = render(<Harness profile={{}} />);
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    expect(screen.queryByLabelText("Bleeding")).toBeNull();
+    expect(screen.queryByLabelText("Menstrual bleeding")).toBeNull();
     rerender(<Harness profile={{ bleedingOn: true }} />);
-    expect(screen.getByLabelText("Bleeding")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Cramping")).toBeNull();
+    expect(screen.getByLabelText("Menstrual bleeding")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Pelvic cramping")).toBeNull();
   });
 
   it("a filter set before the field was switched off stops narrowing the list", () => {
     const { rerender } = render(<Harness profile={{ bleedingOn: true }} />);
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    fireEvent.change(screen.getByLabelText("Bleeding"), {
+    fireEvent.change(screen.getByLabelText("Menstrual bleeding"), {
       target: { value: "heavy" },
     });
     expect(screen.getByText("Showing 1 of 1 shot")).toBeInTheDocument();

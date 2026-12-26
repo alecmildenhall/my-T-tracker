@@ -4,9 +4,9 @@
 //   node scripts/smoke-pages.mjs            serve ./dist under BASE_PATH locally
 //   node scripts/smoke-pages.mjs <url>      check a live deploy instead
 //
-// Pages serves this repo from a sub-path (/my-T-tracker/), not from the root
-// of a domain. A build that assumes the root still works on `npm run dev` and
-// on `vite preview`, and then 404s every script, stylesheet, font and icon
+// Pages serves the app from the root of its own domain, and would serve it from
+// a sub-path (/my-T-tracker/) without one. A build made for the wrong one still
+// works on `npm run dev`, and then 404s every script, stylesheet, font and icon
 // once it is deployed. So this does not inspect the build's config, which is a
 // stand-in for the question (CLAUDE.md, "ask the real question"): it LOADS the
 // page and records every request that failed.
@@ -17,8 +17,9 @@
 //
 // It also checks the parts that make it an app: that Chrome would install it,
 // that it opens and saves with the network off, that a new version takes over,
-// that large text fits, and that the tab bar never hides the control you have
-// tabbed to (scripts/smoke-pwa.mjs).
+// that large text fits, that the tab bar never hides the control you have tabbed
+// to, and that a shot's card fits a very small phone (scripts/smoke-pwa.mjs). And
+// that forms stay in view while you type in them (scripts/smoke-typing.mjs).
 //
 // With a URL, it also checks the live page is the build in ./dist, so a deploy
 // that "succeeded" but still serves the previous version fails.
@@ -42,9 +43,10 @@ import {
   checkUpdate,
   checkUpdateAnyway,
 } from "./smoke-pwa.mjs";
+import { checkTyping } from "./smoke-typing.mjs";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
-const BASE = process.env.BASE_PATH ?? "/my-T-tracker/";
+const BASE = process.env.BASE_PATH ?? "/";
 const liveUrl = process.argv[2];
 
 const TYPES = {
@@ -161,6 +163,7 @@ try {
   problems.push(...(await checkLargeText(browser, url)));
   problems.push(...(await checkKeyboard(browser, url)));
   problems.push(...(await checkRotation(browser, url)));
+  problems.push(...(await checkTyping(browser, url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {
     // Local only: it needs a server that can publish a second version.

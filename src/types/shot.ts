@@ -30,6 +30,30 @@ export function isPainLevel(value: unknown): value is PainLevel {
 }
 
 /**
+ * How much the shot site bled when the needle came out, in order.
+ *
+ * Three answers, with an open-ended last one. No standard scale exists for this
+ * after an injection, so these are words anyone can judge by looking: a drop is
+ * what most people see, and anything past it is the part worth comparing by
+ * shot site.
+ *
+ * NOT the opt-in `bleeding` below, which is about periods and spotting. On
+ * screen it is always "Bleeding at the shot site", never "Bleeding" alone.
+ *
+ * `undefined` is NOT `"none"`, as with pain: nobody answered.
+ */
+export const SITE_BLEEDS = ["none", "drop", "more"] as const;
+
+export type SiteBleed = (typeof SITE_BLEEDS)[number];
+
+export function isSiteBleed(value: unknown): value is SiteBleed {
+  return (
+    typeof value === "string" &&
+    (SITE_BLEEDS as readonly string[]).includes(value)
+  );
+}
+
+/**
  * Where the off days sat in the interval just gone — a PATTERN, not an amount.
  *
  * This replaces free-text `mood`, and it is deliberately not a 1–5 intensity
@@ -178,6 +202,7 @@ export interface ShotEntry {
   testosteroneEster?: string; // e.g. "cypionate", "enanthate"
   carrierOil?: string; // e.g. "cottonseed", "sesame", "grapeseed"
   pain?: PainLevel; // how much the injection itself hurt
+  siteBleed?: SiteBleed; // how much the shot site bled; not `bleeding` below
   offDays?: OffDaysPattern; // where the off days sat in the interval before this
   /** How long THIS shot's site stayed sore, and whether it left a lump.
    *

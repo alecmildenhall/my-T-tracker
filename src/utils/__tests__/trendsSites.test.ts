@@ -8,6 +8,7 @@ import {
   measureSentence,
   siteHeadline,
   siteOf,
+  siteReadout,
   siteStats,
   sitePlaces,
   sitesUsed,
@@ -156,7 +157,7 @@ describe("pain, lumps and soreness by site", () => {
   ];
 
   it("counts each measure against the shots that answered it", () => {
-    const [pain, lump, sore] = SITE_MEASURES;
+    const [pain, , lump, sore] = SITE_MEASURES;
     expect(siteStats(shots, "right glute", pain)).toEqual({ yes: 2, total: 3 });
     expect(siteStats(shots, "right glute", lump)).toEqual({ yes: 0, total: 2 });
     expect(siteStats(shots, "left glute", lump)).toEqual({ yes: 2, total: 2 });
@@ -165,9 +166,19 @@ describe("pain, lumps and soreness by site", () => {
     expect(siteStats(shots, "right glute", sore)).toEqual({ yes: 2, total: 2 });
   });
 
+  it("counts more than a drop, not a drop, as bleeding", () => {
+    const bled = SITE_MEASURES[1];
+    const thigh = (siteBleed: unknown) =>
+      at("2026-11-04", "left", "thigh", { siteBleed } as Partial<ShotEntry>);
+    const some = ["none", "drop", "more", undefined, "gushing"].map(thigh);
+    // Not answered, and an answer this build can't read, are left out.
+    expect(siteStats(some, "left thigh", bled)).toEqual({ yes: 1, total: 3 });
+  });
+
   it("only counts moderate or severe pain, and soreness of several days or more", () => {
     expect(SITE_MEASURES.map((m) => m.label)).toEqual([
       "Moderate/severe pain",
+      "Bled more than a drop",
       "Lump",
       "Sore for days",
     ]);
@@ -254,12 +265,71 @@ describe("pain, lumps and soreness by site", () => {
       at("2026-11-04", "right", "glute", { afterLump: true }),
       at("2026-11-11", "left", "glute", { afterLump: true }),
     ];
-    expect(siteHeadline(tied)).toBe("No shot site stood out.");
+    expect(siteHeadline(tied)).toBe("No shot site stood out for lumps.");
     const calm = [
       at("2026-11-04", "right", "glute", { pain: "none" }),
       at("2026-11-11", "left", "glute", { pain: "mild" }),
     ];
-    expect(siteHeadline(calm)).toBe("No shot site stood out.");
+    expect(siteHeadline(calm)).toBe("No shot site stood out for pain.");
+  });
+
+  it("speaks only for the chart it sits above", () => {
+    // Pain and bleeding are one chart, lumps and soreness the other.
+    const [pain, bled, lump, sore] = SITE_MEASURES;
+    const two = [
+      at("2026-11-04", "left", "thigh", { pain: "severe", siteBleed: "none", afterLump: false, afterSoreness: "none" }),
+      at("2026-11-11", "right", "thigh", { pain: "none", siteBleed: "more", afterLump: false, afterSoreness: "none" }),
+    ];
+    expect(siteHeadline(two, [pain, bled])).toBe(
+      "Pain was most common in your left thigh, and bleeding more than a drop in your right thigh.",
+    );
+    expect(siteHeadline(two, [lump, sore])).toBe("No shot site stood out for lumps or soreness.");
+  });
+
+  // Only that much is counted, so a shot site that always bleeds a drop is not
+  // the one named (Alec, 2026-12-25).
+  it("says how much bleeding the headline is about", () => {
+    const [pain, bled] = SITE_MEASURES;
+    const drops = ["04", "11", "18"].map((d) => at(`2026-11-${d}`, "left", "glute", { siteBleed: "drop" }));
+    const once = at("2026-11-07", "right", "glute", { siteBleed: "more", pain: "severe" });
+    expect(siteHeadline([...drops, { ...once, pain: undefined }], [pain, bled])).toBe(
+      "Bleeding more than a drop was most common in your right glute.",
+    );
+    const painless: ShotEntry[] = drops.map((s) => ({ ...s, pain: "none" as const }));
+    expect(siteHeadline([...painless, once], [pain, bled])).toBe(
+      "Pain and bleeding more than a drop were most common in your right glute.",
+    );
+    expect(
+      siteHeadline(painless.concat(at("2026-11-07", "right", "glute", { siteBleed: "none", pain: "none" })), [pain, bled]),
+    ).toBe("No shot site stood out for pain or bleeding more than a drop.");
+  });
+
+  // Shots from before a question existed never answered it, so the first answer
+  // would otherwise make its shot site the "most common" of one.
+  it("compares only shot sites with an answer, and gives a lone one its counts", () => {
+    const [pain, bled] = SITE_MEASURES;
+    const old = [
+      at("2026-11-04", "left", "glute", { pain: "severe" }),
+      at("2026-11-11", "right", "glute", { pain: "none" }),
+    ];
+    const now = at("2026-11-18", "right", "glute", { pain: "none", siteBleed: "more" });
+    expect(siteHeadline([...old, now], [pain, bled])).toBe(
+      "Pain was most common in your left glute. 1 of 1 shot in your right glute bled more than a drop.",
+    );
+    expect(siteHeadline([...old, { ...now, pain: undefined, siteBleed: "none" }], [bled])).toBe(
+      "No shots in your right glute bled more than a drop.",
+    );
+    // A tie or nothing to report among the rest still says so.
+    expect(siteHeadline([{ ...old[0], pain: "none" }, old[1], now], [pain, bled])).toBe(
+      "No shot site stood out for pain. 1 of 1 shot in your right glute bled more than a drop.",
+    );
+    const bare = shot("2026-11-19", { injectionSite: "glute", siteBleed: "more" });
+    expect(siteHeadline([...old, bare], [bled])).toBe(
+      "1 of 1 glute shot with no position bled more than a drop.",
+    );
+    expect(siteHeadline([...old, { ...bare, siteBleed: "none" }], [bled])).toBe(
+      "No glute shots with no position bled more than a drop.",
+    );
   });
 
   it("falls back to plain counts when there is only one site to compare", () => {
@@ -278,17 +348,21 @@ describe("pain, lumps and soreness by site", () => {
     // and their contrast are pinned in themeTokens.test.ts.
     expect(SITE_MEASURES.map((m) => m.colour)).toEqual([
       "var(--site-pain)",
+      "var(--site-bled)",
       "var(--site-lump)",
       "var(--site-sore)",
     ]);
-    // Orange means "felt off", blue "felt fine", teal is cramping: never reused.
-    for (const taken of ["var(--felt-off)", "var(--chart-fine)", "var(--cramping-bar)"]) {
+    // Orange means "felt off", blue "felt fine", teal is cramping, and
+    // brown is the opt-in bleeding: never reused.
+    for (const taken of ["var(--felt-off)", "var(--chart-fine)", "var(--cramping-bar)", "var(--bleeding-bar)"]) {
       expect(SITE_MEASURES.map((m) => m.colour)).not.toContain(taken);
     }
   });
 
   it("words each measure as a count sentence", () => {
-    const [pain, lump, sore] = SITE_MEASURES;
+    const [pain, bled, lump, sore] = SITE_MEASURES;
+    expect(measureSentence(bled, 2, 5)).toBe("2 of 5 shots bled more than a drop.");
+    expect(measureSentence(bled, 0, 5)).toBe("No shots bled more than a drop.");
     expect(measureSentence(pain, 2, 5)).toBe("2 of 5 shots had moderate or severe pain.");
     // Zero is words, whatever the total: "0 of 1 shot" was hard to read (Alec).
     expect(measureSentence(pain, 0, 1)).toBe("No shots had moderate or severe pain.");
@@ -334,5 +408,108 @@ describe("dose", () => {
     // A non-breaking space keeps "50 mg" together when the callout wraps.
     expect(doseReadout(shot("2026-12-09", { doseMg: 50 }), TODAY)).toBe("Dec 9: dose was 50\u00a0mg.");
     expect(doseReadout(shot("2026-12-09"), TODAY)).toBe("Dec 9: no dose entered.");
+  });
+});
+
+describe("siteReadout", () => {
+  const settled = { afterSoreness: "none", afterLump: false } as const;
+  const read = (shots: ShotEntry[], key: string, ids = ["pain", "lump", "sore"]) => {
+    const site = sitePlaces(shots)
+      .flatMap((p) => p.sites)
+      .find((s) => s.key === key)!;
+    return siteReadout(shots, site, SITE_MEASURES.filter((m) => ids.includes(m.id)));
+  };
+  // Alec's two shots (2026-12-25): the answers given on the second shot's form
+  // are about the first.
+  const two = [
+    at("2026-12-17", "right", "stomach", { pain: "mild", ...settled }),
+    at("2026-12-24", "left", "stomach", { pain: "mild" }),
+  ];
+
+  it("leaves out lumps and soreness for the latest shot, which can't have them yet", () => {
+    expect(read(two, "left stomach")).toBe(
+      "Left stomach: no shots had moderate or severe pain.",
+    );
+    expect(read(two, "right stomach")).toBe(
+      "Right stomach: no shots had moderate or severe pain, left a lump or were sore for days.",
+    );
+  });
+
+  it("says there are no answers yet when that leaves nothing", () => {
+    expect(read(two, "left stomach", ["lump", "sore"])).toBe("Left stomach: no answers yet.");
+  });
+
+  it("still says not answered when a later shot's form did ask", () => {
+    const shots = [
+      at("2026-12-03", "left", "stomach", { pain: "mild" }),
+      at("2026-12-10", "right", "stomach", { pain: "mild", ...settled }),
+      at("2026-12-17", "left", "stomach"),
+    ];
+    expect(read(shots, "left stomach")).toBe(
+      "Left stomach: no shots had moderate or severe pain. No answer for lumps or soreness.",
+    );
+  });
+
+  it("says not answered for pain on the latest shot, since its own form asked", () => {
+    const shots = [two[0], at("2026-12-24", "left", "stomach")];
+    expect(read(shots, "left stomach", ["pain"])).toBe(
+      "Left stomach: no answer for pain.",
+    );
+  });
+
+  it("leaves them out for a shot with another the same day, which no form asks about", () => {
+    const shots = [
+      at("2026-12-10", "right", "thigh", { pain: "mild", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "mild", time: "09:00" }),
+      at("2026-12-17", "right", "stomach", { pain: "mild", time: "21:00" }),
+    ];
+    expect(read(shots, "left stomach")).toBe("Left stomach: no shots had moderate or severe pain.");
+    expect(read(shots, "right stomach")).toBe("Right stomach: no shots had moderate or severe pain.");
+  });
+
+  it("leaves them out when the next shot came a day or two later, too soon to be asked", () => {
+    const logged = (next: string) => [
+      at("2026-12-10", "right", "thigh", { pain: "mild", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "mild" }),
+      at(next, "right", "stomach", { pain: "mild" }),
+    ];
+    expect(read(logged("2026-12-19"), "left stomach", ["lump"])).toBe("Left stomach: no answers yet.");
+    expect(read(logged("2026-12-20"), "left stomach", ["lump"])).toBe("Left stomach: no answer for lumps.");
+  });
+
+  it("gives each count its own sentence, and what no shot had last", () => {
+    const shots = [
+      at("2026-12-03", "left", "stomach", { pain: "severe", siteBleed: "none", ...settled }),
+      at("2026-12-10", "left", "stomach", { pain: "mild", siteBleed: "more", ...settled }),
+      at("2026-12-17", "left", "stomach", { pain: "severe", siteBleed: "none", afterLump: false, afterSoreness: "week-plus" }),
+      at("2026-12-24", "right", "stomach", { pain: "mild" }),
+    ];
+    expect(read(shots, "left stomach", ["pain", "bled", "lump", "sore"])).toBe(
+      "Left stomach: 2 of 3 shots had moderate or severe pain. 1 of 3 bled more than a drop. 1 of 3 were sore for days. No shots left a lump.",
+    );
+  });
+
+  it("joins two answers with and only when they are about the same shots", () => {
+    const pair = (a: Partial<ShotEntry>, b: Partial<ShotEntry>) => [
+      at("2026-12-03", "left", "stomach", a),
+      at("2026-12-10", "left", "stomach", b),
+    ];
+    const ids = ["pain", "bled"];
+    expect(
+      read(pair({ pain: "severe", siteBleed: "more" }, { pain: "none", siteBleed: "none" }), "left stomach", ids),
+    ).toBe("Left stomach: 1 of 2 shots had moderate or severe pain and bled more than a drop.");
+    // One shot each: "and" would claim a single shot did both.
+    expect(
+      read(pair({ pain: "severe", siteBleed: "none" }, { pain: "none", siteBleed: "more" }), "left stomach", ids),
+    ).toBe("Left stomach: 1 of 2 shots had moderate or severe pain. 1 of 2 bled more than a drop.");
+  });
+
+  it("finds the next shot even when it has no shot site", () => {
+    const shots = [
+      two[0],
+      at("2026-12-17", "left", "stomach", { pain: "mild" }),
+      shot("2026-12-24"),
+    ];
+    expect(read(shots, "left stomach", ["lump"])).toBe("Left stomach: no answer for lumps.");
   });
 });

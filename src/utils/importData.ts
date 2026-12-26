@@ -93,6 +93,7 @@ const REASON_BY_FIELD: Record<string, string> = {
   time: "its time couldn’t be read",
   doseMg: "its dose couldn’t be read",
   pain: "its pain level couldn’t be read",
+  siteBleed: "its shot site bleeding answer couldn’t be read",
   offDays: "its off-days answer couldn’t be read",
   // Named like the two above, and for the same reason: the report is the only
   // account of what a restore dropped, and "some of it couldn't be read" tells

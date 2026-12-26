@@ -21,6 +21,7 @@ import {
   OFF_DAYS_BANDS,
   PAGE_SIZE,
   PAIN_BANDS,
+  SITE_BLEED_BANDS,
   SORENESS_BANDS,
   countActiveFacets,
   emptyHistoryQuery,
@@ -28,10 +29,12 @@ import {
   withLumpBand,
   withOffDaysBand,
   withPainBand,
+  withSiteBleedBand,
   withSorenessBand,
   withOptionalBand,
   withoutHiddenFacets,
 } from "../utils/historyQuery";
+import { SITE_BLEED_NAME } from "../utils/siteBleedLabel";
 import type { Profile } from "../types/profile";
 import { fieldsOn, type OptionalFieldDef } from "../utils/optionalFields";
 import { toShotDate, shotDateRange } from "../utils/civilDate";
@@ -219,6 +222,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     onQueryChange(withPainBand(query, id));
   };
 
+  const setSiteBleedBand = (id: string) => {
+    setLimit(PAGE_SIZE);
+    onQueryChange(withSiteBleedBand(query, id));
+  };
+
   const setOffDaysBand = (id: string) => {
     setLimit(PAGE_SIZE);
     onQueryChange(withOffDaysBand(query, id));
@@ -393,18 +401,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 ))}
               </select>
             </label>
+          </div>
+
+          {/* Together in their own pair-row, as they are on the log sheet. */}
+          <div className="form-row">
             <label>
-              Injection pain
-              {/* Coloured to match the chips on the log sheet, so a level means
-                  the same thing wherever you meet it — but the colour is on the
-                  SELECT ONLY, which is the part you actually look at. The
-                  options carry none; see the .pain-select-- comment in
-                  styles.css for the contrast measurement behind that. The label
-                  carries the meaning regardless (WCAG 1.4.1). */}
+              Injection pain at the shot site
               <select
-                className={`pain-select${
-                  query.filter.pain ? ` pain-select--${query.filter.pain}` : ""
-                }`}
                 value={query.filter.pain ?? ""}
                 onChange={(e) => setPainBand(e.target.value)}
               >
@@ -416,11 +419,24 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 ))}
               </select>
             </label>
+            <label>
+              {SITE_BLEED_NAME}
+              <select
+                value={query.filter.siteBleed ?? ""}
+                onChange={(e) => setSiteBleedBand(e.target.value)}
+              >
+                <option value="">Any</option>
+                {SITE_BLEED_BANDS.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          {/* Its OWN row, not appended to the Type-of-T/Pain pair. Every other
-              `.form-row` here holds two; a third member made this the only one
-              with three, and `.field-cell` is `flex: 1 1 0` with min-content as
+          {/* Its OWN row, not appended to the pair above. A row here holds two at
+              most: a third once shared the pair's row, and `.field-cell` is `flex: 1 1 0` with min-content as
               its floor — so this select claimed 237px for its longest option
               ("Right after the previous shot") and squeezed the other two to
               107px. Measured across 561–800px, where the row is side-by-side but

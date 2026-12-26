@@ -8,7 +8,7 @@
 //
 // Three distinct operations, deliberately named so each says what it reads:
 //   - filterShots    — structured, field-scoped constraints (date range, site,
-//                       position, ester, pain, off days). Faceted matching: a
+//                       position, ester, pain, shot site bleeding, off days). Faceted matching: a
 //                       shot either satisfies a facet or it doesn't.
 //   - searchShotText  — free text over the only free-text field left, `notes`.
 //                       One string, substring match, case-insensitive.
@@ -18,7 +18,7 @@
 // You *filter* by fields, *search* by text, and a *query* wraps both. Each
 // function is pure (no storage, no dates-from-now) so the whole layer is unit-
 // testable; `today`-style ambient state never leaks in here.
-import type { BleedingAmount, CrampingLevel, OffDaysPattern, PainLevel, ShotEntry, SorenessDuration } from "../types/shot";
+import type { BleedingAmount, CrampingLevel, OffDaysPattern, PainLevel, ShotEntry, SiteBleed, SorenessDuration } from "../types/shot";
 import type { CivilDate } from "./civilDate";
 import { normalizeValue } from "./suggestions";
 import { isBlank } from "./strings";
@@ -49,6 +49,8 @@ export interface ShotFilter {
   /** Pain level, matched exactly. A shot with no pain recorded never matches —
    *  "not recorded" is not the same answer as "none". */
   pain?: PainLevel;
+  /** Shot site bleeding, matched exactly. Same rule as pain. */
+  siteBleed?: SiteBleed;
   /** Off-days pattern, matched exactly. Same rule as pain: a shot with nothing
    *  recorded never matches, because "not recorded" is not "not really". */
   offDays?: OffDaysPattern;
@@ -140,6 +142,8 @@ export function filterShots(
     // is false, so the facet silently passed every shot instead of switching
     // off. An enum cannot go NaN, so the whole hazard goes with the numbers.
     if (filter.pain !== undefined && shot.pain !== filter.pain) return false;
+    if (filter.siteBleed !== undefined && shot.siteBleed !== filter.siteBleed)
+      return false;
     if (filter.offDays !== undefined && shot.offDays !== filter.offDays)
       return false;
     if (

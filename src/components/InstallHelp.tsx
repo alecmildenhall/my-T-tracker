@@ -73,8 +73,12 @@ export const InstallRow: React.FC<InstallRowProps> = ({
   );
 };
 
+/** The example shows three of the four measures: enough to say what the charts
+ *  are for, and few enough to read at a glance on a first visit. */
+const EXAMPLE_MEASURES = SITE_MEASURES.filter((m) => m.id !== "bled");
+
 /** Made-up bars, drawn like the real shot site chart so a first visit shows
- *  what logging leads to. In the order of SITE_MEASURES. */
+ *  what logging leads to. In the order of EXAMPLE_MEASURES. */
 const EXAMPLE = [
   {
     place: "Stomach",
@@ -101,7 +105,7 @@ const ExampleChart: React.FC = () => (
     {/* Decoration: the caption says what the picture shows. */}
     <div aria-hidden="true">
       <ul className="trends__key welcome-example__key">
-        {SITE_MEASURES.map((m) => (
+        {EXAMPLE_MEASURES.map((m) => (
           <li key={m.id}>
             <span className="trends__swatch" style={{ background: m.colour }} />
             {m.label}
@@ -118,10 +122,10 @@ const ExampleChart: React.FC = () => (
                   <span className="welcome-example__bars">
                     {s.bars.map((of, i) => (
                       <span
-                        key={SITE_MEASURES[i].id}
+                        key={EXAMPLE_MEASURES[i].id}
                         style={{
                           height: `${of * 100}%`,
-                          background: SITE_MEASURES[i].colour,
+                          background: EXAMPLE_MEASURES[i].colour,
                         }}
                       />
                     ))}

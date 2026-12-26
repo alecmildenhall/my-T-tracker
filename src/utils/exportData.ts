@@ -4,8 +4,9 @@
 //   - CSV:  a flat, spreadsheet-friendly export for clinical conversations
 // CSV is export-only — we never parse it back — so it optimises for safety in
 // spreadsheet apps (formula-injection guard) and correctness (RFC 4180 quoting).
-import { isOffDaysPattern, isPainLevel, isSorenessDuration, type OffDaysPattern, type ShotEntry, type SorenessDuration } from "../types/shot";
+import { isOffDaysPattern, isPainLevel, isSiteBleed, isSorenessDuration, type OffDaysPattern, type ShotEntry, type SiteBleed, type SorenessDuration } from "../types/shot";
 import { offDaysLabel } from "./offDaysLabel";
+import { siteBleedLabel } from "./siteBleedLabel";
 import { sorenessLabel } from "./soreness";
 import { isShotDateInRange } from "./civilDate";
 import type { Profile } from "../types/profile";
@@ -95,6 +96,13 @@ const CSV_COLUMNS: CsvColumn[] = [
   // data file. Recorded because "the CSV is for clinical conversations" makes
   // the opposite look right until you look at the rest of the file.
   { header: "pain", key: "pain", usable: isPainLevel },
+  // Written out, for the rule offDays states below: `more` is a fragment.
+  {
+    header: "siteBleed",
+    key: "siteBleed",
+    usable: isSiteBleed,
+    format: (v) => (v === "none" ? "No bleeding" : siteBleedLabel(v as SiteBleed)),
+  },
   // `offDays`, not `off_days`: the comment above is explicit that every header
   // here is a FIELD NAME, and the file is full of camelCase ones. Guarded like
   // pain, for the same reason — a value that predates the enum, or a

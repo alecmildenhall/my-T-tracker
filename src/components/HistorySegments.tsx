@@ -7,6 +7,7 @@
 // selected segment is exposed as state rather than by colour alone. Activation
 // follows focus, since switching is instant and costs nothing to undo.
 import React, { useRef } from "react";
+import { useHeldPress } from "../hooks/useHeldPress";
 import { handOffFocus } from "../utils/focus";
 
 export type HistorySegment = "trends" | "list";
@@ -36,6 +37,8 @@ export const HistorySegments: React.FC<HistorySegmentsProps> = ({
     trends: null,
     list: null,
   });
+
+  const { heldProps, release } = useHeldPress<HistorySegment>();
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const i = SEGMENTS.findIndex((s) => s.id === segment);
@@ -75,7 +78,11 @@ export const HistorySegments: React.FC<HistorySegmentsProps> = ({
               aria-selected={on}
               aria-controls="segment-panel"
               tabIndex={on ? 0 : -1}
-              onClick={() => onChange(s.id)}
+              {...heldProps(s.id)}
+              onClick={() => {
+                release();
+                onChange(s.id);
+              }}
               onKeyDown={onKeyDown}
             >
               {s.label}

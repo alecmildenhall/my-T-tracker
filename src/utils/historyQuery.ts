@@ -9,15 +9,19 @@ import type { ShotFilter } from "./shotQuery";
 import {
   OFF_DAYS_PATTERNS,
   PAIN_LEVELS,
+  SITE_BLEEDS,
   SORENESS_DURATIONS,
   isOffDaysPattern,
   isPainLevel,
+  isSiteBleed,
   isSorenessDuration,
   type OffDaysPattern,
   type PainLevel,
+  type SiteBleed,
   type SorenessDuration,
 } from "../types/shot";
 import { painLabel } from "./painLabel";
+import { siteBleedLabel } from "./siteBleedLabel";
 import { offDaysLabel } from "./offDaysLabel";
 import { sorenessShortLabel } from "./soreness";
 import type { Profile } from "../types/profile";
@@ -38,6 +42,10 @@ export const PAGE_SIZE = 20;
 export const PAIN_BANDS: { id: PainLevel; label: string }[] = PAIN_LEVELS.map(
   (id) => ({ id, label: painLabel(id) }),
 );
+
+/** The shot site bleeding facet's options, from the log sheet's own answers. */
+export const SITE_BLEED_BANDS: { id: SiteBleed; label: string }[] =
+  SITE_BLEEDS.map((id) => ({ id, label: siteBleedLabel(id) }));
 
 /** The off-days facet's options, derived the same way and for the same reason:
  *  one source for the vocabulary, so the filter can never drift from the chips
@@ -106,6 +114,7 @@ export function countActiveFacets(query: HistoryQuery): number {
     f.position,
     f.ester,
     f.pain,
+    f.siteBleed,
     f.offDays,
     f.afterSoreness,
     f.bleeding,
@@ -126,6 +135,13 @@ export function countActiveFacets(query: HistoryQuery): number {
 export function withPainBand(query: HistoryQuery, id: string): HistoryQuery {
   const level = isPainLevel(id) ? id : undefined;
   return { ...query, filter: { ...query.filter, pain: level } };
+}
+
+/** The query with a shot site bleeding answer applied (or cleared, for "Any").
+ *  Validated rather than cast, as `withPainBand` is. */
+export function withSiteBleedBand(query: HistoryQuery, id: string): HistoryQuery {
+  const siteBleed = isSiteBleed(id) ? id : undefined;
+  return { ...query, filter: { ...query.filter, siteBleed } };
 }
 
 /** The query with an off-days pattern applied (or cleared, for "Any").
