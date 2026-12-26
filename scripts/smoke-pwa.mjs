@@ -218,6 +218,16 @@ export async function checkLargeText(browser, url) {
         problems.push(`large text: "${text}" runs past the shot's card in ${where}`);
     };
     await inside("Home");
+    const outside = await page.locator(".tabbar").evaluate((bar) => {
+      const { left, right } = bar.getBoundingClientRect();
+      return [...bar.querySelectorAll("span")]
+        .filter((el) => {
+          const at = el.getBoundingClientRect();
+          return at.left < left + 4 || at.right > right - 4;
+        })
+        .map((el) => el.textContent);
+    });
+    for (const text of outside) problems.push(`large text: "${text}" runs out of the tab bar`);
     await page.getByRole("button", { name: "Trends", exact: true }).click();
     await page.getByRole("tab", { name: "History", exact: true }).click();
     await inside("History");
