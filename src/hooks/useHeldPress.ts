@@ -64,7 +64,9 @@ function dropLateClick() {
     window.removeEventListener("click", drop, true);
     window.removeEventListener("pointerdown", done, true);
   };
-  const drop = (e: Event) => {
+  const drop = (e: MouseEvent) => {
+    // A keyboard's or a screen reader's click, which no finger made.
+    if (e.detail === 0) return;
     e.preventDefault();
     e.stopPropagation();
     done();
@@ -92,7 +94,8 @@ export function useHeldPress<Id>(onSelect: (id: Id) => void) {
   useEffect(() => {
     if (!press) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const letGo = () => setPress(null);
+    // Only this press: a new one may already have taken its place.
+    const letGo = () => setPress((now) => (now === press ? null : now));
     const onUp = (e: PointerEvent) => {
       if (e.pointerId !== press.pointerId) return;
       clearTimeout(timer);

@@ -207,18 +207,21 @@ describe.each([
       fireEvent.pointerDown(tab, at(150, 720));
       fireEvent.pointerUp(tab, at(150, 720));
       wait();
-      fireEvent.click(button);
-      expect(pressed).not.toHaveBeenCalled();
-      // Only that one, and never a new touch's.
-      fireEvent.click(button);
+      // A keyboard's click (detail 0) is not the finger's.
+      fireEvent.click(button, { detail: 0 });
       expect(pressed).toHaveBeenCalledTimes(1);
+      fireEvent.click(button, { detail: 1 });
+      expect(pressed).toHaveBeenCalledTimes(1);
+      // Only that one, and never a new touch's.
+      fireEvent.click(button, { detail: 1 });
+      expect(pressed).toHaveBeenCalledTimes(2);
 
       fireEvent.pointerDown(tab, at(150, 720));
       fireEvent.pointerUp(tab, at(150, 720));
       wait();
       fireEvent.pointerDown(button, finger);
-      fireEvent.click(button);
-      expect(pressed).toHaveBeenCalledTimes(2);
+      fireEvent.click(button, { detail: 1 });
+      expect(pressed).toHaveBeenCalledTimes(3);
       button.remove();
     });
 
