@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { ShotEntry } from "../../types/shot";
-import { doseGroup as doseGroupOf, timingGroup as timingGroupOf } from "../trendsGroup";
-import { timingCallout } from "../trendsFields";
+import { doseGroup as doseGroupOf, fieldGroup, timingGroup as timingGroupOf } from "../trendsGroup";
+import { fieldsCallout, timingCallout } from "../trendsFields";
+import { OPTIONAL_FIELDS } from "../optionalFields";
 import { timingPoints, type TimingPoint } from "../trends";
 import { formatDateForDisplay, formatTimeForDisplay } from "../datetime";
 
@@ -77,6 +78,29 @@ describe("timingGroup", () => {
       const points = timingPoints([shot({ offDays }), shot({ offDays })]);
       const mood = timingGroup(points, TODAY).labels[0].replace("First shot: ", "");
       expect(timingCallout(points[0], TODAY).toLowerCase()).toContain(`. ${mood}.`);
+    }
+  });
+});
+
+describe("fieldGroup", () => {
+  const [bleeding] = OPTIONAL_FIELDS;
+
+  it("says each shot's own answer, and which one wasn't answered", () => {
+    const two = [shot({ time: "09:00", bleeding: "light" }), shot({ time: "21:00" })];
+    expect(fieldGroup(two, two, bleeding, TODAY)).toEqual({
+      title: `${day}: 2 shots.`,
+      labels: [
+        `${am}: light menstrual bleeding`,
+        `${pm}: spotting or menstrual bleeding wasn't answered`,
+      ],
+    });
+  });
+
+  it("uses the same words as the callout for a day with one shot", () => {
+    for (const answer of ["none", "spotting", "heavy", undefined] as const) {
+      const two = [shot({ bleeding: answer }), shot({ bleeding: answer })];
+      const said = fieldGroup(two, two, bleeding, TODAY).labels[0].replace("First shot: ", "");
+      expect(fieldsCallout(two[0], [bleeding], TODAY)).toBe(`${day}: ${said}.`);
     }
   });
 });

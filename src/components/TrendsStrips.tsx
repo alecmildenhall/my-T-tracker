@@ -69,6 +69,10 @@ export const StripRows: React.FC<{
   const thin = gap * 0.7 < 3;
   const bw = thin ? Math.max(1.2, gap * 0.7) : Math.min(8, gap * 0.6);
   const step = STRIP_PLOT / 3;
+  // The marked bar draws last, so a day's other bar never covers it.
+  const picked = shots.findIndex((s) => s.id === selectedId);
+  const order = [...shots.keys()].filter((i) => i !== picked);
+  if (picked >= 0) order.push(picked);
   return (
     <>
       {fields.map((f, k) => {
@@ -118,7 +122,8 @@ export const StripRows: React.FC<{
                 className="trends__cursor"
               />
             )}
-            {shots.map((s, i) => {
+            {order.map((i) => {
+              const s = shots[i];
               const lv = fieldLevel(s, f);
               if (lv === null || lv === 0) return null;
               const selected = s.id === selectedId;

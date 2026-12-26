@@ -19,7 +19,8 @@
 // that it opens and saves with the network off, that a new version takes over,
 // that large text fits, that the tab bar never hides the control you have tabbed
 // to, and that a shot's card fits a very small phone (scripts/smoke-pwa.mjs). And
-// that forms stay in view while you type in them (scripts/smoke-typing.mjs).
+// that forms stay in view while you type in them (scripts/smoke-typing.mjs), and
+// that the page above the log form stays as it was (scripts/smoke-sheet.mjs).
 //
 // With a URL, it also checks the live page is the build in ./dist, so a deploy
 // that "succeeded" but still serves the previous version fails.
@@ -43,6 +44,7 @@ import {
   checkUpdate,
   checkUpdateAnyway,
 } from "./smoke-pwa.mjs";
+import { checkSheet } from "./smoke-sheet.mjs";
 import { checkTyping } from "./smoke-typing.mjs";
 
 const DIST = new URL("../dist/", import.meta.url).pathname;
@@ -163,6 +165,7 @@ try {
   problems.push(...(await checkLargeText(browser, url)));
   problems.push(...(await checkKeyboard(browser, url)));
   problems.push(...(await checkRotation(browser, url)));
+  problems.push(...(await checkSheet(browser, url)));
   problems.push(...(await checkTyping(browser, url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {

@@ -103,11 +103,15 @@ export function fieldsCallout(
   defs: readonly OptionalFieldDef[],
   today: string,
 ): string {
-  const day = formatDateForDisplay(shot.date, today);
-  const logged = loggedPhrase(shot, defs);
-  if (logged !== null) return `${day}: ${logged}.`;
-  const names = charted(defs);
-  return `${day}: ${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
+  return `${formatDateForDisplay(shot.date, today)}: ${fieldsPhrase(shot, defs)}.`;
+}
+
+/** What was logged for these fields, or that they weren't answered. */
+export function fieldsPhrase(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
+  return (
+    loggedPhrase(shot, defs) ??
+    `${charted(defs)} ${defs.length > 1 ? "weren't" : "wasn't"} answered`
+  );
 }
 
 /**
