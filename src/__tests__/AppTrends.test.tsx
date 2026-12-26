@@ -397,7 +397,7 @@ describe("App — bleeding and cramping in Trends", () => {
     { id: "f3", date: ago(7), bleeding: "spotting" },
   ];
 
-  it("stays on Trends when a swipe starts on the bleeding and cramping chart", () => {
+  it("stays on Trends when a swipe starts on the bleeding or cramping chart", () => {
     seedShots(fieldShots);
     localStorage.setItem(
       STORAGE_KEYS.profile,
@@ -405,14 +405,15 @@ describe("App — bleeding and cramping in Trends", () => {
     );
     renderApp();
     goTo("Trends");
-    swipeRight(screen.getByRole("slider", { name: /bleeding and cramping/i }));
+    for (const name of [/bleeding by shot/i, /cramping by shot/i])
+      swipeRight(screen.getByRole("slider", { name }));
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");
     // The control: the same swipe off the chart does go Home.
     swipeRight(screen.getByText("3 shots logged in total."));
     expect(screen.queryByRole("tab", { name: "Trends" })).toBeNull();
   });
 
-  it("stays on Trends when a swipe starts on the strips under the timing dots", () => {
+  it("stays on Trends when a swipe starts on the cramping bars under the timing dots", () => {
     seedShots(fieldShots.map((s) => ({ ...s, plannedFor: s.date })));
     localStorage.setItem(
       STORAGE_KEYS.profile,
@@ -420,9 +421,7 @@ describe("App — bleeding and cramping in Trends", () => {
     );
     renderApp();
     goTo("Trends");
-    const bars = screen
-      .getByRole("slider", { name: /timing/i })
-      .querySelector('[data-strip="cramping"]') as Element;
+    const bars = document.querySelector('[data-strip="cramping"]') as Element;
     expect(bars).not.toBeNull();
     swipeRight(bars);
     expect(segment("Trends")).toHaveAttribute("aria-selected", "true");

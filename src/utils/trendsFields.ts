@@ -94,7 +94,7 @@ export function timingCallout(point: TimingPoint, today: string): string {
 }
 
 /**
- * A picked shot on the bleeding and cramping card (no rhythm): "Dec 13: light
+ * A picked shot on a bleeding or cramping chart: "Dec 13: light
  * menstrual bleeding and mild cramping." Names the fields that went unanswered rather
  * than leaving a blank.
  */
@@ -103,26 +103,11 @@ export function fieldsCallout(
   defs: readonly OptionalFieldDef[],
   today: string,
 ): string {
-  return `${formatDateForDisplay(shot.date, today)}: ${fieldsClause(shot, defs)}`;
-}
-
-/** "light menstrual bleeding and mild cramping." / "cramping wasn't answered." */
-function fieldsClause(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
+  const day = formatDateForDisplay(shot.date, today);
   const logged = loggedPhrase(shot, defs);
-  if (logged !== null) return `${logged}.`;
+  if (logged !== null) return `${day}: ${logged}.`;
   const names = charted(defs);
-  return `${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
-}
-
-/**
- * The same as a sentence on its own: "Light menstrual bleeding and mild cramping." The
- * timing slider speaks it after its callout, because the strips under the
- * dots draw it and SVG bars say nothing to a screen reader. The visible
- * callout leaves it out, since the strips show it.
- */
-export function fieldsSentence(shot: ShotEntry, defs: readonly OptionalFieldDef[]): string {
-  const c = fieldsClause(shot, defs);
-  return c.charAt(0).toUpperCase() + c.slice(1);
+  return `${day}: ${names} ${defs.length > 1 ? "weren't" : "wasn't"} answered.`;
 }
 
 /**
@@ -199,8 +184,7 @@ export function offDaysSegments(tally: OffDaysTally): OffDaysSegment[] {
   return segs;
 }
 
-/** A strip's name, on the card without a rhythm. The headline above it already
- *  says "before", and there is no room for that here on a phone. */
+/** A strip's name, on an empty chart. */
 export function stripLabel(def: OptionalFieldDef): string {
   return def.chartName;
 }

@@ -72,6 +72,19 @@ export function groupsBySpot(
   return ids.map((_, i) => groups.get(spot(i)));
 }
 
+/** The chart a callout belongs to: the slider it sits above. A card can hold
+ *  several, each with its own callout. */
+export function sliderUnder(el: Element | null | undefined): HTMLElement | null {
+  const sliders = el
+    ?.closest(".trends__card")
+    ?.querySelectorAll<HTMLElement>('[role="slider"]');
+  return (
+    [...(sliders ?? [])].find(
+      (s) => el!.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ) ?? null
+  );
+}
+
 /** A press on any of these keeps a callout open. */
 const KEEP = '[role="slider"], .sitebars, .pin';
 
@@ -107,8 +120,9 @@ export function useDismiss(
     const key = (e: KeyboardEvent) => {
       const card = cardRef.current;
       if (e.key !== "Escape" || !card?.contains(document.activeElement)) return;
-      if (document.activeElement?.closest(".pin")) {
-        handOffFocus(card.querySelector<HTMLElement>('[role="slider"]'), card);
+      const pin = document.activeElement?.closest(".pin");
+      if (pin) {
+        handOffFocus(sliderUnder(pin), card);
       }
       fn.current();
     };
@@ -149,7 +163,7 @@ export function overlaps(box: DOMRect | null, el: Element | null | undefined): b
 /**
  * On the shot site chart the callout rests just above the line of boxes holding
  * the tapped site, so it never covers that place's name, and its leader reaches
- * the box. Above the first line instead, it could be off the top of the screen.
+ * the box.
  */
 export function restAboveBoxes(
   lane: HTMLElement | null,
