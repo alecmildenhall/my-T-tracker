@@ -4,7 +4,8 @@
 import type { ShotEntry } from "../types/shot";
 import { formatDateForDisplay, formatTimeForDisplay } from "./datetime";
 import { timingPhrase, type TimingPoint } from "./trends";
-import { moodPhrase } from "./trendsFields";
+import { fieldsPhrase, moodPhrase } from "./trendsFields";
+import type { OptionalFieldDef } from "./optionalFields";
 
 export interface GroupText {
   title: string;
@@ -61,5 +62,23 @@ export function timingGroup(
   return {
     title: `${lead(shots, today)}, ${timingPhrase(points[0].daysFrom)}.`,
     labels: shots.map((s, i) => `${who[i]}: ${moodPhrase(s)}`),
+  };
+}
+
+/**
+ * Same-day shots on a bleeding or cramping chart, each with its own answer, for
+ * the reason mood is said per shot above: "Dec 9: 2 shots." then "9:00 AM:
+ * light menstrual bleeding".
+ */
+export function fieldGroup(
+  shots: readonly ShotEntry[],
+  all: readonly ShotEntry[],
+  def: OptionalFieldDef,
+  today: string,
+): GroupText {
+  const who = names(shots, all);
+  return {
+    title: `${lead(shots, today)}.`,
+    labels: shots.map((s, i) => `${who[i]}: ${fieldsPhrase(s, [def])}`),
   };
 }

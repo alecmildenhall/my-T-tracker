@@ -659,6 +659,55 @@ describe("TrendsView — two shots on one spot", () => {
     expect(row).toHaveFocus();
   });
 
+  // Bleeding and cramping draw a day's shots on one spot too, with a rhythm or
+  // without, so they list both like the charts above (Alec, 2026-12-25).
+  it.each([
+    ["bleeding", weekly],
+    ["cramping", weekly],
+    ["bleeding", { scheduleMode: "none" }],
+    ["cramping", { scheduleMode: "none" }],
+  ] as const)("%s: lists both shots, and each opens its own", (field, rhythm) => {
+    const chart = () => screen.getByRole("slider", { name: new RegExp(`${field} by shot`, "i") });
+    const profile = { ...rhythm, bleedingOn: true, crampingOn: true } as Partial<Profile>;
+    // Different days on the timing chart: here the two still share a spot.
+    const list = pair({ bleeding: "light", cramping: "mild" }, { plannedFor: "2026-12-08" });
+    for (const [back, row] of [[0, 0], [1, 1]] as const) {
+      render(<Harness shots={list} profile={profile} />);
+      fireEvent.keyDown(chart(), { key: "End" });
+      if (back) fireEvent.keyDown(chart(), { key: "ArrowLeft" });
+      const id = `${field}-callout`;
+      expect(screen.getByTestId(id).querySelector(".pin__box")).toHaveTextContent(`${day}: 2 shots.`);
+      expect(rows(id)).toHaveLength(2);
+      expect(rows(id)[0]).toHaveTextContent(field === "bleeding" ? "light menstrual bleeding" : "mild cramping");
+      expect(rows(id)[1]).toHaveTextContent("wasn't answered");
+      // The bar in view stays marked, whichever of the two is picked.
+      expect(chart().querySelectorAll(".trends__fieldbar--on")).toHaveLength(1);
+      fireEvent.click(rows(id)[row]);
+      expect(screen.getByRole("dialog", { name: `Shot on ${day}` })).toHaveTextContent(
+        formatTimeForDisplay(["09:00", "21:00"][row]),
+      );
+      // The row's shot is the picked one, so an edit comes back to it.
+      expect(document.querySelector(`[aria-label*="by shot" i][aria-valuenow="${row + 2}"]`)).not.toBeNull();
+      cleanup();
+    }
+  });
+
+  it("makes room above the bleeding chart for the list, not just for one shot's sentence", () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.closest(".pin__measure") && this.querySelector("li") ? 90 : 0;
+      },
+    });
+    try {
+      render(<Harness shots={pair({ bleeding: "light" })} profile={{ ...weekly, bleedingOn: true }} />);
+      expect(parseFloat(screen.getByTestId("bleeding-callout").style.height)).toBeGreaterThanOrEqual(94);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", desc);
+    }
+  });
+
   it("keeps the usual callout when the two shots sit on different spots", () => {
     render(<Harness shots={pair({}, { doseMg: 40, plannedFor: "2026-12-08" })} />);
     for (const [id, chart] of charts) {
