@@ -237,6 +237,13 @@ export async function checkLargeText(browser, url) {
     const large = await sizes();
     if (large.some((px, i) => px < usual[i] * 1.99))
       problems.push(`large text: at 200% the tabs and greeting went from ${usual} to only ${large}`);
+    // A long greeting can fill the page on a computer, and its wavy line with it.
+    await p.setViewportSize({ width: 1280, height: 844 });
+    const [line, room] = await p.evaluate(() => [
+      document.querySelector(".title-wave__line path").getBBox().width,
+      document.querySelector(".title-wave").parentElement.clientWidth,
+    ]);
+    if (line < room) problems.push(`large text: the line under a title is ${line}px of a possible ${room}px`);
     await c.close();
     for (const [width, size] of [[320, 130], [390, 200], [320, 200]]) {
       const { context, page } = await openWithShots(browser, url, { width, height: 844 });
