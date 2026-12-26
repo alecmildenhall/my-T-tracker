@@ -180,6 +180,21 @@ async function checkSize(browser, url, viewport) {
   await clear("after a failed save");
   await page.evaluate(() => (window.storageFull = false));
 
+  // On its way out, a sheet takes no more taps, its buttons included.
+  const live = await page.evaluate(() => {
+    const save = document.querySelector(".shot-form__save");
+    const { left, right, top, bottom } = save.getBoundingClientRect();
+    document.querySelector(".sheet-close").click();
+    return new Promise((done) =>
+      requestAnimationFrame(() => {
+        const closing = document.querySelector(".dialog-overlay--sheet.is-closing");
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        done(closing ? closing.contains(hit) && "Save can be pressed while the form closes" : "the form wasn't closing, so this checks nothing");
+      }),
+    );
+  });
+  if (live) say(live);
+
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   if (wide) say("the page scrolls sideways");
   await context.close();

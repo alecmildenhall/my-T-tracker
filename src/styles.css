@@ -2649,7 +2649,8 @@ select {
   pointer-events: none;
 }
 
-.shot-form__bar--bottom > * {
+/* Except while the sheet closes, when nothing in it takes a tap. */
+.dialog-overlay--sheet:not(.is-closing) .shot-form__bar--bottom > * {
   pointer-events: auto;
 }
 
