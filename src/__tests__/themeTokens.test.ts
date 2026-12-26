@@ -525,6 +525,11 @@ describe("review fixes in the stylesheet", () => {
   });
 
   // Only the switch flips, not its row, so the switch has to be easy to hit.
+  // Checked in a browser too: jsdom draws nothing, so it can't see a cut mark.
+  it("lets today's picked diamond reach past the chart's edge instead of cutting its point off", () => {
+    expect(ruleWith(".trends__svg", "overflow")).toMatch(/overflow:\s*visible/);
+  });
+
   it("sizes the can't-save notice's buttons to Apple's 44pt", () => {
     for (const sel of [".storage-banner__go", ".storage-banner__alt"])
       expect(px(ruleWith(sel, "min-height"), "min-height"), sel).toBeGreaterThanOrEqual(44);

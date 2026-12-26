@@ -3841,6 +3841,9 @@ select {
 
 .trends__svg {
   display: block;
+  /* Today's shot sits near the right edge, and a picked diamond's points reach
+     past it. The card's own padding has the room. */
+  overflow: visible;
 }
 
 /* Bleeding and cramping strips. Mid-ramp colours, validated against the card

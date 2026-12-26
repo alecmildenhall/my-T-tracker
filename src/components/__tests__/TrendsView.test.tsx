@@ -1825,7 +1825,7 @@ describe("marks on the timing chart", () => {
     // SVG paints in document order.
     expect(all.slice(-off.length)).toEqual(off);
     for (const d of rest) expect(d).toHaveAttribute("stroke-width", "0");
-    expect(Math.min(...off.map(size))).toBeGreaterThan(1.5 * Math.max(...rest.map(size)));
+    expect(Math.min(...off.map(size))).toBeGreaterThan(2 * Math.max(...rest.map(size)));
   });
 
   it("rings the picked mark in the text color, whatever its shape", () => {

@@ -14,10 +14,13 @@ function phone({ iOS = true } = {}) {
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      seen: () => void;
       constructor(seen: () => void) {
-        resized = seen;
+        this.seen = seen;
       }
-      observe() {}
+      observe(el: HTMLElement) {
+        if (el.dataset.textSize !== undefined) resized = this.seen;
+      }
       disconnect() {
         resized = () => {};
       }
