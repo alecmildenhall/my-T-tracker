@@ -80,7 +80,6 @@
      a step darker so it holds 3:1 on the answer rows. */
   --strip-off: #c4520f;
   --overlay: rgba(43, 38, 34, 0.45);
-  --scroll-shade: rgba(43, 38, 34, 0.22);
   --shadow-soft: 0 1px 0 rgba(80, 60, 30, 0.05);
   --shadow-pop: 0 4px 14px rgba(43, 38, 34, 0.18);
   --switch-knob: #ffffff;
@@ -106,6 +105,22 @@
   /* The fill of a selected tab, and of Filters while a filter is on. */
   --selected: #fffdf9;
   /* The cards' pencil edge, drawn in --border-control: npm run edges. */
+  /* Glass: see-through bars that float over the page. --glass is the tint and
+     --glass-filter what it does to the page behind. The filter also evens out
+     very dark and very light colors, which keeps the words readable without a
+     thicker tint (themeTokens.test.ts works out both). */
+  --glass: rgba(255, 253, 249, 0.34);
+  --glass-filter: blur(7px) saturate(160%) contrast(0.56) brightness(1.34);
+  --glass-line: rgba(43, 38, 34, 0.24);
+  --glass-selected: rgba(47, 111, 106, 0.12);
+  --glass-on: #0f332f;
+  --glass-veil: rgba(245, 240, 232, 0.45);
+  --glass-veil-filter: blur(7px) contrast(0.8) brightness(1.1);
+  --glass-save: rgba(58, 146, 135, 0.42);
+  --glass-save-filter: blur(4px) saturate(150%) contrast(0.4) brightness(1.45);
+  --glass-save-line: rgba(20, 70, 65, 0.75);
+  --glass-save-on: #041613;
+  --glass-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
   --card-edge: url("./edges/light-18.png");
   --row-edge: url("./edges/light-10.png");
 }
@@ -153,7 +168,6 @@
   --surface-subtle: rgba(169, 159, 148, 0.1);
   --strip-off: #e76624;
   --overlay: rgba(0, 0, 0, 0.6);
-  --scroll-shade: rgba(241, 236, 229, 0.3);
   --shadow-soft: none;
   --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.45);
   --switch-knob: #f1ece5;
@@ -177,8 +191,55 @@
   /* The cards' background, slightly lighter. Not exactly theirs: the pencil
      filter draws --bg-card with a purple tint. */
   --selected: #2e2a26;
+  --glass: rgba(62, 57, 52, 0.42);
+  --glass-filter: blur(7px) saturate(150%) brightness(0.52);
+  --glass-line: rgba(255, 255, 255, 0.24);
+  --glass-selected: rgba(108, 196, 185, 0.2);
+  --glass-on: #effffc;
+  --glass-veil: rgba(23, 21, 19, 0.45);
+  --glass-veil-filter: blur(7px) brightness(0.6);
+  --glass-save: rgba(70, 150, 140, 0.34);
+  --glass-save-filter: blur(4px) saturate(150%) brightness(0.41);
+  --glass-save-line: rgba(108, 196, 185, 0.65);
+  --glass-save-on: #eafffb;
+  --glass-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
   --card-edge: url("./edges/dark-18.png");
   --row-edge: url("./edges/dark-10.png");
+}
+
+/* Solid bars for anyone who has asked their device for less transparency or more
+   contrast, and in browsers that can't blur what is behind them, where the page
+   would show through sharp and clash with the words. Safari never says that
+   someone asked for less transparency, so the glass has to be readable anyway. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-theme] {
+    --glass: var(--bg-card);
+    --glass-filter: none;
+    --glass-line: var(--border-control);
+    --glass-selected: var(--accent-soft);
+    --glass-on: var(--text);
+    --glass-veil: var(--bg-sheet);
+    --glass-veil-filter: none;
+    --glass-save: var(--accent);
+    --glass-save-filter: none;
+    --glass-save-line: var(--accent);
+    --glass-save-on: var(--on-accent);
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-theme] {
+    --glass: var(--bg-card);
+    --glass-filter: none;
+    --glass-line: var(--border-control);
+    --glass-selected: var(--accent-soft);
+    --glass-on: var(--text);
+    --glass-veil: var(--bg-sheet);
+    --glass-veil-filter: none;
+    --glass-save: var(--accent);
+    --glass-save-filter: none;
+    --glass-save-line: var(--accent);
+    --glass-save-on: var(--on-accent);
+  }
 }
 
 *,
@@ -247,6 +308,14 @@ html {
   --safe-top: max(var(--safe-top-now), var(--safe-top-seen, 0px));
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* The floating tabs, and the button at the bottom of a sheet, which is the same
+     size in the same place (Alec, 2026-12-26). 12px past the cards on each side,
+     so they read as a layer on top and not as another card. Pixels, so large
+     text gets more room. */
+  --float-edge: 8px;
+  --float-width: 420px;
+  --float-height: 62px;
+  --float-below: max(14px, var(--safe-bottom));
   --safe-left: env(safe-area-inset-left, 0px);
   /* So a section scrolled to the top stops below the clock. */
   scroll-padding-top: var(--safe-top);
@@ -2182,45 +2251,59 @@ select {
 
 /* Bottom tab bar */
 
-/* Drawn INSIDE the bar. `.tabbar` is fixed to the left, right and bottom edges
-   of the viewport, so the shared `outline-offset: 2px` above put the ring 4px
-   outside it on three sides — leaving only the top segment visible, 2px above an
-   existing 1px border, which reads as part of the border rather than as focus.
-   Measured at 390x844: the ring box ran -4 to 394 across a 390-wide screen.
-   jsdom does no layout, so expectVisibleFocusRing cannot see this. */
+/* Drawn inside the bar, like each tab's own ring. */
 .tabbar:focus-visible {
   outline-offset: -2px;
 }
 
+/* Glass, floating over the page so more of it shows (Alec, 2026-12-26). Only
+   what floats is glass: Trends / History, the cards and the charts are part of
+   the page and stay solid. */
 .tabbar {
+  --tabs-width: min(calc(100vw - 2 * var(--float-edge)), var(--float-width));
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  /* Centered by hand, with no `right` or auto margins. After an iPhone is turned
+     sideways and back, Safari can still size a fixed element for the sideways
+     screen, and those would center it there, off the edge, until the next tap.
+     `100vw` follows the turn. */
+  left: calc((100vw - var(--tabs-width)) / 2);
+  width: var(--tabs-width);
+  bottom: var(--float-below);
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.25rem;
-  /* Never wider than the screen. After an iPhone is turned sideways and back,
-     Safari can still size a fixed element for the sideways screen, which put
-     Trends and Settings off the edge until the next tap. `100vw` follows the
-     turn. No centering here: it would center in that leftover width. */
-  max-width: 100vw;
-  /* In line with the page's own content, and above the home bar. */
-  padding: 0.4rem max(1.25rem, var(--safe-right)) max(0.4rem, var(--safe-bottom))
-    max(1.25rem, var(--safe-left));
-  border-top: 1px solid var(--border-subtle);
-  /* Opaque, not translucent: content scrolls underneath and must not show
-     through and reduce the labels' contrast. */
-  background: var(--bg-card);
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  background-clip: padding-box;
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
 }
 
-/* The page's own column (.app-root). */
-@media (min-width: 960px) {
+/* With a mouse, `100vw` can have a scrollbar in it, which would cover the end of
+   the wider tabs in a narrow window. */
+@media (hover: hover) and (pointer: fine) {
   .tabbar {
-    max-width: 960px;
-    margin: 0 auto;
+    --float-edge: 20px;
   }
+}
+
+/* The page fades into its own color behind the lower edge of the tabs, so no
+   piece of a card shows in the gap under them. No higher: the tabs have to stay
+   as see-through as Save (Alec, 2026-12-26). */
+.app-root::before {
+  content: "";
+  position: fixed;
+  /* `100vw` and no `right`, as on .tabbar. */
+  left: 0;
+  width: 100vw;
+  bottom: 0;
+  height: calc(var(--float-below) + 26px);
+  z-index: 9;
+  pointer-events: none;
+  background-image: linear-gradient(to top, var(--bg) var(--float-below), transparent);
 }
 
 .tab {
@@ -2233,8 +2316,8 @@ select {
   padding: 0.3rem 0.2rem;
   border: none;
   background: transparent;
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
+  border-radius: 999px;
+  color: var(--text);
   font-family: inherit;
   font-size: 0.68rem;
   font-weight: 550;
@@ -2255,13 +2338,14 @@ select {
 .tab[aria-current="page"],
 .tab[data-held],
 .tab:active {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--glass-on);
+  background: var(--glass-selected);
+  font-weight: 700;
 }
 
 @media (hover: hover) {
   .tab:hover {
-    color: var(--text);
+    background: var(--glass-selected);
   }
 }
 
@@ -2543,6 +2627,7 @@ select {
 /* The form brings its own card chrome; inside a sheet that would double the
    border and shadow. It also becomes the flex column that pins the bars. */
 .dialog--sheet .shot-form {
+  position: relative;
   background: none;
   border: none;
   box-shadow: none;
@@ -2553,28 +2638,75 @@ select {
 }
 
 /* Pinned bars: Save stays reachable without scrolling past ten fields, and
-   Close sits top-left, out of the thumb's arc so it isn't hit by accident. */
+   Close sits top-left, out of the thumb's arc so it isn't hit by accident.
+   They float over the fields, which run the full height of the sheet and show
+   through them. useBarRoom.ts measures them, so the fields can end clear. */
 .shot-form__bar {
-  flex: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.7rem 0.9rem;
-  background: var(--bg-sheet);
 }
 
 .shot-form__bar--top {
-  padding-top: calc(0.7rem + var(--sheet-safe-top, 0px));
-  border-bottom: 1px solid var(--border-subtle);
+  top: 0;
+  padding: calc(0.7rem + var(--sheet-safe-top, 0px)) 0.9rem 0.7rem;
+}
+
+/* One frosted strip behind the X and the title, fading out below them instead of
+   ending in a line. */
+.shot-form__bar--top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -10px;
+  z-index: -1;
+  background: var(--glass-veil);
+  backdrop-filter: var(--glass-veil-filter);
+  mask-image: linear-gradient(black calc(100% - 16px), transparent);
+  pointer-events: none;
 }
 
 .shot-form__bar--bottom {
+  bottom: 0;
   /* So the save-failure message can take a line of its own above Save. */
   flex-wrap: wrap;
-  border-top: 1px solid var(--border-subtle);
-  /* Clear of the home indicator on a gesture-nav phone, exactly as the tab bar
-     is — the sheet covers the tab bar, so it inherits that responsibility. */
-  padding-bottom: calc(0.7rem + var(--sheet-safe-bottom, 0px));
+  /* Clear of the home indicator on a gesture-nav phone. */
+  padding: 0 var(--float-edge) var(--below-save);
+  justify-content: center;
+  /* Nothing here but Save and its messages: the fields beside them can be used. */
+  pointer-events: none;
+}
+
+/* No piece of the form shows in the gap under the button, as under the tabs. */
+.shot-form__bar--bottom::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--below-save) + 26px);
+  z-index: -1;
+  background-image: linear-gradient(to top, var(--bg-sheet) var(--below-save), transparent);
+}
+
+/* Except while the sheet closes, when nothing in it takes a tap. */
+.dialog-overlay--sheet:not(.is-closing) .shot-form__bar--bottom > * {
+  pointer-events: auto;
+}
+
+/* Between Save and the bottom edge. Not measured with the rest of the bar: it
+   changes as a keyboard opens and closes, and the form has to know at once. */
+.dialog--sheet {
+  --below-save: max(14px, var(--sheet-safe-bottom, 0px));
+}
+
+/* The room each end of a sheet leaves for its bars. */
+.shot-form__scroll,
+.shot-details__list,
+.install-body {
+  scroll-padding: calc(var(--bar-top, 4.2rem) + 10px) 0
+    calc(var(--bar-bottom, 0px) + var(--below-save) + 10px);
 }
 
 /* The sheet's title owns its own styling, and nothing element-scoped may sit
@@ -2647,57 +2779,26 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-  padding: 1rem 0.9rem 1.25rem;
-
-  /* SCROLL SHADOWS: a soft edge appears at the top or bottom exactly when there
-     is more form in that direction, and only then.
-
-     The form is ten fields in a sheet the keyboard shrinks to a few hundred
-     pixels, and iOS hides scrollbars until you are already scrolling — so the
-     one moment you need to know there is more is the one moment nothing says
-     so. Reported from a phone: the sheet reads as the whole form, cut off.
-
-     Four layers, and the trick is which of them scroll. The two COVER layers
-     are `background-attachment: local`, so they travel with the content and sit
-     over the shadows while you are at that end; the two SHADOW layers are
-     `scroll`, so they stay pinned to the box. Scroll away from an edge and its
-     cover moves off, revealing the shadow underneath. No JS, no scroll
-     listener, and nothing to keep in sync — the browser does the arithmetic.
-
-     Cover colour must match what is behind the region (the sheet's own card),
-     or the covers read as bands of the wrong colour at rest.
-
-     The shadow is LIGHT, not dark. The usual recipe casts a black haze, which on
-     a near-black sheet is a black gradient on black — measured invisible in a
-     screenshot, which is the only way to answer "can you see it" and the same
-     mistake the row wash made. On a dark surface the edge has to read as a lift.
-     Content being visibly cut off does the rest of the work, and the two
-     together are what say "there is more of this". */
-  background:
-    linear-gradient(var(--bg-sheet) 30%, transparent) top / 100% 14px
-      no-repeat local,
-    linear-gradient(transparent, var(--bg-sheet) 70%) bottom / 100% 14px
-      no-repeat local,
-    radial-gradient(
-        farthest-side at 50% 0,
-        var(--scroll-shade),
-        transparent
-      )
-      top / 100% 10px no-repeat scroll,
-    radial-gradient(
-        farthest-side at 50% 100%,
-        var(--scroll-shade),
-        transparent
-      )
-      bottom / 100% 10px no-repeat scroll;
+  padding: calc(var(--bar-top, 4.2rem) + 0.7rem) 0.9rem
+    calc(var(--bar-bottom, 3.6rem) + var(--below-save) + 1rem);
 }
 
-.shot-form__save {
+/* Glass you can see the form carry on behind, so it can't be taken for the end
+   of it (Alec, 2026-12-26). It never needs a shadow to say there is more. */
+.shot-form__save,
+.shot-details__edit {
+  border: 1px solid var(--glass-save-line);
+  background: var(--glass-save);
+  background-clip: padding-box;
+  backdrop-filter: var(--glass-save-filter);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-save-on);
+  font-size: 1.05rem;
+  font-weight: 700;
   width: 100%;
-  min-height: 50px;
+  max-width: var(--float-width);
+  min-height: var(--float-height);
   margin-top: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
 }
 
 /* On a phone the sheet fills the screen: a long form inside a small centred box
@@ -3001,7 +3102,13 @@ select {
   border: 1px solid var(--danger-engaged-border);
   border-left-width: 3px;
   border-radius: 8px;
-  background: var(--danger-engaged-bg);
+  /* Over paper, so the fields behind don't show through. */
+  background: linear-gradient(
+        var(--danger-engaged-bg),
+        var(--danger-engaged-bg)
+      ),
+    var(--bg-card);
+  box-shadow: var(--glass-shadow);
   color: var(--text);
   font-size: 0.8rem;
 }
@@ -3017,7 +3124,13 @@ select {
   border: 1px solid var(--danger-engaged-border);
   border-left-width: 3px;
   border-radius: 8px;
-  background: var(--danger-engaged-bg);
+  /* Over paper, so the fields behind don't show through. */
+  background: linear-gradient(
+        var(--danger-engaged-bg),
+        var(--danger-engaged-bg)
+      ),
+    var(--bg-card);
+  box-shadow: var(--glass-shadow);
   color: var(--text);
   font-size: 0.82rem;
   line-height: 1.45;
@@ -3169,6 +3282,7 @@ select {
    hole showing the card behind it with near-invisible text on top. The ✓ has to
    land flat, not fade in. */
 .shot-form__save--confirmed {
+  border-color: var(--success);
   background: var(--success);
   color: var(--on-success);
   transition: none;
@@ -3484,37 +3598,42 @@ select {
   outline: none;
 }
 
-/* Pinned while the charts scroll, so the range in force is always in view.
-   The page background behind it keeps scrolled content from showing through. */
+/* Pinned while the charts scroll, so the range in force is always in view. No
+   strip behind: each button is its own piece of glass, and the page between and
+   beside them can still be tapped. Above the charts' own notes (.pin). */
 .trends__ranges {
   position: sticky;
   top: var(--safe-top);
-  z-index: 2;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 -1.25rem;
-  padding: 0.5rem 1.25rem;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.5rem 0;
+  pointer-events: none;
 }
 
 .trends__range {
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-card);
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  background-clip: padding-box;
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
   border-radius: 999px;
   min-height: 44px;
   padding: 0 14px;
   font: inherit;
   font-size: 0.9rem;
-  color: var(--text-muted);
+  color: var(--text);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .trends__range[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
+  background:
+    linear-gradient(var(--glass-selected), var(--glass-selected)) padding-box,
+    var(--glass) padding-box;
+  color: var(--glass-on);
+  font-weight: 700;
 }
 
 .trends__range:focus-visible {
@@ -3907,6 +4026,7 @@ select {
 
 /* "See this shot" */
 .shot-details {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -3919,7 +4039,8 @@ select {
   min-height: 0;
   overflow-y: auto;
   margin: 0;
-  padding: 0.25rem 1rem 1rem;
+  padding: calc(var(--bar-top, 4.2rem) + 0.25rem) 1rem
+    calc(var(--bar-bottom, 3.6rem) + var(--below-save) + 1rem);
 }
 
 .shot-details__row {
@@ -3945,10 +4066,6 @@ select {
 .shot-details__add {
   padding: 0.35rem 0.4rem;
   font-size: 0.88rem;
-}
-
-.shot-details__edit {
-  width: 100%;
 }
 
 /* ---- Trends, second set: pain/lumps/soreness by site, dose */
@@ -4423,13 +4540,6 @@ select {
   font-weight: 700;
 }
 
-/* The selected tab sits on a soft pill. */
-.tab[aria-current="page"],
-.tab[data-held],
-.tab:active {
-  border-radius: 999px;
-}
-
 /* Full-screen sheets (Log a shot, See this shot) are the page, not a card:
    paper color, no pencil edge round the whole screen. */
 .dialog--sheet {
@@ -4756,7 +4866,8 @@ select {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.5rem 1.1rem calc(2rem + var(--safe-bottom, 0px));
+  padding: calc(var(--bar-top, 4.2rem) + 0.5rem) 1.1rem
+    calc(2rem + var(--safe-bottom, 0px));
 }
 
 .install-panel {

@@ -43,6 +43,7 @@ import {
   checkUpdate,
   checkUpdateAnyway,
 } from "./smoke-pwa.mjs";
+import { checkGlass } from "./smoke-glass.mjs";
 import { checkSheet } from "./smoke-sheet.mjs";
 import { checkTyping } from "./smoke-typing.mjs";
 
@@ -165,6 +166,7 @@ try {
   problems.push(...(await checkRotation(browser, url)));
   problems.push(...(await checkTabs(browser, url)));
   problems.push(...(await checkSheet(browser, url)));
+  problems.push(...(await checkGlass(browser, url)));
   problems.push(...(await checkTyping(browser, url)));
   problems.push(...(await checkOffline(browser, url)));
   if (!liveUrl) {

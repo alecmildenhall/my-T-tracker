@@ -26,6 +26,7 @@ import {
   type ShotEntry,
   type SorenessDuration,
 } from "../types/shot";
+import { useBarRoom } from "../hooks/useBarRoom";
 import { painLabel } from "../utils/painLabel";
 import { SITE_BLEED_NAME, siteBleedLabel } from "../utils/siteBleedLabel";
 import {
@@ -444,6 +445,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
   // control, different questions — one range for both is what let a future shot
   // become the schedule's anchor.
   /** The scrolling part of the sheet — taken back to the top on a blocked save. */
+  const sheetRef = useBarRoom<HTMLFormElement>();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   /**
@@ -1657,7 +1659,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
     // Three regions: a pinned bar, the scrolling fields, and a pinned action.
     // Save must stay reachable without scrolling past ten fields, and Close sits
     // top-left — away from the thumb, so it isn't hit by accident.
-    <form className="shot-form" onSubmit={handleSubmit} noValidate>
+    <form className="shot-form" ref={sheetRef} onSubmit={handleSubmit} noValidate>
       <div className="shot-form__bar shot-form__bar--top">
         {onDismiss && <CloseButton onClick={onDismiss} />}
         {/* Where focus LANDS when the sheet opens, and where "Clear form" hands
