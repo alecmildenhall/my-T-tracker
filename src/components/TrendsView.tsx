@@ -53,7 +53,7 @@ import {
 } from "./trendsChart";
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
-import { timingGroup } from "../utils/trendsGroup";
+import { fieldGroup, timingGroup } from "../utils/trendsGroup";
 import { groupsBySpot, useDismiss, restAbove, BAR_HINT, sliderUnder, useLane } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
@@ -551,6 +551,7 @@ const TimingCard: React.FC<{
           key={f.id}
           field={f}
           shots={pointShots}
+          all={shots}
           xs={xs}
           width={W}
           ticks={ticks}
@@ -690,6 +691,8 @@ const FieldChart: React.FC<{
   field: OptionalFieldDef;
   /** In draw order, one per column; `xs[i]` is where shot `i` sits. */
   shots: ShotEntry[];
+  /** Every shot in view, also those with no column, for numbering a day's. */
+  all: readonly ShotEntry[];
   xs: readonly number[];
   width: number;
   ticks: readonly { x: number; label: string }[];
@@ -700,9 +703,27 @@ const FieldChart: React.FC<{
   onOpen: OpenShot;
   /** A card's headline, or the smaller line above a chart further down one. */
   summaryClass: "trends__headline" | "trends__part";
-}> = ({ field, shots, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
+}> = ({ field, shots, all, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
   const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held);
+  const [, select] = held;
   const selected = index >= 0 ? shots[index] : null;
+  // A day's shots share one spot, with their bars on top of each other.
+  const groups = groupsBySpot(
+    shots.map((s) => s.id),
+    xs,
+    xs.map(() => 0),
+    (at) => fieldGroup(at.map((i) => shots[i]), all, field, today),
+    // The row's shot becomes the picked one, as on the timing chart.
+    (id, el) => {
+      select(id);
+      onOpen(id, el);
+    },
+  );
+  /** The shot on `i`'s spot with the tallest bar, which is the one you can see. */
+  const inView = (i: number) => {
+    const level = (j: number) => fieldLevel(shots[j], field) ?? -1;
+    return xs.reduce((best, x, j) => (x === xs[i] && level(j) > level(best) ? j : best), i);
+  };
   const marked = shots.findIndex((s) => s.id === markedId);
   const callout = (s: ShotEntry) => fieldsCallout(s, [field], today);
   const H = unlabelledStripHeight();
@@ -713,11 +734,16 @@ const FieldChart: React.FC<{
         W={width}
         testId={`${field.id}-callout`}
         hint={SHOT_HINT}
-        reserve={{ texts: shots.map(callout), see: true }}
+        reserve={{
+          texts: shots.filter((_, i) => !groups[i]).map(callout),
+          groups: [...new Set(groups)].filter((g) => g !== undefined),
+          see: true,
+        }}
         pick={
           selected && {
             cx: xs[index],
             text: callout(selected),
+            group: groups[index],
             onOpen: (el) => onOpen(selected.id, el),
           }
         }
@@ -729,14 +755,7 @@ const FieldChart: React.FC<{
         viewBox={`0 0 ${width} ${H}`}
         {...scrubProps((clientX, el) => {
           const near = pickNearest(xs, width, clientX, el);
-          if (near === null) return null;
-          // A day's shots share one spot: answer for the tallest bar, which is
-          // the one you can see, or the day's first when none was answered.
-          const level = (i: number) => fieldLevel(shots[i], field) ?? -1;
-          return xs.reduce(
-            (best, x, i) => (x === xs[near] && level(i) > level(best) ? i : best),
-            near,
-          );
+          return near === null ? null : inView(near);
         })}
         aria-label={`${field.chartName} by shot. Use the arrow keys to move between shots.`}
         aria-valuemin={1}
@@ -753,7 +772,7 @@ const FieldChart: React.FC<{
           padRight={PAD_R}
           ticks={ticks}
           cursorX={marked >= 0 ? xs[marked] : null}
-          selectedId={selected?.id ?? null}
+          selectedId={selected ? shots[inView(index)].id : null}
           labelled={false}
         />
       </svg>
@@ -804,6 +823,7 @@ const FieldsCard: React.FC<{
             key={f.id}
             field={f}
             shots={shots}
+            all={shots}
             xs={xs}
             width={W}
             ticks={ticks}
