@@ -104,6 +104,10 @@ export const profileSchema = z.strictObject({
   // resolve.
   scheduleMode: z.enum(["grid", "rolling", "none"]).optional(),
   firstRunDone: z.boolean().optional(),
+  celebratedMilestone: z
+    .string()
+    .refine(isShotDateInRange, "celebratedMilestone outside the supported range")
+    .optional(),
   bleedingOn: z.boolean().optional(),
   crampingOn: z.boolean().optional(),
   // Bounds imported rather than restated, so this and the DTO allowlist cannot

@@ -98,6 +98,11 @@
   --chart-grid: rgba(43, 38, 34, 0.1);
   --chart-selected: #2b2622;
   --chart-select-wash: rgba(139, 132, 125, 0.14);
+  /* A milestone's stars and paper scraps. */
+  --cheer-teal: #2f857d;
+  --cheer-gold: #c98a12;
+  --cheer-brick: #cf5b32;
+  --cheer-blue: #3f7fb8;
   /* The row that offers the app: tinted, so it is noticed without shouting. */
   --offer: #f9e3b4;
   --offer-title: #2b2622;
@@ -185,6 +190,10 @@
   --chart-grid: rgba(241, 236, 229, 0.08);
   --chart-selected: #ffffff;
   --chart-select-wash: rgba(169, 159, 148, 0.12);
+  --cheer-teal: #6cc4b9;
+  --cheer-gold: #f2cf87;
+  --cheer-brick: #ec8a62;
+  --cheer-blue: #7fb6e6;
   --offer: #302b27;
   --offer-title: #f2cf87;
   --offer-button: #302b27;
@@ -4536,6 +4545,130 @@ select {
 
 .greeting--acknowledged + .title-wave__line {
   stroke: var(--success);
+}
+
+/* A milestone's celebration (Celebration.tsx), about 3.5 seconds, once. Nothing
+   here takes a tap or moves the page. */
+.title-wave__line--drawn {
+  animation: cheer-draw 950ms 100ms cubic-bezier(0.45, 0.05, 0.4, 1) backwards;
+}
+
+.cheer-stars {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.cheer-stars svg {
+  position: absolute;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(var(--turn));
+  animation:
+    cheer-pop 380ms var(--wait) cubic-bezier(0.2, 0, 0, 1) backwards,
+    cheer-out 600ms 2900ms ease-in forwards;
+}
+
+/* Over Home from edge to edge, and never past it: anything wider lets a computer
+   scroll sideways, and anything taller makes a short page longer. */
+.app-main {
+  position: relative;
+}
+
+.cheer-scraps {
+  position: absolute;
+  z-index: 5;
+  top: calc(-1.5rem - var(--safe-top));
+  bottom: 0;
+  left: calc(-1 * max(1.25rem, var(--safe-left)));
+  right: calc(-1 * max(1.25rem, var(--safe-right)));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cheer-scrap {
+  position: absolute;
+  top: -20px;
+  animation: cheer-fall 2400ms cubic-bezier(0.3, 0.5, 0.65, 1) both;
+}
+
+.cheer-scrap b {
+  display: block;
+  animation: cheer-tumble 800ms ease-in-out infinite alternate;
+}
+
+@keyframes cheer-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes cheer-pop {
+  from {
+    opacity: 0;
+    transform: rotate(calc(var(--turn) - 40deg)) scale(0.3);
+  }
+}
+
+@keyframes cheer-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cheer-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cheer-fall {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--drift), var(--fall));
+    opacity: 0;
+  }
+}
+
+@keyframes cheer-tumble {
+  from {
+    transform: rotate(var(--spin)) rotateX(0deg);
+  }
+  to {
+    transform: rotate(calc(var(--spin) + 120deg)) rotateX(65deg);
+  }
+}
+
+/* Nothing moves: the stars fade in and out, and there is no paper. */
+@media (prefers-reduced-motion: reduce) {
+  .title-wave__line--drawn {
+    animation: none;
+  }
+
+  .cheer-stars svg {
+    animation:
+      cheer-appear 600ms ease-out backwards,
+      cheer-out 600ms 2900ms ease-in forwards;
+  }
+
+  .cheer-scraps {
+    display: none;
+  }
 }
 
 /* Cards: flat paper with a pencil-drawn edge. The edge is its own layer, so

@@ -150,6 +150,11 @@ A shot can be dated from 1900 to today. A T start date can be in the future.
 - The greeting shows the most important thing: a milestone, then shot day, then a welcome.
 - Milestones count **time on T, not shots,** because shots shift and get skipped. They come monthly in the first year, every three months in the second, then every six months.
 - A milestone shows for 7 days, or 14 for whole years and everything after the first year.
+- **Each milestone gets one animated moment,** the first time Home is in view after the date. It never plays while a form covers Home or while you're typing a start date (`src/hooks/useCelebration.ts`).
+  - The wavy line under the greeting draws itself and leaves a few pencil stars. Whole years add falling scraps of paper. Months stay small because there's one every month in the first year.
+  - It lasts about 3.5 seconds, makes no sound and doesn't block taps. Then the message stays, without moving, for the rest of its days.
+  - With reduced motion on, the stars only fade in and out.
+  - `celebratedMilestone` in the profile remembers which one played. It's saved in backups, so restoring one doesn't play it again.
 - With no shot day set there's no shot-day greeting. The app doesn't guess.
 - The setup card on Home asks for a schedule, a name and a T start date, and only for what's missing. Once a shot is logged, only a missing schedule keeps it there. "I'd rather not track this" counts as an answer.
 

@@ -222,5 +222,14 @@ describe("useProfile — the store and the backup agree on day order", () => {
       JSON.stringify(profileDataFields(pickProfileFields(stored))),
     );
   });
+
+  it("drops a stored celebratedMilestone that is not a real date", () => {
+    for (const bad of ["soon", "9999-01-01", 12]) {
+      localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify({ celebratedMilestone: bad }));
+      const { result, unmount } = renderHook(() => useProfile());
+      expect(result.current.profile).toEqual({});
+      unmount();
+    }
+  });
 });
 

@@ -7,7 +7,6 @@ The app stays a web app you can add to the home screen, for now.
 ## Next
 
 - **Install guide video.** A short walkthrough for each kind of phone.
-- **Milestone animation.** The message ("Congrats on 1 year on T, Lou!") is built. This adds one animated moment, shown once, the first time the app is opened after the date. It needs a saved "already shown" flag, which has to be added to `pickProfileFields`.
 
 ## Later
 

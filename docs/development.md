@@ -47,6 +47,7 @@ Tests use [Vitest](https://vitest.dev/), React Testing Library and jsdom. They s
 - Typing in every text box with a phone's keyboard faked (`scripts/smoke-typing.mjs`). **Add new text boxes to it.**
 - The page above the log form as it opens (`scripts/smoke-sheet.mjs`).
 - The see-through bars (`scripts/smoke-glass.mjs`).
+- The milestone animation (`scripts/smoke-celebration.mjs`).
 - Every tab, with a finger that slides so the tap is lost.
 - Large text, and keyboard focus hidden behind the tabs.
 
