@@ -466,6 +466,21 @@ describe("the steps", () => {
     );
   });
 
+  // "Logged shots in Safari" reads as being logged in to Safari (Alec,
+  // 2026-12-26).
+  it("never sound like logging in to a browser", () => {
+    on("android");
+    renderApp();
+    openSteps();
+    for (const tab of ["iPhone", "Android", "Computer"]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      expect(steps().join(" ")).not.toMatch(/logged [^.]*\bin (Safari|a different browser)/);
+    }
+    expect(steps().join(" ")).toContain(
+      "If you have shots in Safari you want to bring over, export a JSON backup.",
+    );
+  });
+
   it.each(["Home", "Settings"] as const)(
     "take you to the part of Settings they name (from %s)",
     async (from) => {
