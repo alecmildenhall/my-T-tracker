@@ -132,6 +132,13 @@ export function pickProfileFields(p: Partial<Profile>): Profile {
   // the fail-safe direction: the alternative is skipping a backup someone
   // turned out to need.
   if (typeof p.firstRunDone === "boolean") out.firstRunDone = p.firstRunDone;
+  // Or a restored backup would play a celebration a second time.
+  if (
+    typeof p.celebratedMilestone === "string" &&
+    isShotDateInRange(p.celebratedMilestone)
+  ) {
+    out.celebratedMilestone = p.celebratedMilestone;
+  }
   if (typeof p.bleedingOn === "boolean") out.bleedingOn = p.bleedingOn;
   if (typeof p.crampingOn === "boolean") out.crampingOn = p.crampingOn;
   if (
@@ -168,7 +175,7 @@ export function hasProfileData(p: Profile): boolean {
 
 /**
  * The allowlisted fields that count as the user's profile — everything
- * `pickProfileFields` admits, minus `firstRunDone`.
+ * `pickProfileFields` admits, minus `firstRunDone` and `celebratedMilestone`.
  *
  * Extracted so the two questions asked about an imported profile — "is there
  * anything here?" and "did it change?" — cannot answer from different sets.
@@ -184,6 +191,7 @@ export function hasProfileData(p: Profile): boolean {
 export function profileDataFields(p: Partial<Profile>): Profile {
   const fields = pickProfileFields(p);
   delete fields.firstRunDone;
-  // A dismissed Home note is a UI flag like firstRunDone, not profile data.
+  // What the app has already shown, like firstRunDone, not something about them.
+  delete fields.celebratedMilestone;
   return fields;
 }

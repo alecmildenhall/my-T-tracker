@@ -19,7 +19,7 @@ export const YEAR_ONE_WINDOW_DAYS = 7;
 export const LATER_WINDOW_DAYS = 14;
 
 /** True when a milestone in months lands on a whole-year anniversary (12, 24, ...). */
-function isWholeYear(months: number): boolean {
+export function isWholeYear(months: number): boolean {
   return months % 12 === 0;
 }
 

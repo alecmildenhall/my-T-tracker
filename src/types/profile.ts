@@ -101,6 +101,11 @@ export interface Profile {
    *  card still also disappears once any shot exists, so an import clears it
    *  for free and the flag is a second route, not the only one. */
   firstRunDone?: boolean;
+  /** The date (YYYY-MM-DD) of the last milestone that had its celebration, so
+   *  each plays only once. The date rather than a yes or no, which would have to
+   *  be reset for the next one, or a number of months, which would skip the real
+   *  milestone after a start date was corrected. */
+  celebratedMilestone?: string;
   /** Whether the opt-in bleeding and cramping questions are switched on. Off
    *  (absent) by default — see BLEEDING_AMOUNTS in types/shot.ts. Turning one
    *  off hides it everywhere and keeps every answer already logged. */

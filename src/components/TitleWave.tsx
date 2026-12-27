@@ -19,14 +19,25 @@ const WAVE =
     (_, i) => ["s10-3 16 0", "10 3 16 0", "s10-2.6 16 .3", "10 3.2 16-.3"][i % 4],
   ).join(" ");
 
-export const TitleWave: React.FC<{ show?: boolean; children: React.ReactNode }> = ({
+export const TitleWave: React.FC<{
+  show?: boolean;
+  /** The line draws itself, for a milestone. */
+  drawing?: boolean;
+  children: React.ReactNode;
+}> = ({
   show = true,
+  drawing = false,
   children,
 }) => (
   <div className={`title-wave${show ? "" : " title-wave--off"}`}>
     {children}
     {show && (
-      <svg className="title-wave__line" height="8" aria-hidden="true" focusable="false">
+      <svg
+        className={`title-wave__line${drawing ? " title-wave__line--drawn" : ""}`}
+        height="8"
+        aria-hidden="true"
+        focusable="false"
+      >
         <path d={WAVE} />
       </svg>
     )}
