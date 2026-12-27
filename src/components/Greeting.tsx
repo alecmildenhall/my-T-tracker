@@ -1,9 +1,10 @@
 // src/components/Greeting.tsx
-import React, { useState } from "react";
+import React, { useImperativeHandle, useRef } from "react";
 import { useProfileContext } from "../context/ProfileContext";
 import { useShotsContext } from "../context/ShotsContext";
 import { resolveGreeting } from "../utils/greeting";
-import { todayLocalISO } from "../utils/datetime";
+import { useCelebration } from "../hooks/useCelebration";
+import { PaperScraps, PencilStars } from "./Celebration";
 import { TitleWave } from "./TitleWave";
 
 /** The one line, deliberately identical whether or not a name is set. */
@@ -11,9 +12,9 @@ export const ACKNOWLEDGEMENT = "Logged for you.";
 
 /**
  * The warm greeting at the top of the log view. Adapts to the user's milestone /
- * first-time / returning state (see resolveGreeting). The date is snapshotted once
- * at mount (lazy useState) so the greeting stays stable for the session and only
- * re-derives on a reload or a profile/shots change — no clock-watching.
+ * first-time / returning state (see resolveGreeting). The date is read when it
+ * mounts and each time you come back to the app, so an app left open overnight
+ * greets the right day — no clock-watching.
  *
  * Rendered as a paragraph, not a heading (the app title is the h1, visually
  * hidden on Home).
@@ -22,9 +23,16 @@ export const Greeting = React.forwardRef<
   HTMLParagraphElement,
   { acknowledged?: boolean }
 >(function Greeting({ acknowledged = false }, ref) {
-  const { profile } = useProfileContext();
+  const { profile, updateProfile } = useProfileContext();
   const { shots } = useShotsContext();
-  const [today] = useState(todayLocalISO);
+  const greetingRef = useRef<HTMLParagraphElement>(null);
+  useImperativeHandle(ref, () => greetingRef.current!, []);
+  const { today, playing, end } = useCelebration({
+    profile,
+    updateProfile,
+    greetingRef,
+    paused: acknowledged,
+  });
   const text = resolveGreeting(profile, shots.length > 0, today);
 
   // The acknowledgement outranks everything this slot would otherwise show,
@@ -42,14 +50,27 @@ export const Greeting = React.forwardRef<
   // where focus goes when Home needs a place to put it (tabIndex -1: a target,
   // never a tab stop).
   return (
-    <TitleWave>
-      <p
-        ref={ref}
-        tabIndex={-1}
-        className={`greeting${acknowledged ? " greeting--acknowledged" : ""}`}
-      >
-        {acknowledged ? ACKNOWLEDGEMENT : text}
-      </p>
-    </TitleWave>
+    <>
+      {playing === "year" && <PaperScraps />}
+      <TitleWave drawing={playing !== null}>
+        <p
+          ref={greetingRef}
+          tabIndex={-1}
+          className={`greeting${acknowledged ? " greeting--acknowledged" : ""}`}
+        >
+          {acknowledged ? ACKNOWLEDGEMENT : text}
+        </p>
+        {playing && (
+          // The stars fade last, all together, so the first to go ends it all.
+          <span
+            onAnimationEnd={(e) => {
+              if (e.animationName === "cheer-out") end();
+            }}
+          >
+            <PencilStars />
+          </span>
+        )}
+      </TitleWave>
+    </>
   );
 });

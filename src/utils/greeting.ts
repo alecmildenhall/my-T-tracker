@@ -23,6 +23,15 @@ import { toCivilDate, type CivilDate } from "./civilDate";
 import { weekdayOf } from "./weekday";
 import { shotDaysInEffect } from "./schedule";
 
+/** The stored start date, parsed once here at the boundary. A missing or (from a
+ *  hand-edit) impossible value becomes undefined, so the milestone engine only
+ *  ever sees a real CivilDate and nothing downstream re-validates. */
+export function startDateOf(profile: Profile): CivilDate | undefined {
+  return profile.startDate
+    ? (toCivilDate(profile.startDate) ?? undefined)
+    : undefined;
+}
+
 /**
  * The greeting to show right now. `hasLoggedShots` distinguishes a brand-new user
  * (welcome) from a returning one; a milestone outranks both so a first-day
@@ -42,13 +51,7 @@ export function resolveGreeting(
 ): string {
   const name = profile.preferredName;
 
-  // Parse the untrusted stored start date once, here at the boundary. A missing
-  // or (from a hand-edit) impossible value becomes undefined, so the milestone
-  // engine only ever sees a real CivilDate — no re-validation downstream.
-  const startDate = profile.startDate
-    ? (toCivilDate(profile.startDate) ?? undefined)
-    : undefined;
-  const milestone = currentMilestone(startDate, today);
+  const milestone = currentMilestone(startDateOf(profile), today);
   if (milestone) {
     return name
       ? `Congrats on ${milestone.label} on T, ${name}!`

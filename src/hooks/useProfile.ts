@@ -93,6 +93,12 @@ function normalizeKnownFields(o: Record<string, unknown>): void {
   // `"firstRunDone": "yes"` is truthy and would hide the first-run card for
   // good with no way back short of editing storage again.
   if (typeof o.firstRunDone !== "boolean") delete o.firstRunDone;
+  if (
+    typeof o.celebratedMilestone !== "string" ||
+    !isShotDateInRange(o.celebratedMilestone)
+  ) {
+    delete o.celebratedMilestone;
+  }
   if (typeof o.bleedingOn !== "boolean") delete o.bleedingOn;
   if (typeof o.crampingOn !== "boolean") delete o.crampingOn;
 }
