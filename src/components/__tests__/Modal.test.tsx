@@ -1087,8 +1087,8 @@ describe("locking the page costs no layout width", () => {
 /**
  * `SHEET_EXIT_MS` and the stylesheet's exit durations are one value in three
  * places. If JS is shorter than CSS the sheet unmounts mid-slide; if it is
- * longer the dialog lingers invisible, delaying the focus restore. The README
- * has said "they are a set and must move together" since they were written —
+ * longer the dialog lingers invisible, delaying the focus restore. The docs
+ * have said "they are a set and must move together" since they were written —
  * this makes that a check rather than a hope.
  */
 describe("the sheet exit duration is one value in three places", () => {

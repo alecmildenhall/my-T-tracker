@@ -513,7 +513,7 @@ export const ShotForm: React.FC<ShotFormProps> = ({
             // value from a newer build, a hand-repaired store) reaches here.
             // Seeded raw it checked no chip, sat invisible, and was written
             // straight back on save: a shot the app's own importer rejects,
-            // which the README calls the worst outcome this product can
+            // which docs/design.md calls the worst outcome this product can
             // produce. "Four chips cannot produce an invalid value" is true of
             // the chips and was never true of the seed.
             pain: isPainLevel(initial.pain) ? initial.pain : "",

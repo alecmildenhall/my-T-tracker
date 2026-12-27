@@ -3,7 +3,7 @@
 // Asks the browser not to clear this app's data on its own when the phone runs
 // low on space. It does NOT survive deleting the app or clearing website data;
 // only a backup does. Nothing is shown either way: there is nothing for the
-// person to do about a no. (README, "Ask the browser to keep the data".)
+// person to do about a no. (docs/design.md, "Keeping shots safe".)
 
 /** Partial because both are missing in older browsers and off HTTPS. */
 type Keeper = Partial<Pick<StorageManager, "persist" | "persisted">>;

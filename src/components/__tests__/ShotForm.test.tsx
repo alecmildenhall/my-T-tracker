@@ -2193,8 +2193,8 @@ describe("ShotForm — a stored level the enum does not contain", () => {
   it("is neither shown as chosen nor written back on save", () => {
     // `sanitizeShots` vets only a non-blank id and date, so junk reaches the
     // form. Seeded raw it checked no chip, sat invisible, and was saved
-    // unchanged — producing a shot the app's own importer rejects, which the
-    // README calls the worst outcome this product can produce.
+    // unchanged — producing a shot the app's own importer rejects, which
+    // docs/design.md calls the worst outcome this product can produce.
     const junk = {
       id: "a",
       date: "2026-08-05",

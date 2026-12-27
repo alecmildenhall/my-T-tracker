@@ -54,8 +54,8 @@ interface ModalProps {
  *  not fire for a 0s duration, for a transition that never starts, or where
  *  transitions are disabled, and a missed one leaves the sheet mounted forever
  *  over an inert `#root`. So the timer stays as the net either way, and the
- *  gain is precision rather than one less constant. See the UI-overhaul item in
- *  README.md for when to do it and what shape it takes. */
+ *  gain is precision rather than one less constant. See "Known limits" in
+ *  docs/development.md for what shape it takes. */
 export const SHEET_EXIT_MS = 240;
 
 export const Modal: React.FC<ModalProps> = ({
