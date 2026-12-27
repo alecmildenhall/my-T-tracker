@@ -17,7 +17,7 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
 ## iPhone or iPad
 
-1. **If you've already logged shots, export a backup.** The new app starts out blank. In the app, tap **Settings**, scroll down to **Your data** and tap **Export backup (JSON)**. It's saved in the Files app on your phone.
+1. **If you have shots in Safari you want to bring over, export a backup.** The new app starts out blank. In the app, tap **Settings**, scroll down to **Your data** and tap **Export backup (JSON)**. It's saved in the Files app on your phone.
 
 2. **Choose how the icon looks.** In **Settings**, scroll to **Appearance**. Two of the icons are more discreet, and their names are too.
 
@@ -59,7 +59,7 @@ You can find these same steps in the app. Tap **How to download** on Home or at 
 
    <img src="screenshots/install/android-install.png" alt="The Install app message with the Install button circled" width="300">
 
-5. **Go to the home screen and tap the new icon.** Any shots you've already logged will be there too. If you logged some in a different browser, export a backup there and import it in the app.
+5. **Go to the home screen and tap the new icon.** Any shots you've already logged will be there too. If you have shots in a different browser you want to bring over, export a backup there and import it in the app.
 
    <img src="screenshots/install/home-screen.png" alt="A home screen with the app's icon circled" width="300">
 
@@ -76,7 +76,7 @@ This app is designed for phones, so we recommend using it on one. It also works 
 
 If you stay in Safari, export a backup every week. Safari can erase what you saved if you don't use the website for about a week.
 
-1. If you've logged shots in Safari, export a backup from **Settings**, then **Your data**.
+1. If you have shots in Safari you want to bring over, export a backup from **Settings**, then **Your data**.
 2. In the menu at the top of the screen, click **File**, then **Add to Dock**. Then click **Add**.
 3. Open the app from the Dock. It starts out blank, so if you saved a backup, go to **Settings**, then **Your data**, and import it.
 

@@ -345,8 +345,8 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
                 <li>
                   Go to the home screen and tap the new icon to open the app.
                   Any shots you’ve already logged will be there too. If you
-                  logged some in a different browser, export a backup there and
-                  import it in the app.
+                  have shots in a different browser you want to bring over,
+                  export a backup there and import it in the app.
                   <HomeScreen icon={icon} />
                 </li>
               </ol>
@@ -381,7 +381,7 @@ export const InstallSheet: React.FC<InstallSheetProps> = ({
               </p>
               <ol className="install-steps">
                 <li>
-                  If you’ve logged shots in Safari,{" "}
+                  If you have shots in Safari you want to bring over,{" "}
                   <SectionLink to="data" onGo={goTo}>export a JSON backup</SectionLink>.
                   It’s a file with a copy of your shots.
                 </li>
