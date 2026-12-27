@@ -54,7 +54,7 @@ import {
 import { StripRows } from "./TrendsStrips";
 import { PinLane } from "./TrendsPin";
 import { fieldGroup, timingGroup } from "../utils/trendsGroup";
-import { groupsBySpot, useDismiss, restAbove, BAR_HINT, sliderUnder, useLane } from "./trendsCallout";
+import { groupReadout, groupsBySpot, useDismiss, restAbove, BAR_HINT, sliderUnder, useLane } from "./trendsCallout";
 import { SiteCompareCard } from "./TrendsSiteCards";
 import { DoseCard } from "./TrendsDoseCard";
 import { EmptyFieldsChart, EmptyOffDaysChart, EmptyTimingChart } from "./TrendsEmpty";
@@ -286,12 +286,72 @@ const DOT_FINE = "var(--chart-fine)";
 const DOT_OFF = "var(--felt-off)";
 const DOT_UNANSWERED = "var(--not-answered)";
 
-function dotColour(p: TimingPoint, keyed: boolean): string {
-  if (!keyed) return DOT_FINE;
-  const off = feltOff(p.shot);
-  if (off === null) return DOT_UNANSWERED;
-  return off ? DOT_OFF : DOT_FINE;
-}
+/** Dots smaller than this sit close enough to touch: a year or more on a phone. */
+const CROWDED = 3;
+
+/**
+ * One shot on the chart. Shape says how mood and energy felt as well as color,
+ * for anyone who can't tell the colors apart: a dot is fine, a diamond is off,
+ * a ring was never answered.
+ *
+ * Each has an edge the color of the card, so neighbors stay separate. When they
+ * are crowded that edge cut the ones beside it into slivers, so only a diamond
+ * keeps one, and a diamond stops shrinking, since it is the one to look for.
+ */
+const Mark: React.FC<{
+  felt: "fine" | "off" | "unanswered";
+  x: number;
+  y: number;
+  r: number;
+  picked: boolean;
+}> = ({ felt, x, y, r, picked }) => {
+  const crowded = r < CROWDED && !picked;
+  const edge = r < 4 ? 1.5 : 2;
+  const className = picked ? "trends__dot trends__dot--on" : "trends__dot";
+  if (felt === "off") {
+    const line = crowded ? 0.8 : edge;
+    const half = Math.max(r, CROWDED - 0.1) + line / 2;
+    return (
+      <rect
+        x={x - half}
+        y={y - half}
+        width={2 * half}
+        height={2 * half}
+        rx={0.8}
+        transform={`rotate(45 ${x} ${y})`}
+        fill={DOT_OFF}
+        strokeWidth={line}
+        className={className}
+      />
+    );
+  }
+  const dot = (
+    <circle
+      cx={x}
+      cy={y}
+      r={crowded ? r : r + edge / 2}
+      fill={felt === "fine" ? DOT_FINE : "var(--bg-card)"}
+      strokeWidth={crowded ? 0 : edge}
+      className={className}
+    />
+  );
+  if (felt === "fine") return dot;
+  const line = Math.min(2.2, r * 0.55);
+  return (
+    <>
+      {dot}
+      <circle
+        cx={x}
+        cy={y}
+        r={r - line / 2}
+        fill="none"
+        stroke={DOT_UNANSWERED}
+        strokeWidth={line}
+        className="trends__ring"
+      />
+    </>
+  );
+};
 
 const TimingCard: React.FC<{
   shots: ShotEntry[];
@@ -315,6 +375,7 @@ const TimingCard: React.FC<{
   const { index, props: scrubProps, select } = useScrub(
     pointShots.map((s) => s.id),
     pick.of("timing"),
+    pick.id,
   );
   const cardRef = useRef<HTMLElement | null>(null);
   useDismiss(cardRef, pick.id !== null, pick.clear);
@@ -362,7 +423,6 @@ const TimingCard: React.FC<{
   const Y = (d: number) =>
     PAD_T + ((ext - d) / (2 * ext)) * (CHART_H - PAD_T - PAD_B);
   const r = Math.max(2, Math.min(6, (plotW / points.length) * 0.42));
-  const sw = r < 4 ? 1.5 : 2;
 
   const selected = index >= 0 ? points[index] : null;
   // Tapped here or in a chart below: either way a line marks the shot.
@@ -413,8 +473,14 @@ const TimingCard: React.FC<{
     },
   );
 
-  // Answered dots draw over unanswered ones: a day's second shot is never
-  // asked about mood, and its grey dot would hide the first one's color.
+  const readout = (p: TimingPoint) => {
+    const group = groups[points.indexOf(p)];
+    return group ? groupReadout(group, p.shot.id) : callout(p);
+  };
+
+  // Answered marks draw over unanswered ones: a day's second shot is never
+  // asked about mood, and its ring would hide the first one's color. Off draws
+  // over fine, so a crowded chart never buries it.
   const answered = (p: TimingPoint) => feltOff(p.shot) !== null;
   // The ringed dot draws last, so its ring is never under a neighbour. Where
   // shots share the spot, that is the answered one, whichever was picked.
@@ -425,7 +491,8 @@ const TimingCard: React.FC<{
       : selected;
   const order = [
     ...points.filter((p) => p !== ringed && !answered(p)),
-    ...points.filter((p) => p !== ringed && answered(p)),
+    ...points.filter((p) => p !== ringed && feltOff(p.shot) === false),
+    ...points.filter((p) => p !== ringed && feltOff(p.shot) === true),
     ...(ringed ? [ringed] : []),
   ];
 
@@ -439,13 +506,16 @@ const TimingCard: React.FC<{
             Mood and energy felt fine before this shot
           </li>
           <li>
-            <span className="trends__swatch" style={{ background: DOT_OFF }} />
+            <span
+              className="trends__swatch trends__swatch--diamond"
+              style={{ background: DOT_OFF }}
+            />
             Mood or energy felt off before this shot
           </li>
           <li>
             <span
-              className="trends__swatch"
-              style={{ background: DOT_UNANSWERED }}
+              className="trends__swatch trends__swatch--ring"
+              style={{ borderColor: DOT_UNANSWERED }}
             />
             Mood and energy weren&apos;t answered for this shot
           </li>
@@ -485,7 +555,7 @@ const TimingCard: React.FC<{
           aria-valuenow={selected ? index + 1 : points.length}
           aria-valuetext={
             selected
-              ? callout(selected)
+              ? readout(selected)
               : "No shot selected"
           }
         >
@@ -530,16 +600,15 @@ const TimingCard: React.FC<{
             )}
             {order.map((p) => {
               const isSel = p === ringed;
-              const rr = isSel ? Math.max(r + 1.5, 5) : r;
+              const off = keyed ? feltOff(p.shot) : false;
               return (
-                <circle
+                <Mark
                   key={p.shot.id}
-                  cx={X(p.shot.date)}
-                  cy={Y(p.daysFrom)}
-                  r={rr + sw / 2}
-                  fill={dotColour(p, keyed)}
-                  strokeWidth={sw}
-                  className={isSel ? "trends__dot trends__dot--on" : "trends__dot"}
+                  felt={off === null ? "unanswered" : off ? "off" : "fine"}
+                  x={X(p.shot.date)}
+                  y={Y(p.daysFrom)}
+                  r={isSel ? Math.max(r + 1.5, 5) : r}
+                  picked={isSel}
                 />
               );
             })}
@@ -704,7 +773,7 @@ const FieldChart: React.FC<{
   /** A card's headline, or the smaller line above a chart further down one. */
   summaryClass: "trends__headline" | "trends__part";
 }> = ({ field, shots, all, xs, width, ticks, today, held, markedId, onOpen, summaryClass }) => {
-  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held);
+  const { index, props: scrubProps } = useScrub(shots.map((s) => s.id), held, markedId);
   const [, select] = held;
   const selected = index >= 0 ? shots[index] : null;
   // A day's shots share one spot, with their bars on top of each other.
@@ -726,6 +795,9 @@ const FieldChart: React.FC<{
   };
   const marked = shots.findIndex((s) => s.id === markedId);
   const callout = (s: ShotEntry) => fieldsCallout(s, [field], today);
+  // A day's shots share the date too, so by ear they need telling apart.
+  const readout = (s: ShotEntry, group: (typeof groups)[number]) =>
+    group ? groupReadout(group, s.id) : callout(s);
   const H = unlabelledStripHeight();
   return (
     <div className="fieldchart">
@@ -761,7 +833,7 @@ const FieldChart: React.FC<{
         aria-valuemin={1}
         aria-valuemax={shots.length}
         aria-valuenow={selected ? index + 1 : shots.length}
-        aria-valuetext={selected ? callout(selected) : "No shot selected"}
+        aria-valuetext={selected ? readout(selected, groups[index]) : "No shot selected"}
       >
         <StripRows
           fields={[field]}

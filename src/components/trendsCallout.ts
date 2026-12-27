@@ -37,6 +37,12 @@ export interface PinGroup {
   rows: { id: string; label: string; onOpen: (el: HTMLButtonElement) => void }[];
 }
 
+/** The same for a slider's spoken value: what they share, then the picked one. */
+export function groupReadout(group: PinGroup, id: string): string {
+  const label = group.rows.find((r) => r.id === id)?.label ?? "";
+  return `${group.title} ${label}${label.endsWith(".") ? "" : "."}`;
+}
+
 /**
  * For each shot, the callout it shares with the others drawn on exactly its
  * spot, or undefined when it has the spot to itself. Without it, only one of
@@ -194,9 +200,11 @@ export function restAbove(
   const L = lane.getBoundingClientRect();
   const a = L.left + left - 4;
   const b = L.left + left + w + 4;
+  // At large text sizes the columns wrap, and the lines above don't count.
+  const line = Math.min(...picked.map((el) => el.getBoundingClientRect().top));
   const under = [...chart.querySelectorAll(".sitebars__bar")].filter((el) => {
     const r = el.getBoundingClientRect();
-    return r.right > a && r.left < b;
+    return r.right > a && r.left < b && !(r.bottom < line);
   });
   const tallest = Math.min(...under.map(barTop), Infinity);
   const target = picked.length ? Math.min(...picked.map(barTop)) : tallest;

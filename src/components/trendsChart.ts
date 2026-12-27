@@ -41,7 +41,11 @@ export function stripsHeight(n: number): number {
  *  A callback ref, not an object ref with a mount-only effect: a chart often
  *  first renders its empty line, with nothing to measure, and only draws once
  *  a range change brings data. A mount-only effect saw no element then and
- *  never looked again, so the chart kept the 320px fallback for good. */
+ *  never looked again, so the chart kept the 320px fallback for good.
+ *
+ *  A new text size draws the charts again through this too: the cards' padding
+ *  is in rem, so larger text always leaves a narrower chart (scripts/smoke-pwa.mjs
+ *  changes it with Trends open). */
 export function useWidth<T extends Element>(): [(el: T | null) => void, number] {
   const [width, setWidth] = useState(FALLBACK_W);
   const observer = useRef<ResizeObserver | null>(null);
@@ -205,9 +209,16 @@ export function useCardPick(drawn: readonly string[]) {
  * A selection the range no longer shows is simply not found in `ids`, so it
  * reads as no selection without any state to clear.
  *
- * `held` is the pick when the card keeps it for several charts (`useCardPick`).
+ * `held` is the pick when the card keeps it for several charts (`useCardPick`),
+ * and `markedId` the shot picked in any of them. The arrow keys start there, as a
+ * finger would: from the end, it could take a hundred presses to look one shot
+ * up in the next chart.
  */
-export function useScrub(ids: readonly string[], held?: HeldPick) {
+export function useScrub(
+  ids: readonly string[],
+  held?: HeldPick,
+  markedId: string | null = null,
+) {
   const own = useState<string | null>(null);
   const [selectedId, setSelectedId] = held ?? own;
   const dragging = useRef(false);
@@ -216,15 +227,17 @@ export function useScrub(ids: readonly string[], held?: HeldPick) {
   const onKeyDown = (e: React.KeyboardEvent) => {
     const last = ids.length - 1;
     if (last < 0) return;
+    const marked = markedId === null ? -1 : ids.indexOf(markedId);
+    const start = marked < 0 ? last : marked;
     let next: number;
     switch (e.key) {
       case "ArrowLeft":
       case "ArrowDown":
-        next = index < 0 ? last : Math.max(0, index - 1);
+        next = index < 0 ? start : Math.max(0, index - 1);
         break;
       case "ArrowRight":
       case "ArrowUp":
-        next = index < 0 ? last : Math.min(last, index + 1);
+        next = index < 0 ? start : Math.min(last, index + 1);
         break;
       case "Home":
         next = 0;

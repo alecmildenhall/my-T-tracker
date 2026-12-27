@@ -97,13 +97,44 @@ export function handOffFocus(
     const el = resolve(candidate);
     if (!isPlausible(el)) continue;
 
-    el.focus();
-
-    // The verification that makes this worth centralising. `focus()` has no
-    // return value and throws nothing, so a target that silently refused is
-    // indistinguishable from one that accepted — unless you look. Sites that
-    // didn't look are how focus reached <body> from three different controls.
-    if (document.activeElement === el) return el;
+    if (tryFocus(el)) return el;
   }
   return null;
+}
+
+function tryFocus(el: FocusableElement, options?: FocusOptions): boolean {
+  el.focus(options);
+
+  // The verification that makes this worth centralising. `focus()` has no
+  // return value and throws nothing, so a target that silently refused is
+  // indistinguishable from one that accepted — unless you look. Sites that
+  // didn't look are how focus reached <body> from three different controls.
+  return document.activeElement === el;
+}
+
+/** Whether the middle of an element can be seen, with nothing over it. jsdom has
+ *  no `elementFromPoint`, and there the answer is no. */
+function inPlainSight(el: FocusableElement): boolean {
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2);
+  return !!hit && el.contains(hit);
+}
+
+/**
+ * Give focus back to the control that had it before a dialog opened, else to
+ * `fallback`.
+ *
+ * The page stays put if the control is already in plain sight. Without this, the
+ * page moved a little on closing the log form, to bring a button that was
+ * already on screen clear of the tab bar (`scroll-padding-bottom` in
+ * styles.css). One that is off screen or behind the bar still scrolls into view.
+ */
+export function handBackFocus(
+  target: FocusTarget,
+  fallback: FocusTarget,
+): FocusableElement | null {
+  const el = resolve(target);
+  if (isPlausible(el) && tryFocus(el, { preventScroll: inPlainSight(el) }))
+    return el;
+  return handOffFocus(fallback);
 }

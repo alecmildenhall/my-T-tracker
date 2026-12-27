@@ -111,7 +111,7 @@ describe("ManageValues", () => {
       />,
     );
     const row = screen.getByText("test cyp").closest("li") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Rename" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Rename/ }));
     fireEvent.change(within(dialog()).getByRole("textbox"), {
       target: { value: "cyp" },
     });
@@ -127,7 +127,7 @@ describe("ManageValues", () => {
     const { onRenameValue } = renderPanel();
 
     const row = screen.getByText("test cyp").closest("li")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Rename" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Rename/ }));
 
     fireEvent.change(screen.getByLabelText("New name"), {
       target: { value: "cypionate" },
@@ -152,7 +152,7 @@ describe("ManageValues", () => {
     // jsdom (like Safari/iOS) does not focus a <button> on click, so the opener
     // is tracked explicitly rather than via document.activeElement.
     const row = screen.getByText("test cyp").closest("li")!;
-    const renameBtn = within(row).getByRole("button", { name: "Rename" });
+    const renameBtn = within(row).getByRole("button", { name: /^Rename/ });
     fireEvent.click(renameBtn);
 
     // Dialog open, focus on the input (initial focus).
@@ -169,7 +169,7 @@ describe("ManageValues", () => {
   it("moves focus to the panel when a confirmed rename removes the opener's row", () => {
     render(<StatefulPanel />);
     const row = screen.getByText("glute").closest("li")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Rename" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Rename/ }));
     fireEvent.change(screen.getByLabelText("New name"), {
       target: { value: "quad" },
     });
@@ -187,7 +187,7 @@ describe("ManageValues", () => {
   it("draws Rename and Remove as the app's own Edit and Delete buttons, in words", () => {
     renderPanel();
     const row = screen.getByText("glute").closest("li")!;
-    const rename = within(row).getByRole("button", { name: "Rename" });
+    const rename = within(row).getByRole("button", { name: /^Rename/ });
     const remove = within(row).getByRole("button", { name: "Remove glute" });
     expect(rename).toHaveClass("secondary-button");
     expect(remove).toHaveClass("secondary-button", "secondary-button--danger");
@@ -211,7 +211,7 @@ describe("ManageValues", () => {
     const { onRenameValue } = renderPanel();
 
     const row = screen.getByText("glute").closest("li")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Rename" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Rename/ }));
 
     fireEvent.change(screen.getByLabelText("New name"), {
       target: { value: "quad" },
@@ -245,7 +245,7 @@ describe("ManageValues rename wash", () => {
   const openRenameOf = (value: string) => {
     const row = rowNamed(value);
     fireEvent.click(
-      within(row as HTMLElement).getByRole("button", { name: "Rename" }),
+      within(row as HTMLElement).getByRole("button", { name: /^Rename/ }),
     );
   };
   const typeAndSubmit = (value: string) => {

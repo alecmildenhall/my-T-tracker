@@ -43,15 +43,15 @@ describe("RecentShots", () => {
     // Edit and not Delete, beside an identical row a tab away offering both, is
     // a difference with no reason a user can see.
     renderTeaser();
-    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(3);
-    expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Edit/ })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Delete/ })).toHaveLength(3);
   });
 
   it("asks before deleting, and does not delete on the press itself", () => {
     const onDeleteShot = vi.fn(() => true);
     renderTeaser({ onDeleteShot });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Delete/ })[0]);
     // The press opens the question; it does not answer it.
     expect(onDeleteShot).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");
@@ -69,7 +69,7 @@ describe("RecentShots", () => {
     // Same dialog as History, so the same refusal behaviour: it holds open and
     // says so rather than dismissing as though it had worked.
     renderTeaser({ onDeleteShot: vi.fn(() => false) });
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Delete/ })[0]);
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "Delete",
@@ -85,7 +85,7 @@ describe("RecentShots", () => {
     const onEditShot = vi.fn();
     renderTeaser({ shots: makeShots(3), onEditShot });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit/ })[0]);
 
     expect(onEditShot).toHaveBeenCalledTimes(1);
     // Newest first, so the first row is the newest shot.

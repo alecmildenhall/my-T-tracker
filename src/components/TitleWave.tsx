@@ -10,11 +10,12 @@
 import React from "react";
 
 // One continuous wave, slightly uneven so it reads as drawn by hand. 16px
-// half-waves, about 650px long, which outruns any title at any width.
+// half-waves, about 980px long: past the page at its widest, since a long
+// greeting in large text can fill it.
 const WAVE =
   "M2 5c6-4 10 2 16-1 " +
   Array.from(
-    { length: 40 },
+    { length: 60 },
     (_, i) => ["s10-3 16 0", "10 3 16 0", "s10-2.6 16 .3", "10 3.2 16-.3"][i % 4],
   ).join(" ");
 

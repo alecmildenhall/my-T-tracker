@@ -405,7 +405,7 @@ describe("Settings: App icon", () => {
       goTo("Settings");
       expect(within(icons()).getByRole("radio", { name: "Notebook" })).toBeChecked();
       fireEvent.click(within(icons()).getByRole("radio", { name: "Shot" }));
-      expect(document.title).toBe("T-Shot Tracker");
+      expect(document.title).toBe("Settings - T-Shot Tracker");
       unmount();
       renderApp();
       expect(document.title).toBe("T-Shot Tracker");
