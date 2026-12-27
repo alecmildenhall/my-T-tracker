@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents (GitHub Copilot CLI, Copilot coding agent, and other agents.md-compatible tools) working on this repo. Humans: see README.md.
+Instructions for AI coding agents (GitHub Copilot CLI, Copilot coding agent, and other agents.md-compatible tools) working on this repo. For what the app should do and why, see docs/design.md; for the fragile parts, docs/development.md. Humans: see README.md.
 
 ## Project overview
 

@@ -431,7 +431,7 @@ export const FirstShotCard: React.FC<FirstShotCardProps> = ({
               {/* Deliberately UNBOUNDED, and validated with `isRealDate` rather than
                   `toShotDate` — matching the same field in Settings. This is a fact
                   about someone's life, not a shot: civilDate.ts's own header says the
-                  shot range must not be applied here, and the README supports setting
+                  shot range must not be applied here, and docs/design.md allows setting
                   a future date to plan ahead. Bounding it here meant one field with
                   two boundaries, where a start date more than a year out was silently
                   reverted in this card and accepted in Settings. */}

@@ -3,7 +3,7 @@
 // offers deleting — History, and the Home teaser.
 //
 // The end state, not an interim. It was first built as a stand-in for an undo
-// snackbar (roadmap slice C), and slice C was then dropped (see the README):
+// snackbar (roadmap slice C), and slice C was then dropped (docs/roadmap.md):
 // deleting a shot is rare, the confirm names the date so it stays a real check,
 // and an undo that commits seconds later would land a refused write after the
 // user has looked away. Delete sits beside Edit on every row of a dense phone

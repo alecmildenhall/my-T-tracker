@@ -3,7 +3,7 @@
 // Settings → "Track bleeding and cramping": one switch per opt-in
 // question (bleeding, cramping), each with its fixed line saying what it is.
 //
-// The safety model this follows is the README's, and it is not negotiable:
+// The safety model this follows is in docs/design.md, and it is not negotiable:
 //   - OFF by default. Showing it unasked risks dysphoria and cannot be undone;
 //     hiding it costs one switch.
 //   - Neutral, fixed names: Bleeding and Cramping, never "breakthrough".

@@ -1,4 +1,9 @@
-See @README.md for product context, privacy model, and roadmap.
+See @README.md for what the app is. Before you work on something, read the doc that covers it:
+- `docs/design.md`: the rules for wording, privacy, the log form, bleeding and cramping, schedules, charts and installing. **Read it before changing anything people see.**
+- `docs/development.md`: testing, publishing, phone quirks, and the parts that are easy to break. **Read it before touching forms, pop-ups, focus, dates or styles.**
+- `docs/roadmap.md`: what's next, on hold and ruled out.
+
+Keep the README short. A new decision goes in `docs/design.md` as the current rule and a one-line reason, not as a history. When something ships, take it off the roadmap.
 
 # Commands
 - `npm run dev` / `npm run dev:host` (LAN, for phone testing)
